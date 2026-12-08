@@ -36,7 +36,7 @@ def main():
                         '-Wl,--no-undefined', '-Wl,-z,max-page-size=16384',
                         '-Wl,-soname,libexterahook.so', '-o', str(target)], check=True)
         symbols = subprocess.check_output([str(tools / 'llvm-nm'), '-D', '--defined-only', str(target)], text=True)
-        assert ' JNI_OnLoad' in symbols and ' ExteraHookJniOnLoad' in symbols
+        assert ' JNI_OnLoad' in symbols and ' JNI_OnUnload' in symbols, symbols
         # Use the same NDK runtime as the linked archives rather than an older upstream copy.
         runtime = ndk / 'toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so'
         (output / 'libc++_shared.so').write_bytes(runtime.read_bytes())
