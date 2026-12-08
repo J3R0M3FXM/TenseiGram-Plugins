@@ -1,12 +1,12 @@
 {
-  "run": 48089429295,
-  "source": "eaabf16f2fb99b75c63e28093607a47cd97bdffc",
-  "sha256": "4be7350de604cfcc07e34f57df8f7f010f44b1722651ab8ba0e1a43c495ed287",
-  "size_bytes": 123237056,
-  "version_code": 72945,
+  "run": 48093747070,
+  "source": "85b3a5557aa9535024b8e951a7a24e3b90202ea5",
+  "sha256": "def956954ad85c1a5b3a68c674b79b21973aca9343116f629580efbd905a1df8",
+  "size_bytes": 123236988,
+  "version_code": 72955,
   "signature_matches_previous": true,
   "original_native_libraries_unchanged": true,
-  "edit_history_classes_present": true,
+  "title_case_and_info_labels_present": true,
   "local_tests": 11,
-  "device_retest": "pending"
+  "device_status": "Edit capture/viewing passed on prior APK; new labels/info dialog await phone acceptance"
 }

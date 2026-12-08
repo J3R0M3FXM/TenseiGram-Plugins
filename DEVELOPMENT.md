@@ -3,7 +3,7 @@
 Private experimental fork of https://github.com/Koustubh12345/TenseiGram.
 Prepared using Termux; compilation runs on GitHub Actions.
 
-Current stage: native edit-history APK compiled and signed in hosted run 48089429295 (source eaabf16f2fb99b75c63e28093607a47cd97bdffc). Prior plugin phone smoke tests passed; edit-history phone acceptance remains pending. See docs/EDIT_HISTORY.md.
+Current stage: UI polish APK compiled and signed in hosted run 48093747070 (source 85b3a5557aa9535024b8e951a7a24e3b90202ea5). Plugin smoke tests and original/current message edit viewing passed on the phone; new Title Case labels/info dialog await phone acceptance.
 See docs/PLUGIN_PORT.md for the integration work and acceptance requirements.
 
 ## Phone workflow

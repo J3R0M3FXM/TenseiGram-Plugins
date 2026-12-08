@@ -1,10 +1,10 @@
-Latest ARM64 update: hosted run 48089429295, source eaabf16f2fb99b75c63e28093607a47cd97bdffc.
+Latest ARM64 UI update: hosted run 48093747070, source 85b3a5557aa9535024b8e951a7a24e3b90202ea5.
 
-SHA256: `4be7350de604cfcc07e34f57df8f7f010f44b1722651ab8ba0e1a43c495ed287`
+SHA256: `def956954ad85c1a5b3a68c674b79b21973aca9343116f629580efbd905a1df8`
 
-Package com.tensei.pluginlab; version code 72945; Android 8+; ARM64 only; 117.5 MiB APK.
-Signature matches the previous test APK. ZIP integrity and presence of the native hook runtime verified. Original Telegram/TenSei libraries match the previous APK byte for byte. New revision-codec, storage hook, history-table and missing-history viewer strings are present in DEX. All 11 local/hosted tests passed; hosted compilation, packaging, signing and exact native-runtime packaging verification passed.
+Package com.tensei.pluginlab; version code 72955; Android 8+; ARM64 only; 117.5 MiB APK.
+Signature matches the preceding APK. ZIP integrity and packaged hook libraries verified. Original Telegram/TenSei native libraries match the previous APK byte for byte. New uppercase heading, info accessibility label and Title Case revision/status labels are present in DEX. Hosted compilation, 11 tests, packaging, signing and native-runtime verification passed.
 
-Prior device tests confirmed login, plugin engine startup, import, saved settings, outgoing message modification and message-context callbacks. This build adds account-local edit history; its live capture/viewing and deleted-message regression still require phone acceptance. See [edit history test steps](EDIT_HISTORY.md).
+Phone acceptance already confirmed original/current text and distinct timestamps on version 72945. This update changes labels and moves the explanation into an info dialog; the recording/storage classes remain unchanged. New UI acceptance is pending. Prior plugin smoke tests passed.
 
-Downloaded APK was replaced only after validation. Temporary build download removed. The manual engine restart policy remains unchanged, and native edit history does not require the plugin engine.
+The downloaded APK was replaced only after verification. Temporary artifact ZIP, extracted APK directory and verifier script removed. No phone SDK/Gradle build tools were installed.
