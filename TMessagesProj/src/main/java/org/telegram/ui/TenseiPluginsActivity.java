@@ -68,9 +68,9 @@ public final class TenseiPluginsActivity extends BaseFragment {
         if(getParentActivity()==null)return;
         showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Plugin Lab").setMessage(text).setPositiveButton("OK",null).create());
     }
-    private void complete(String error){busy=false;if(content==null)return;if(settingsId==null)render();if(error!=null)message(error);}
+    private void complete(String error){busy=false;if(content==null||getParentActivity()==null)return;if(settingsId==null)render();if(error!=null)message(error);}
     private void render(){
-        if(content==null)return;content.removeAllViews();
+        if(content==null||getParentActivity()==null)return;content.removeAllViews();
         label("Start the engine each time you open the app. Installed files and plugin preferences are retained.",14);
         Switch engine=new Switch(getContext());engine.setText("Plugin engine • this session");
         engine.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
@@ -105,7 +105,7 @@ public final class TenseiPluginsActivity extends BaseFragment {
         label("Plugin sources: 2 MiB per file, 32 MiB combined. Python packages are bundled with the app; plugins cannot request automatic package downloads.",13);
     }
     @Override public void onActivityResultFragment(int requestCode,int resultCode,Intent data){
-        if(requestCode!=IMPORT_PLUGIN||resultCode!=Activity.RESULT_OK||data==null||data.getData()==null)return;
+        if(getParentActivity()==null||requestCode!=IMPORT_PLUGIN||resultCode!=Activity.RESULT_OK||data==null||data.getData()==null)return;
         android.net.Uri uri=data.getData();
         showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Import plugin?")
                 .setMessage("Plugins run inside this client and can access messages and account data. Only enable code you trust. Importing keeps it disabled until you choose to enable it.")
@@ -114,6 +114,7 @@ public final class TenseiPluginsActivity extends BaseFragment {
     }
     private void loadSettings(){
         controller.getSettings(settingsId,(text,error)->{
+            if(getParentActivity()==null)return;
             if(error!=null){message(error);return;}if(content==null)return;content.removeAllViews();
             try{
                 JSONArray rows=new JSONArray(text);
