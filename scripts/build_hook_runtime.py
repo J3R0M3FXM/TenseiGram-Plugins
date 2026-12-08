@@ -32,7 +32,7 @@ def main():
         subprocess.run([str(tools / 'aarch64-linux-android26-clang++'), '-shared', '-fPIC',
                         str(ROOT / 'native/pluginlab/hook_loader.cpp'),
                         '-Wl,--start-group', *map(str, archives), '-Wl,--end-group',
-                        str(work / 'libshadowhook.so'), '-lc++_shared', '-llog', '-ldl', '-landroid',
+                        str(work / 'libshadowhook.so'), '-lc++_shared', '-llog', '-ldl', '-landroid', '-lz',
                         '-Wl,--no-undefined', '-Wl,-z,max-page-size=16384',
                         '-Wl,-soname,libexterahook.so', '-o', str(target)], check=True)
         symbols = subprocess.check_output([str(tools / 'llvm-nm'), '-D', '--defined-only', str(target)], text=True)
