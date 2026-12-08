@@ -24,6 +24,7 @@ dependencies {
 android {
     packagingOptions {
         jniLibs.pickFirsts += ['**/libc++_shared.so', '**/libshadowhook.so']
+        jniLibs.keepDebugSymbols += ['**/libexterahook.so', '**/libc++_shared.so']
     }
     compileSdkVersion 36
     buildToolsVersion '36.0.0'

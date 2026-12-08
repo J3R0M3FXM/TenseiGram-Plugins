@@ -73,3 +73,11 @@ examples/exteragram_partial_hooks_demo.plugin is copied without modification fro
 the pinned upstream plugins-pysdk/examples/partial_hooks_demo.plugin. It is an
 optional UI demonstration that changes displayed names, statuses, and view counts;
 it has not been tested on this phone. Start with the two smaller Plugin Lab samples.
+
+## First device test and native loader correction
+
+Login passed on the phone. Starting the engine exposed a missing `libexterahook.so`.
+The pinned hook AAR contains static prefab archives, not a loadable JNI library.
+The hosted build now links them with an explicit JNI initialization bridge and
+the matching NDK 29 C++ runtime; APK validation requires both exact generated binaries.
+The original Telegram and TenSei native libraries remain unchanged. Device retest is pending.

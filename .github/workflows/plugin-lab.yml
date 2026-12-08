@@ -31,11 +31,13 @@ jobs:
         with:
           packages: platform-tools
       - name: Android platform
-        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;29.0.14206865'
       - name: Check source and storage rules
         run: |
           python3 scripts/check_project.py
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
+      - name: Link ARM64 hook runtime on hosted runner
+        run: python3 scripts/build_hook_runtime.py
       - name: Compile ARM64 client without packaging
         if: ${{ inputs.package_apk != true }}
         run: >-
@@ -59,6 +61,9 @@ jobs:
           printf '%s' "$PLUGINLAB_KEYSTORE_BASE64" | base64 --decode > .private/pluginlab.jks
           bash ./gradlew :TMessagesProj_App:assembleArm64Debug --no-daemon --max-workers=2 -Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1g'
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose TMessagesProj_App/build/outputs/apk/arm64/debug/app-arm64-debug.apk
+      - name: Verify packaged native runtime
+        if: ${{ inputs.package_apk == true }}
+        run: python3 scripts/verify_apk_runtime.py TMessagesProj_App/build/outputs/apk/arm64/debug/app-arm64-debug.apk
       - uses: actions/upload-artifact@v4
         if: ${{ inputs.package_apk == true }}
         with:
