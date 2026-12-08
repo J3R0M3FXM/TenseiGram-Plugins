@@ -34114,18 +34114,12 @@ public class ChatActivity extends BaseFragment implements
                 break;
             }
             case OPTION_VIEW_EDITS: {
-                try {
-                    String cur = selectedObject != null && selectedObject.messageOwner != null && selectedObject.messageOwner.message != null ? selectedObject.messageOwner.message : "";
-                    CharSequence cap = getMessageCaption(selectedObject, selectedObjectGroup);
-                    if ((cur == null || cur.isEmpty()) && cap != null) cur = cap.toString();
-                    if (selectedObject != null && selectedObject.isPhoto()) {
-                        if (cap != null) cur = cap.toString();
-                    }
-                    if (selectedObject != null && selectedObject.isVideo()) {
-                        if (cap != null) cur = cap.toString();
-                    }
-                    presentFragment(new TenseiEditViewerActivity(currentAccount, selectedObject != null ? selectedObject.getDialogId() : dialog_id, selectedObject != null ? selectedObject.getId() : 0, cur, selectedObject != null && selectedObject.messageOwner != null ? selectedObject.messageOwner.edit_date : 0));
-                } catch (Throwable ignore) {}
+                if (selectedObject != null && selectedObject.messageOwner != null) {
+                    // Use this message's source text, not a translated/restricted/group caption.
+                    presentFragment(new TenseiEditViewerActivity(currentAccount, selectedObject.getDialogId(),
+                            selectedObject.getId(), selectedObject.messageOwner.message,
+                            selectedObject.messageOwner.edit_date));
+                }
                 break;
             }
             case OPTION_REPORT_CHAT: {
@@ -46462,9 +46456,9 @@ public class ChatActivity extends BaseFragment implements
             }
         }
 
-        if (primaryMessage != null && primaryMessage.messageOwner != null
-                && primaryMessage.getId() > 0 && primaryMessage.messageOwner.edit_date > 0
-                && !DialogObject.isEncryptedDialog(primaryMessage.getDialogId())) {
+        if (selectedObject != null && selectedObject.messageOwner != null
+                && selectedObject.getId() > 0 && selectedObject.messageOwner.edit_date > 0
+                && !DialogObject.isEncryptedDialog(selectedObject.getDialogId())) {
             items.add(LocaleController.getString("TenseiViewEdits", R.string.TenseiViewEdits));
             options.add(OPTION_VIEW_EDITS);
             icons.add(R.drawable.msg_edit);
