@@ -1,130 +1,54 @@
 package org.telegram.messenger;
 
-import android.content.SharedPreferences;
+import org.telegram.SQLite.SQLiteCursor;
+import org.telegram.SQLite.SQLiteDatabase;
+import org.telegram.tgnet.TLRPC;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
-public class TenseiEditHistory {
-    private static final ConcurrentHashMap<String, ArrayList<String>> a = new ConcurrentHashMap<>();
-    private static boolean loaded = false;
-    private static String k(long d, int m) {
-        return d + "_" + m;
+/** Called only on the account's storage queue, before message replacement. */
+public final class TenseiEditHistory {
+    private static final int MAX_MESSAGES=256;
+    private static final int MAX_BYTES=2*1024*1024;
+    private static void ensure(SQLiteDatabase db) throws Exception {
+        db.executeFast("CREATE TABLE IF NOT EXISTS tensei_edit_history (uid INTEGER, mid INTEGER, data TEXT, saved_at INTEGER, PRIMARY KEY(uid, mid))").stepThis().dispose();
     }
-    private static SharedPreferences p() {
+    public static ArrayList<TenseiEditHistoryData.Revision> get(SQLiteDatabase db,long dialog,int mid) {
+        SQLiteCursor cursor=null;
         try {
-            return ApplicationLoader.applicationContext.getSharedPreferences("tensei_edits", 0);
-        } catch (Throwable ignore) { return null; }
+            ensure(db);
+            cursor=db.queryFinalized("SELECT data FROM tensei_edit_history WHERE uid = ? AND mid = ?",dialog,mid);
+            return cursor.next()?TenseiEditHistoryData.decode(cursor.stringValue(0)):new ArrayList<>();
+        } catch(Exception e) { FileLog.e(e);return new ArrayList<>(); }
+        finally { if(cursor!=null) cursor.dispose(); }
     }
-    private static void ensure() {
-        if (loaded) return;
-        loaded = true;
+    public static void record(SQLiteDatabase db,long dialog,TLRPC.Message old,TLRPC.Message updated) {
+        if(old==null || updated==null || updated.edit_date<=0 || old.edit_date>updated.edit_date) return;
+        String before=old.message==null?"":old.message,after=updated.message==null?"":updated.message;
+        if(before.equals(after)) return; // Reactions, views and duplicate deliveries are not text edits.
         try {
-            SharedPreferences sp = p();
-            if (sp == null) return;
-            Map<String, ?> all = sp.getAll();
-            for (Map.Entry<String, ?> e : all.entrySet()) {
-                try {
-                    String v = (String) e.getValue();
-                    if (v == null) continue;
-                    String[] parts = v.split("", -1);
-                    ArrayList<String> l = new ArrayList<>();
-                    for (int i = 0; i < parts.length && i < 8; i++) l.add(parts[i]);
-                    if (!l.isEmpty()) a.put(e.getKey(), l);
-                    if (a.size() > 400) break;
-                } catch (Throwable ignore) {}
-            }
-        } catch (Throwable ignore) {}
+            ArrayList<TenseiEditHistoryData.Revision> revisions=get(db,dialog,updated.id);
+            TenseiEditHistoryData.append(revisions,TenseiEditHistoryData.revision(before,old.edit_date>0?old.edit_date:old.date,old.edit_date==0));
+            TenseiEditHistoryData.append(revisions,TenseiEditHistoryData.revision(after,updated.edit_date,false));
+            org.telegram.SQLite.SQLitePreparedStatement statement=db.executeFast("REPLACE INTO tensei_edit_history VALUES(?, ?, ?, ?)");
+            try {
+                statement.bindLong(1,dialog);statement.bindInteger(2,updated.id);
+                statement.bindString(3,TenseiEditHistoryData.encode(revisions));statement.bindLong(4,System.currentTimeMillis());statement.step();
+            } finally { statement.dispose(); }
+            db.executeFast("DELETE FROM tensei_edit_history WHERE rowid IN (SELECT rowid FROM tensei_edit_history ORDER BY saved_at DESC, rowid DESC LIMIT -1 OFFSET "+MAX_MESSAGES+")").stepThis().dispose();
+            pruneBytes(db);
+        } catch(Exception e) { FileLog.e(e); }
     }
-    private static void persist(String key) {
+    private static void pruneBytes(SQLiteDatabase db) throws Exception {
+        SQLiteCursor cursor=db.queryFinalized("SELECT COALESCE(SUM(length(data)), 0) FROM tensei_edit_history");
+        long bytes;
+        try { bytes=cursor.next()?cursor.longValue(0):0; } finally { cursor.dispose(); }
+        if(bytes<=MAX_BYTES) return;
+        ArrayList<Long> remove=new ArrayList<>();
+        cursor=db.queryFinalized("SELECT rowid, length(data) FROM tensei_edit_history ORDER BY saved_at, rowid");
         try {
-            SharedPreferences sp = p();
-            if (sp == null) return;
-            ArrayList<String> l = a.get(key);
-            if (l == null) return;
-            StringBuilder sb = new StringBuilder();
-            synchronized (l) {
-                for (int i = 0; i < l.size(); i++) {
-                    if (i > 0) sb.append("");
-                    String s = l.get(i);
-                    if (s == null) s = "";
-                    if (s.length() > 2000) s = s.substring(0, 2000);
-                    sb.append(s.replace("", " "));
-                }
-            }
-            sp.edit().putString(key, sb.toString()).apply();
-        } catch (Throwable ignore) {}
+            while(bytes>MAX_BYTES && cursor.next()) { remove.add(cursor.longValue(0));bytes-=cursor.intValue(1); }
+        } finally { cursor.dispose(); }
+        for(long id:remove) db.executeFast("DELETE FROM tensei_edit_history WHERE rowid = "+id).stepThis().dispose();
     }
-    public static void record(int account, long dialogId, int mid, String oldText, String newText) {
-        try {
-            ensure();
-            if (oldText == null) oldText = "";
-            if (newText == null) newText = "";
-            if (oldText.equals(newText)) {
-                track(account, dialogId, mid, newText);
-                return;
-            }
-            String key = k(dialogId, mid);
-            ArrayList<String> l = a.get(key);
-            if (l == null) {
-                l = new ArrayList<>();
-                a.put(key, l);
-            }
-            synchronized (l) {
-                if (l.isEmpty()) {
-                    if (!oldText.isEmpty()) l.add(oldText);
-                } else if (!l.get(l.size() - 1).equals(oldText) && !oldText.isEmpty()) {
-                    l.add(oldText);
-                }
-                while (l.size() > 8) l.remove(0);
-            }
-            persist(key);
-        } catch (Throwable ignore) {}
-    }
-    public static void track(int account, long dialogId, int mid, String cur) {
-        try {
-            ensure();
-            if (cur == null) cur = "";
-            if (cur.isEmpty()) return;
-            String key = k(dialogId, mid);
-            if (!a.containsKey(key)) {
-                ArrayList<String> l = new ArrayList<>();
-                l.add(cur);
-                a.put(key, l);
-                persist(key);
-            }
-        } catch (Throwable ignore) {}
-    }
-    public static List<String> get(long dialogId, int mid, String current) {
-        try {
-            ensure();
-            String key = k(dialogId, mid);
-            ArrayList<String> l = a.get(key);
-            if (current == null) current = "";
-            if (l == null || l.isEmpty()) {
-                if (!current.isEmpty()) {
-                    ArrayList<String> n = new ArrayList<>();
-                    n.add(current);
-                    a.put(key, n);
-                }
-                return Collections.singletonList(current);
-            }
-            synchronized (l) {
-                ArrayList<String> o = new ArrayList<>(l);
-                if (!current.isEmpty() && (o.isEmpty() || !o.get(o.size() - 1).equals(current))) o.add(current);
-                return o;
-            }
-        } catch (Throwable ignore) {
-            return Collections.singletonList(current == null ? "" : current);
-        }
-    }
-    public static boolean has(long dialogId, int mid) {
-        try {
-            ensure();
-            ArrayList<String> l = a.get(k(dialogId, mid));
-            return l != null && l.size() > 0;
-        } catch (Throwable ignore) { return false; }
-    }
+    private TenseiEditHistory() {}
 }

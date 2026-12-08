@@ -34124,7 +34124,7 @@ public class ChatActivity extends BaseFragment implements
                     if (selectedObject != null && selectedObject.isVideo()) {
                         if (cap != null) cur = cap.toString();
                     }
-                    presentFragment(new TenseiEditViewerActivity(selectedObject != null ? selectedObject.getDialogId() : dialog_id, selectedObject != null ? selectedObject.getId() : 0, cur));
+                    presentFragment(new TenseiEditViewerActivity(currentAccount, selectedObject != null ? selectedObject.getDialogId() : dialog_id, selectedObject != null ? selectedObject.getId() : 0, cur, selectedObject != null && selectedObject.messageOwner != null ? selectedObject.messageOwner.edit_date : 0));
                 } catch (Throwable ignore) {}
                 break;
             }
@@ -46462,6 +46462,13 @@ public class ChatActivity extends BaseFragment implements
             }
         }
 
+        if (primaryMessage != null && primaryMessage.messageOwner != null
+                && primaryMessage.getId() > 0 && primaryMessage.messageOwner.edit_date > 0
+                && !DialogObject.isEncryptedDialog(primaryMessage.getDialogId())) {
+            items.add(LocaleController.getString("TenseiViewEdits", R.string.TenseiViewEdits));
+            options.add(OPTION_VIEW_EDITS);
+            icons.add(R.drawable.msg_edit);
+        }
         if (com.exteragram.messenger.plugins.PluginMenus.has("message_context_menu")) {
             items.add("Plugin actions");
             options.add(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);

@@ -11860,6 +11860,27 @@ public class MessagesStorage extends BaseController {
 
     }
 
+    /** Read the persisted revision before any normal-message REPLACE overwrites it. */
+    private void captureTenseiEdit(TLRPC.Message message) {
+        if (message == null || message.id <= 0 || message.edit_date <= 0) return;
+        long dialog = MessageObject.getDialogId(message);
+        if (DialogObject.isEncryptedDialog(dialog)) return;
+        SQLiteCursor previous = null;
+        NativeByteBuffer bytes = null;
+        try {
+            previous = database.queryFinalized("SELECT data FROM messages_v2 WHERE uid = ? AND mid = ?", dialog, message.id);
+            if (previous.next() && (bytes = previous.byteBufferValue(0)) != null) {
+                TLRPC.Message old = TLRPC.Message.TLdeserialize(bytes, bytes.readInt32(false), false);
+                TenseiEditHistory.record(database, dialog, old, message);
+            }
+        } catch (Exception e) {
+            FileLog.e(e); // History must never interrupt normal message storage.
+        } finally {
+            if (bytes != null) bytes.reuse();
+            if (previous != null) previous.dispose();
+        }
+    }
+
     private void putMessagesInternal(ArrayList<TLRPC.Message> messages, boolean withTransaction, boolean doNotUpdateDialogDate, int downloadMask, boolean ifNoLastMessage, int mode, long threadMessageId) {
         if (messages != null) {
             ArrayList<TL_ephemeral.EphemeralMessage> ephemeralMessages = null;
@@ -12579,6 +12600,7 @@ public class MessagesStorage extends BaseController {
                     if (message == null) {
                         continue;
                     }
+                    captureTenseiEdit(message);
                     fixUnsupportedMedia(message);
                     long topicId = MessageObject.getTopicId(currentAccount, message, getForumTypeFlags(message.dialog_id));
 
@@ -16301,6 +16323,8 @@ public class MessagesStorage extends BaseController {
                         if (channelId == 0) {
                             channelId = message.peer_id.channel_id;
                         }
+
+                        captureTenseiEdit(message);
 
                         if (load_type == -2) {
                             cursor = database.queryFinalized(String.format(Locale.US, "SELECT mid, data, ttl, mention, read_state, send_state, custom_params FROM messages_v2 WHERE mid = %d AND uid = %d", message.id, MessageObject.getDialogId(message)));
