@@ -211,6 +211,12 @@ def click_setting(plugin_id, index, view):
 
 def menu_callback(plugin_id, callback, java_context):
     from extera_utils.lifecycle import plugin_context
-    context = {str(entry.getKey()): entry.getValue() for entry in java_context.entrySet()}
+    # Chaquopy's Java Set proxy need not implement Python's iteration protocol.
+    # Use java.util.Iterator explicitly and preserve Java values for SDK callbacks.
+    context = {}
+    entries = java_context.entrySet().iterator()
+    while entries.hasNext():
+        entry = entries.next()
+        context[str(entry.getKey())] = entry.getValue()
     with plugin_context(plugin_id):
         return callback(context)

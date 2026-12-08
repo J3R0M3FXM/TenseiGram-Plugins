@@ -59,6 +59,44 @@ class LifecycleTests(unittest.TestCase):
         source = f"__id__ = {plugin_id!r}\nfrom base_plugin import BasePlugin\nclass Entry(BasePlugin):\n{body}\n"
         (runtime._plugins_dir / (plugin_id + '.py')).write_text(source)
 
+    def test_menu_context_accepts_non_iterable_java_entry_set(self):
+        message = object()
+        fragment = object()
+        values = [("message", message), ("fragment", fragment), ("account", 0), ("user", None)]
+
+        class Entry:
+            def __init__(self, pair):
+                self.pair = pair
+            def getKey(self):
+                return self.pair[0]
+            def getValue(self):
+                return self.pair[1]
+
+        class Iterator:
+            index = 0
+            def hasNext(self):
+                return self.index < len(values)
+            def next(self):
+                entry = Entry(values[self.index])
+                self.index += 1
+                return entry
+
+        class EntrySet:
+            def iterator(self):
+                return Iterator()
+
+        class JavaMap:
+            def entrySet(self):
+                return EntrySet()
+
+        received = []
+        runtime.menu_callback('host_menu_context', received.append, JavaMap())
+        self.assertEqual(len(received), 1)
+        self.assertIs(received[0]['message'], message)
+        self.assertIs(received[0]['fragment'], fragment)
+        self.assertEqual(received[0]['account'], 0)
+        self.assertIsNone(received[0]['user'])
+
     def test_failed_load_rolls_back_module_and_lifecycle(self):
         self.plugin('host_load_failure', '    def on_plugin_load(self):\n        raise RuntimeError("intentional load failure")')
         with self.assertRaisesRegex(RuntimeError, 'intentional load failure'):
