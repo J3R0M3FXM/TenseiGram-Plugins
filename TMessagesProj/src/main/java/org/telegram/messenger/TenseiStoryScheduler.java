@@ -69,7 +69,24 @@ public final class TenseiStoryScheduler {
         }
         return to;
     }
-    public static void setEnabled(boolean value) { enabled = value; }
+    private static void recoverQueue() {
+        File[] dirs = root().listFiles(File::isDirectory);
+        if (dirs == null) return;
+        HashSet<Integer> pending = new HashSet<>();
+        for (JobInfo job : scheduler().getAllPendingJobs()) pending.add(job.getId());
+        for (File dir : dirs) {
+            if (!new File(dir, "job").isFile()) { remove(dir); continue; }
+            try {
+                int id = Integer.parseInt(dir.getName()); Properties p = read(id);
+                if ("Pending".equals(p.getProperty("state")) && !pending.contains(id))
+                    schedule(id, Long.parseLong(p.getProperty("when")));
+            } catch (Exception ignore) { /* Keep committed copies for review. */ }
+        }
+    }
+    public static void setEnabled(boolean value) {
+        enabled = value;
+        if (value) Utilities.globalQueue.postRunnable(TenseiStoryScheduler::recoverQueue);
+    }
     public static boolean supports(StoryEntry e) {
         return e != null && e.file != null && !e.isEdit && !e.isRepost && !e.isRepostMessage
             && !e.isShare && !e.isCollage() && e.botId == 0 && e.shareUserIds == null
@@ -127,6 +144,7 @@ public final class TenseiStoryScheduler {
             int id = 0;
             try {
                 root().mkdirs();
+                recoverQueue();
                 File[] jobs = root().listFiles(File::isDirectory);
                 if (jobs != null && jobs.length >= MAX_JOBS) throw new IOException("Queue limit: three stories. Remove a queued story first.");
                 long size = bytes(root());
@@ -255,6 +273,7 @@ public final class TenseiStoryScheduler {
     }
     public static void showQueue(Activity activity) {
         Utilities.globalQueue.postRunnable(() -> {
+            recoverQueue();
             ArrayList<Integer> ids = new ArrayList<>(); ArrayList<CharSequence> labels = new ArrayList<>();
             File[] dirs = root().listFiles(File::isDirectory);
             if (dirs != null) for (File dir : dirs) {
