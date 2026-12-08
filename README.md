@@ -1,3 +1,11 @@
+# TenseiGram Plugin Lab
+
+Private experimental fork with an exteraGram SDK plugin host. Installs separately as `com.tensei.pluginlab`. Hosted ARM64 APK build passed; device and third-party plugin compatibility still require testing.
+
+See [development and installation](DEVELOPMENT.md) and [supported plugin features](docs/PLUGIN_PORT.md). The upstream project information below is preserved for attribution; its downloads are for the original app.
+
+---
+
 <div align="center">
 
 <img src="images/tenseigram-banner.png" alt="TenSeiGram" width="820">

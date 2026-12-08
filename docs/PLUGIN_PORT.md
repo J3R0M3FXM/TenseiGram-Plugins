@@ -1,7 +1,8 @@
 # Plugin integration status
 
 This is an independent experimental fork. The first engine port is implemented
-and awaiting hosted compilation and physical-device acceptance. Do not interpret
+and passed hosted compilation and signing verification in run 48060441253.
+Physical-device acceptance remains pending. Do not interpret
 a successful build as compatibility with every exteraGram plugin.
 
 ## Pinned sources
