@@ -166,7 +166,13 @@ def app_event(event):
     from base_plugin import AppEvent
     value = AppEvent(event)
     for plugin_id in tuple(_instances):
-        invoke(plugin_id, 'on_app_event', value)
+        try:
+            invoke(plugin_id, 'on_app_event', value)
+        except BaseException:
+            # A plugin's event callback must not prevent other plugins from
+            # receiving the event or prevent the host from stopping the engine.
+            import traceback
+            sys.stderr.write(traceback.format_exc())
 
 
 def settings_json(plugin_id):

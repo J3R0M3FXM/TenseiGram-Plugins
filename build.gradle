@@ -61,5 +61,7 @@ subprojects {
 allprojects {
     repositories {
         maven { url uri(rootProject.file('Tools/maven')) }
+        google()
+        mavenCentral()
     }
 }

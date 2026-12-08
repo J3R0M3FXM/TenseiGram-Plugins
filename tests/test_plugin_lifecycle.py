@@ -1,5 +1,7 @@
 """Host loader rollback tests; Android SDK behavior still needs device acceptance."""
 import importlib.util
+import enum
+import io
 from pathlib import Path
 import sys
 import tempfile
@@ -38,7 +40,7 @@ class LifecycleTests(unittest.TestCase):
         runtime._plugins_dir = Path(self.directory.name)
         runtime._instances.clear()
         HostPlugin.cleaned.clear()
-        self.patch = patch.dict(sys.modules, {'base_plugin': types.SimpleNamespace(BasePlugin=HostPlugin)})
+        self.patch = patch.dict(sys.modules, {'base_plugin': types.SimpleNamespace(BasePlugin=HostPlugin, AppEvent=enum.Enum('AppEvent', {'STOP': 'app_stop'}))})
         self.patch.start()
         # Version/dependency checks use the Android-bundled packaging distribution;
         # these tests isolate rollback without installing packages on the phone.
@@ -65,6 +67,15 @@ class LifecycleTests(unittest.TestCase):
         self.assertNotIn('host_load_failure', sys.modules)
         self.assertIn('host_load_failure', HostPlugin.cleaned)
         self.assertTrue(lifecycle._scopes['host_load_failure'].stop_event.is_set())
+
+    def test_event_failure_does_not_skip_other_plugins(self):
+        self.plugin('host_event_failure', '    def on_plugin_load(self):\n        pass\n    def on_app_event(self, event):\n        raise RuntimeError("intentional event failure")')
+        self.plugin('host_event_success', '    received = False\n    def on_plugin_load(self):\n        pass\n    def on_app_event(self, event):\n        self.received = True')
+        runtime.enable('host_event_failure')
+        runtime.enable('host_event_success')
+        with patch('sys.stderr', io.StringIO()):
+            runtime.app_event('app_stop')
+        self.assertTrue(runtime._instances['host_event_success'].received)
 
     def test_disable_cleans_even_when_unload_raises(self):
         self.plugin('host_unload_failure', '    def on_plugin_load(self):\n        pass\n    def on_plugin_unload(self):\n        raise RuntimeError("intentional unload failure")')

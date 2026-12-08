@@ -129,11 +129,17 @@ public final class PluginsController {
         runOnPluginsQueue(() -> {
             try {
                 if (!value) {
-                    if (sdkStarted) runtime().callAttr("app_event", "app_stop");
-                    enabled=false;
-                    if (sdkStarted) runtime().callAttr("stop");
-                    for (String id:new ArrayList<>(plugins.keySet())) cleanupPlugin(id);
-                    sdkStarted=false;
+                    try {
+                        if (sdkStarted) runtime().callAttr("app_event", "app_stop");
+                    } finally {
+                        enabled=false;
+                        try {
+                            if (sdkStarted) runtime().callAttr("stop");
+                        } finally {
+                            for (String id:new ArrayList<>(plugins.keySet())) cleanupPlugin(id);
+                            sdkStarted=false;
+                        }
+                    }
                 } else if (!enabled) {
                     HiddenApiBypass.addHiddenApiExemptions("");
                     if (!ExteraHook.initialize()) throw new IllegalStateException("Java hook engine failed to initialize");

@@ -18446,10 +18446,15 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean processUpdateArray(ArrayList<TLRPC.Update> originalUpdates, ArrayList<TLRPC.User> usersArr, ArrayList<TLRPC.Chat> chatsArr, boolean fromGetDifference, int date) {
-        final ArrayList<TLRPC.Update> updates = new ArrayList<>();
-        for (TLRPC.Update update : originalUpdates) {
-            TLRPC.Update hooked = com.exteragram.messenger.plugins.PluginsController.getInstance().update(currentAccount, update);
-            if (hooked != null) updates.add(hooked);
+        final ArrayList<TLRPC.Update> updates;
+        if (com.exteragram.messenger.plugins.PluginsController.getInstance().isEnabled()) {
+            updates = new ArrayList<>();
+            for (TLRPC.Update update : originalUpdates) {
+                TLRPC.Update hooked = com.exteragram.messenger.plugins.PluginsController.getInstance().update(currentAccount, update);
+                if (hooked != null) updates.add(hooked);
+            }
+        } else {
+            updates = originalUpdates;
         }
         if (updates.isEmpty()) {
             if (usersArr != null || chatsArr != null) {

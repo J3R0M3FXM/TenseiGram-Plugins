@@ -65,3 +65,10 @@ SDK, NDK, Maven, pip, or native compilation downloads for this project. Clone on
 shallow source, fetch references sparsely, build on GitHub, retain artifacts for
 three days, and download only one accepted ARM64 APK. Do not clear Telegram app
 storage or unrelated projects. Device media/cache is managed separately in-app.
+
+## Sample provenance
+
+examples/exteragram_partial_hooks_demo.plugin is copied without modification from
+the pinned upstream plugins-pysdk/examples/partial_hooks_demo.plugin. It is an
+optional UI demonstration that changes displayed names, statuses, and view counts;
+it has not been tested on this phone. Start with the two smaller Plugin Lab samples.
