@@ -70,6 +70,7 @@ public class StoryEntry {
     public long draftId;
     public int tenseiScheduleId;
     public long tenseiScheduleRandomId;
+    public long tenseiScheduleOwner;
     public boolean tenseiScheduleSucceeded;
     public boolean isDraft;
     public long draftDate;

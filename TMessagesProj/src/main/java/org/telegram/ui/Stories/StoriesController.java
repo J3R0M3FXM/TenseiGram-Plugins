@@ -2176,6 +2176,13 @@ public class StoriesController {
         }
 
         private void sendUploadedRequest(TLRPC.InputFile uploadedFile) {
+            // A long conversion/upload may overlap logout and account-slot reuse.
+            // Recheck identity immediately before constructing any story request.
+            if (entry.tenseiScheduleOwner != 0 && entry.tenseiScheduleOwner != UserConfig.getInstance(currentAccount).getClientUserId()) {
+                failed = true;
+                cleanup();
+                return;
+            }
             if (canceled) {
                 return;
             }

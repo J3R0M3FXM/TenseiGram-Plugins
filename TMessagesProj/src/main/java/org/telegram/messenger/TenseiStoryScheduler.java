@@ -80,6 +80,8 @@ public final class TenseiStoryScheduler {
                 int id = Integer.parseInt(dir.getName()); Properties p = read(id);
                 if ("Pending".equals(p.getProperty("state")) && !pending.contains(id))
                     schedule(id, Long.parseLong(p.getProperty("when")));
+                else if ("Uploading".equals(p.getProperty("state")) && !pending.contains(id))
+                    state(id, "Needs Review: Previous Upload Interrupted");
             } catch (Exception ignore) { /* Keep committed copies for review. */ }
         }
     }
@@ -195,7 +197,10 @@ public final class TenseiStoryScheduler {
         Utilities.globalQueue.postRunnable(() -> {
             try {
                 Properties p = read(id);
-                if (!"Pending".equals(p.getProperty("state"))) { AndroidUtilities.runOnUIThread(done); return; }
+                if (!"Pending".equals(p.getProperty("state"))) {
+                    if ("Uploading".equals(p.getProperty("state"))) state(id, "Needs Review: Previous Upload Interrupted");
+                    AndroidUtilities.runOnUIThread(done); return;
+                }
                 long when = Long.parseLong(p.getProperty("when"));
                 if (when > System.currentTimeMillis()) { schedule(id, when); AndroidUtilities.runOnUIThread(done); return; }
                 if (System.currentTimeMillis() - when > 86400000) throw new IOException("Expired: More Than 24 Hours Late");
@@ -224,7 +229,7 @@ public final class TenseiStoryScheduler {
                 entry.file = copy(entry.file, temporary); entry.fileDeletable = true;
                 entry.uploadThumbFile = copy(entry.uploadThumbFile, StoryEntry.makeCacheFile(account, false));
                 entry.draftThumbFile = copy(entry.draftThumbFile, StoryEntry.makeCacheFile(account, false));
-                entry.tenseiScheduleId = id; entry.tenseiScheduleRandomId = Long.parseLong(p.getProperty("random"));
+                entry.tenseiScheduleId = id; entry.tenseiScheduleOwner = owner; entry.tenseiScheduleRandomId = Long.parseLong(p.getProperty("random"));
                 p.setProperty("state", "Uploading"); write(id, p);
                 final int selected = account;
                 AndroidUtilities.runOnUIThread(() -> {
