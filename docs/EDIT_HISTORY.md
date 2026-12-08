@@ -18,3 +18,7 @@ Phone acceptance after installing the update over Plugin Lab:
 6. Recheck deleted-message retention with the original setting enabled. This change must not alter it.
 
 Hosted build 48089429295 and APK signature/content verification passed. Delivered as version code 72945. Device acceptance remains pending.
+
+## Label and explanation polish
+
+Phone capture/viewing passed: the screenshot shows the original and current message with distinct timestamps. The next UI update uses **MESSAGE EDIT HISTORY** as the page title with an accessible info action. It moves the feature explanation and storage limits into that dialog, uses Title Case for revision/status labels, and retains the concise missing-history state. Stored content and dates are unchanged.
