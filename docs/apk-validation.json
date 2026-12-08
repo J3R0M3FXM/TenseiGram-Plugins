@@ -1,0 +1,9 @@
+{
+  "run": 48064959870,
+  "source": "5991de8",
+  "sha256": "2ac66235aabf9ef7711707846782e5f52dbcdc330a5efe88320f31488c2abaea",
+  "size_bytes": 123237137,
+  "signature_matches_previous": true,
+  "original_native_libraries_unchanged": true,
+  "device_retest": "pending"
+}

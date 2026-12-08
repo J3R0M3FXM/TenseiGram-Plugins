@@ -1,7 +1,11 @@
-Final ARM64 APK: hosted run 48060441253, source 886e17ccfe70e3fe3e95e520f7547a4ab89f4ce9.
+Latest ARM64 update: hosted run 48064959870, source 5991de8.
 
-SHA256: `51595c460786c0a68a1972887c4bb77bd2383bbb64e708caa384b07a52cc01d8`
+SHA256: `2ac66235aabf9ef7711707846782e5f52dbcdc330a5efe88320f31488c2abaea`
 
-Package com.tensei.pluginlab; Android 8+; ARM64 only; 97.2 MiB APK. Signature verified and matched private signing backup; ZIP integrity and native libraries checked. Eight host tests passed. Physical-device plugin acceptance remains pending.
+Package com.tensei.pluginlab; version code 72925; Android 8+; ARM64 only; 117.5 MiB APK.
+Signature matches the previous test APK, allowing an in-place update preserving login and data.
+Native JNI loader exports and dependencies checked; original Telegram and TenSei libraries match the previous APK byte for byte. Hosted packaging verified exact generated hook and C++ libraries. Eight host tests passed.
 
-Downloads contains TenseiGram-Plugin-Lab.apk and PluginLabSamples with the two small smoke-test plugins. Temporary reference checkout removed.
+First phone login passed. Plugin startup previously failed because the loadable hook library was missing. This update packages it; physical-device engine and plugin retest remains pending.
+
+Downloads contains TenseiGram-Plugin-Lab.apk and PluginLabSamples with the two small smoke-test plugins. Previous downloaded APK replaced after verification; temporary inspection/build-download files removed.

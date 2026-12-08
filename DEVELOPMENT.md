@@ -3,7 +3,7 @@
 Private experimental fork of https://github.com/Koustubh12345/TenseiGram.
 Prepared using Termux; compilation runs on GitHub Actions.
 
-Current stage: plugin APK compiled and signed successfully in hosted run 48060441253 (source 886e17ccfe70e3fe3e95e520f7547a4ab89f4ce9). Physical-device acceptance remains pending.
+Current stage: plugin APK compiled and signed successfully in hosted run 48064959870 (source 5991de8). First phone login passed; native-loader fix is packaged, and engine/plugin retest remains pending.
 See docs/PLUGIN_PORT.md for the integration work and acceptance requirements.
 
 ## Phone workflow
