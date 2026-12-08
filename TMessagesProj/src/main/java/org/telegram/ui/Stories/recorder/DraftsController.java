@@ -596,7 +596,7 @@ public class DraftsController {
         }
 
         public StoryEntry toEntry() {
-            return toEntry(UserConfig.selectedAccount);
+            return toEntry(org.telegram.messenger.UserConfig.selectedAccount);
         }
 
         public StoryEntry toEntry(int account) {

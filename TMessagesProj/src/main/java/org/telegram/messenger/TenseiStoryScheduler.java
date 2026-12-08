@@ -138,6 +138,7 @@ public final class TenseiStoryScheduler {
         long owner = UserConfig.getInstance(account).getClientUserId();
         if (owner == 0) { alert(a, "Sign in before scheduling."); return; }
         boolean screenshots = original.allowScreenshots, pinned = original.pinned;
+        String albums = original.albums == null ? "" : TextUtils.join(",", original.albums);
         AlertDialog progress = new AlertDialog(a, AlertDialog.ALERT_TYPE_SPINNER);
         progress.setCanCancel(false); progress.show();
         Utilities.globalQueue.postRunnable(() -> {
@@ -168,6 +169,7 @@ public final class TenseiStoryScheduler {
                 p.setProperty("owner", Long.toString(owner)); p.setProperty("when", Long.toString(when));
                 long random; do { random = Utilities.random.nextLong(); } while (random == 0);
                 p.setProperty("random", Long.toString(random)); p.setProperty("state", "Pending");
+                p.setProperty("albums", albums);
                 p.setProperty("screenshots", Boolean.toString(screenshots)); p.setProperty("pinned", Boolean.toString(pinned));
                 write(id, p); schedule(id, when);
                 AndroidUtilities.runOnUIThread(() -> { progress.dismiss(); saved.run(); Toast.makeText(a, "Story Scheduled", Toast.LENGTH_LONG).show(); });
@@ -211,6 +213,12 @@ public final class TenseiStoryScheduler {
                 entry.isDraft = false; entry.isError = false;
                 entry.allowScreenshots = Boolean.parseBoolean(p.getProperty("screenshots"));
                 entry.pinned = Boolean.parseBoolean(p.getProperty("pinned"));
+                String albums = p.getProperty("albums", "");
+                if (!albums.isEmpty()) {
+                    entry.albums = new HashSet<>();
+                    for (String album : albums.split(",")) entry.albums.add(Integer.parseInt(album));
+                }
+                entry.privacy = new org.telegram.ui.Stories.recorder.StoryPrivacyBottomSheet.StoryPrivacy(entry.privacyRules);
                 // Uploader may rename its input. Keep the durable queued source untouched.
                 File temporary = StoryEntry.makeCacheFile(account, entry.isVideo);
                 entry.file = copy(entry.file, temporary); entry.fileDeletable = true;
