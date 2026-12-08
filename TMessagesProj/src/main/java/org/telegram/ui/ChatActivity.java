@@ -3706,6 +3706,14 @@ public class ChatActivity extends BaseFragment implements
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(final int id) {
+                if (id == com.exteragram.messenger.plugins.PluginMenus.ACTION_ID) {
+                    java.util.Map<String,Object> pluginContext = com.exteragram.messenger.plugins.PluginMenus.context(ChatActivity.this);
+                    pluginContext.put("dialog_id", dialog_id);
+                    if (currentUser != null) { pluginContext.put("user", currentUser); pluginContext.put("userId", currentUser.id); }
+                    if (currentChat != null) { pluginContext.put("chat", currentChat); pluginContext.put("chatId", currentChat.id); }
+                    com.exteragram.messenger.plugins.PluginMenus.show(ChatActivity.this, "chat_action_menu", pluginContext);
+                    return;
+                }
                 if (id == -1) {
                     if (isInPollAddOptionMode()) {
                         pollAddOptionModeClose();
@@ -4313,9 +4321,13 @@ public class ChatActivity extends BaseFragment implements
                 userFull = getMessagesController().getUserFull(currentUser.id);
             }
             headerItem = menu.addItem(chat_menu_options, otherIcon);
+            headerItem.lazilyAddSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID, R.drawable.ic_tensei_gear, "Plugin actions");
+            headerItem.hideSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
             headerItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
                 @Override
                 public void onShowSubMenu() {
+                    if (com.exteragram.messenger.plugins.PluginMenus.has("chat_action_menu")) headerItem.showSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
+                    else headerItem.hideSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
                     updateScrimSourceBitmap();
                 }
 
@@ -33423,6 +33435,16 @@ public class ChatActivity extends BaseFragment implements
         if (selectedObject == null || getParentActivity() == null) {
             return;
         }
+        if (option == com.exteragram.messenger.plugins.PluginMenus.ACTION_ID) {
+            java.util.Map<String,Object> pluginContext = com.exteragram.messenger.plugins.PluginMenus.context(this);
+            pluginContext.put("message", selectedObject);
+            pluginContext.put("dialog_id", dialog_id);
+            if (selectedObjectGroup != null) pluginContext.put("groupedMessages", selectedObjectGroup);
+            if (currentUser != null) { pluginContext.put("user", currentUser); pluginContext.put("userId", currentUser.id); }
+            if (currentChat != null) { pluginContext.put("chat", currentChat); pluginContext.put("chatId", currentChat.id); }
+            com.exteragram.messenger.plugins.PluginMenus.show(this, "message_context_menu", pluginContext);
+            return;
+        }
         boolean preserveDim = false;
         switch (option) {
             case OPTION_RETRY: {
@@ -46440,6 +46462,11 @@ public class ChatActivity extends BaseFragment implements
             }
         }
 
+        if (com.exteragram.messenger.plugins.PluginMenus.has("message_context_menu")) {
+            items.add("Plugin actions");
+            options.add(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
+            icons.add(R.drawable.ic_tensei_gear);
+        }
         if (showWelcomeMessageRevertOption(primaryMessage)) {
             items.add(getString(R.string.WelcomeMessageRevert));
             options.add(OPTION_WELCOME_REVERT);

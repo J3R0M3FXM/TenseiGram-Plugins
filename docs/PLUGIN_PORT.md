@@ -1,7 +1,8 @@
 # Plugin integration status
 
-This is an independent experimental fork. Plugin support is NOT implemented yet.
-Do not interpret compilation or an APK artifact as exteraGram compatibility.
+This is an independent experimental fork. The first engine port is implemented
+and awaiting hosted compilation and physical-device acceptance. Do not interpret
+a successful build as compatibility with every exteraGram plugin.
 
 ## Pinned sources
 
@@ -19,7 +20,26 @@ Do not interpret compilation or an APK artifact as exteraGram compatibility.
   configuration is not applied. Background push acceptance remains untested.
 - Compile-only CI does not require credentials and cannot produce an installable APK.
 
-## Required port
+## Implemented first port
+
+- Embedded Python 3.11 and vendored SDK 1.4.6.5, with a host-specific initializer.
+- Original ClassProxy, hook filters, and Xposed wrappers, plus native hook libraries.
+- Explicit session engine start, per-plugin lifecycle, disable/unhook, and import/remove.
+- Static metadata inspection before execution; 2 MiB source limit per plugin, 32 MiB total.
+- Request/response, individual/container updates, outgoing message, and app event hooks.
+- Message, chat, profile, and main-menu plugin actions with real account/context data.
+- Persistent basic settings (switch, selector, input, text, header, divider).
+- Separate signing identity; original native services, launcher icons, and mods retained.
+
+## Remaining compatibility work
+
+- Custom settings factories/subpages and drawer-menu integration.
+- Elyx engine, catalog, SDK/analyzer self-updaters, and debugging server.
+- Verify optional file/intent hooks against this Telegram revision.
+- Real plugin and physical-device tests, including hook cleanup and account scoping.
+- Runtime dependency downloads are intentionally unavailable; bundle reviewed dependencies.
+
+## Port reference checklist
 
 1. Integrate Chaquopy in the application/library module structure. Match Python 3.11.
 2. Package the pinned SDK and compatible native hooking artifacts (ARM64 only first).

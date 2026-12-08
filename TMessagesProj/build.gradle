@@ -1,6 +1,8 @@
 import org.gradle.nativeplatform.platform.internal.DefaultNativePlatform
 
 apply plugin: 'com.android.library'
+apply plugin: 'org.jetbrains.kotlin.android'
+apply plugin: 'com.chaquo.python'
 apply plugin: 'org.telegram.build-plugin'
 apply plugin: 'idea'
 
@@ -24,6 +26,7 @@ idea {
 }
 
 repositories {
+    maven { url uri(rootProject.file('Tools/maven')) }
     mavenCentral()
     google()
 }
@@ -38,6 +41,12 @@ configurations.all {
 }
 
 dependencies {
+    implementation 'com.exteragram.hook:hook-core:1.0.0'
+    implementation 'com.exteragram.hook.thirdparty:lsplant:6.4-extera.8'
+    implementation 'com.bytedance.android:shadowhook:2.0.1'
+    implementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.1'
+    implementation 'com.linkedin.dexmaker:dexmaker:2.28.6'
+    implementation 'org.mvel:mvel2:2.5.4.Final'
     implementation 'androidx.core:core:1.16.0'
     implementation 'androidx.palette:palette:1.0.0'
     implementation 'androidx.exifinterface:exifinterface:1.3.6'
@@ -128,8 +137,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
 
         coreLibraryDesugaringEnabled true
     }
@@ -144,7 +153,8 @@ android {
         }
         buildConfigField 'int', 'TELEGRAM_API_ID', apiId
         buildConfigField 'String', 'TELEGRAM_API_HASH', '"' + apiHash + '"'
-        minSdkVersion 21
+        minSdkVersion 26
+        ndk { abiFilters "arm64-v8a" }
         targetSdkVersion 36
 
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
@@ -271,3 +281,19 @@ task checkVisibility {
 }
 
 preBuild.dependsOn checkVisibility
+
+// ARM64-first plugin runtime; all Python compilation stays on the hosted runner.
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+        buildPython("python3.11")
+        pip {
+            install("requests")
+            install("packaging")
+            install("beautifulsoup4")
+            install("PyYAML")
+            install("pillow")
+        }
+    }
+}
+android.kotlinOptions.jvmTarget = '17'

@@ -1,0 +1,19 @@
+from base_plugin import BasePlugin
+from android_utils import log
+from ui.settings import Switch, Header
+
+__id__ = "pluginlab_hello"
+__name__ = "Plugin Lab Hello"
+__description__ = "Smoke test for lifecycle, SDK imports, and persistent settings."
+__author__ = "Plugin Lab"
+__version__ = "1.0.0"
+
+class HelloPlugin(BasePlugin):
+    def on_plugin_load(self):
+        log("Plugin Lab smoke plugin loaded")
+
+    def on_plugin_unload(self):
+        log("Plugin Lab smoke plugin unloaded")
+
+    def create_settings(self):
+        return [Header("Plugin Lab"), Switch("enabled_test", "Remember this toggle", False)]

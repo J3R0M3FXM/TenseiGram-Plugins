@@ -23,13 +23,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
       - name: Android platform
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
       - name: Check source and storage rules
-        run: python3 scripts/check_project.py
+        run: |
+          python3 scripts/check_project.py
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
       - name: Compile ARM64 baseline
         run: >-
           bash ./gradlew :TMessagesProj_App:compileArm64DebugJavaWithJavac

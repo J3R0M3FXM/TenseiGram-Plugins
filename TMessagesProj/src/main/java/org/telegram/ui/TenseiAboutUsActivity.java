@@ -193,7 +193,7 @@ public class TenseiAboutUsActivity extends BaseFragment implements NotificationC
 
         addInfoRow(context, card, LocaleController.getString("TenseiVersion", R.string.TenseiVersion), "13.2.1", colorTitle, colorSub, true, colorDivider);
 
-        addInfoRow(context, card, LocaleController.getString("TenseiPackage", R.string.TenseiPackage), "com.tensei.mod", colorTitle, colorSub, true, colorDivider);
+        addInfoRow(context, card, LocaleController.getString("TenseiPackage", R.string.TenseiPackage), context.getPackageName(), colorTitle, colorSub, true, colorDivider);
 
         String devUsername = TenseiSecurity.getDeveloperUsername();
         if (devUsername.startsWith("@")) {
@@ -215,6 +215,13 @@ public class TenseiAboutUsActivity extends BaseFragment implements NotificationC
         addClickableRow(context, card, LocaleController.getString("TenseiGithub", R.string.TenseiGithub), LocaleController.getString("TenseiGithubInfo", R.string.TenseiGithubInfo), colorTitle, colorSub, colorChevron, dark,
                 () -> Browser.openUrl(getContext(), "https://github.com/Koustubh12345/TenseiGram"), false, colorDivider);
 
+        TextView pluginAttribution = new TextView(context);
+        pluginAttribution.setText("Plugin Lab is an independent modified client, based on exteraGram's plugin SDK.\nSource and license: github.com/exteraSquad/exteraGram");
+        pluginAttribution.setTextSize(13);
+        pluginAttribution.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(16), AndroidUtilities.dp(12), AndroidUtilities.dp(16));
+        pluginAttribution.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        pluginAttribution.setOnClickListener(v -> org.telegram.messenger.browser.Browser.openUrl(getParentActivity(), "https://github.com/exteraSquad/exteraGram"));
+        content.addView(pluginAttribution, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         fragmentView = root;
         return root;
     }

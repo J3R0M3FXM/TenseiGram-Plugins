@@ -6730,6 +6730,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onPause() {
+        com.exteragram.messenger.plugins.PluginsController.getInstance().onAppEvent("app_pause");
         super.onPause();
         isResumed = false;
         pipActivityHandler.onPause();
@@ -6966,6 +6967,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onResume() {
+        com.exteragram.messenger.plugins.PluginsController.getInstance().onAppEvent("app_resume");
         super.onResume();
         isResumed = true;
         pipActivityHandler.onResume();

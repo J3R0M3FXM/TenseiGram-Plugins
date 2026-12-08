@@ -242,6 +242,14 @@ public class TenseiModsActivity extends BaseFragment implements NotificationCent
         groupCard.addView(subContainer, LayoutHelper.createLinear(
                 LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
+        View pluginsRow = makeNavCard(context, R.drawable.ic_tensei_gear,
+                "Plugins", "Install and manage Python plugins",
+                colorCard, colorIconBg, colorIconTint, colorTitle, colorSub, colorChevron, dark,
+                v -> presentFragment(new TenseiPluginsActivity()));
+        LinearLayout.LayoutParams pluginLp = LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT);
+        pluginLp.topMargin = AndroidUtilities.dp(10);
+        content.addView(pluginsRow, pluginLp);
+
         View settingsRow = makeNavCard(context, R.drawable.ic_tensei_gear,
                 LocaleController.getString("TenseiSettings", R.string.TenseiSettings), LocaleController.getString("TenseiConfigureSettings", R.string.TenseiConfigureSettings),
                 colorCard, colorIconBg, colorIconTint, colorTitle, colorSub, colorChevron, dark,

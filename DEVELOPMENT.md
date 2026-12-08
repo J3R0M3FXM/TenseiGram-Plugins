@@ -3,7 +3,7 @@
 Private experimental fork of https://github.com/Koustubh12345/TenseiGram.
 Prepared using Termux; compilation runs on GitHub Actions.
 
-Current stage: isolated baseline build. Plugin engine is not implemented.
+Current stage: baseline APK built; first plugin engine port awaiting hosted and device validation.
 See docs/PLUGIN_PORT.md for the integration work and acceptance requirements.
 
 ## Phone workflow
@@ -25,3 +25,17 @@ Firebase push needs a separate project configuration for com.tensei.pluginlab.
 
 This app is independent of both upstream projects. Existing TenSeiGram remains
 installed separately; login and device behavior need testing after a build succeeds.
+
+## First plugin test
+
+After a plugin-enabled build passes, install it alongside the original app and log in.
+Open TenSei Mods > Plugins, import examples/pluginlab_hello.plugin, start the engine,
+and enable the imported plugin. Open Settings and change the test toggle. Disable
+and re-enable the plugin and verify the setting remains. Restart the app, explicitly
+start the engine again, and check that the selected plugin and its setting return.
+Verify that messages and calls still work before trying third-party plugins.
+
+Supported initially: common SDK lifecycle, message/request/update hooks, Java hooks,
+basic settings, and main/chat/profile/message actions. Custom settings factories,
+drawer items, Elyx, and app-specific plugins need further adaptation. Never label
+these as tested until a device run confirms them.

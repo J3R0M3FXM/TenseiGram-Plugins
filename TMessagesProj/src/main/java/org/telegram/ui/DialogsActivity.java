@@ -13693,6 +13693,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private void showItemOptions() {
         ItemOptions io = ItemOptions.makeOptions(this, optionsItem);
+        if (com.exteragram.messenger.plugins.PluginMenus.has("main_menu")) {
+            io.add(R.drawable.ic_tensei_gear, "Plugin actions", () -> com.exteragram.messenger.plugins.PluginMenus.show(this, "main_menu", com.exteragram.messenger.plugins.PluginMenus.context(this)));
+        }
         io.setColors(getThemedColor(Theme.key_actionBarDefaultTitle), getThemedColor(Theme.key_actionBarDefaultTitle));
         io.setDimAlpha(0x08);
 

@@ -13,6 +13,10 @@ buildscript {
         classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.0"
     }
 }
+plugins {
+    id 'com.chaquo.python' version '17.0.2' apply false
+}
+
 repositories {
     google()
 }

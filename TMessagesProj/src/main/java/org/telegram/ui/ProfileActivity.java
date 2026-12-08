@@ -2546,6 +2546,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(final int id) {
+                if (id == com.exteragram.messenger.plugins.PluginMenus.ACTION_ID) {
+                    java.util.Map<String,Object> pluginContext = com.exteragram.messenger.plugins.PluginMenus.context(ProfileActivity.this);
+                    if (userId != 0) { pluginContext.put("userId", userId); pluginContext.put("user", getMessagesController().getUser(userId)); }
+                    if (chatId != 0) { pluginContext.put("chatId", chatId); pluginContext.put("chat", getMessagesController().getChat(chatId)); }
+                    com.exteragram.messenger.plugins.PluginMenus.show(ProfileActivity.this, "profile_action_menu", pluginContext);
+                    return;
+                }
                 if (getParentActivity() == null) {
                     return;
                 }
@@ -4046,10 +4053,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             editItem.setContentDescription(LocaleController.getString(R.string.Edit));
         }
         otherItem = menu.addItem(10, R.drawable.ic_ab_other, resourcesProvider);
+        otherItem.lazilyAddSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID, R.drawable.ic_tensei_gear, "Plugin actions");
+        otherItem.hideSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
 
         otherItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
             @Override
             public void onShowSubMenu() {
+                if (com.exteragram.messenger.plugins.PluginMenus.has("profile_action_menu")) otherItem.showSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
+                else otherItem.hideSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
                 updateScrimSourceBitmap();
             }
 
