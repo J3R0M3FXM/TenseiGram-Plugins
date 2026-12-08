@@ -14632,7 +14632,7 @@ public class MessagesStorage extends BaseController {
                         long did = cursor.longValue(0);
                         int mid = cursor.intValue(5);
                         int isOut = cursor.intValue(3);
-                        boolean isPeerMsg = (isOut == 0) && !TenseiDeletedMessages.isSelfDeleted(did, mid);
+                        boolean isPeerMsg = (isOut == 0) && !TenseiDeletedMessages.isSelfDeleted(currentAccount, did, mid);
                         if (TenseiConfig.showDeletedMessages && isPeerMsg) {
                             TenseiDeletedMessages.markDeleted(currentAccount, did, mid);
                             unknownMessages.remove((Integer) mid);
@@ -14708,8 +14708,9 @@ public class MessagesStorage extends BaseController {
                         long did = cursor.longValue(0);
                         int mid = cursor.intValue(5);
                         int isOut = cursor.intValue(3);
-                        boolean isPeerMsg = (isOut == 0) && !TenseiDeletedMessages.isSelfDeleted(did, mid);
+                        boolean isPeerMsg = (isOut == 0) && !TenseiDeletedMessages.isSelfDeleted(currentAccount, did, mid);
                         if (TenseiConfig.showDeletedMessages && isPeerMsg) {
+                            TenseiDeletedMessages.markDeleted(currentAccount, did, mid);
                             unknownMessagesInTopics.remove((Integer) mid);
                             continue;
                         }
@@ -14756,8 +14757,8 @@ public class MessagesStorage extends BaseController {
                 cursor.dispose();
                 cursor = null;
 
-                database.beginTransaction();
-                for (int i = 0; i < 5; i++) {
+                if (!actuallyDeletedMids.isEmpty()) database.beginTransaction();
+                for (int i = 0; i < 5 && !actuallyDeletedMids.isEmpty(); i++) {
                     if (i == 0) {
                         if (dialogId != 0) {
                             state = getMessagesStorage().getDatabase().executeFast("UPDATE messages_v2 SET replydata = ? WHERE reply_to_message_id IN(?) AND uid = ?");
@@ -14786,7 +14787,7 @@ public class MessagesStorage extends BaseController {
 
                     state.requery();
                     state.bindByteBuffer(1, data);
-                    state.bindString(2, ids);
+                    state.bindString(2, TextUtils.join(",", actuallyDeletedMids));
                     if (dialogId != 0 && i != 2) {
                         state.bindLong(3, dialogId);
                     }
@@ -14897,6 +14898,7 @@ public class MessagesStorage extends BaseController {
                         continue;
                     }
                     String idsStr = TextUtils.join(",", mids);
+                    TenseiEditHistory.clearForMessages(database, did, mids);
                     if (!DialogObject.isEncryptedDialog(did)) {
                         if (DialogObject.isChatDialog(did)) {
                             database.executeFast(String.format(Locale.US, "UPDATE chat_settings_v2 SET pinned = 0 WHERE uid = %d AND pinned IN (%s)", -did, idsStr)).stepThis().dispose();
@@ -15372,6 +15374,7 @@ public class MessagesStorage extends BaseController {
         try {
             ArrayList<Long> dialogsIds = new ArrayList<>();
             LongSparseArray<Integer[]> dialogsToUpdate = new LongSparseArray<>();
+            ArrayList<Integer> actualDeleted = new ArrayList<>();
 
             ArrayList<File> filesToDelete = new ArrayList<>();
             ArrayList<String> namesToDelete = new ArrayList<>();
@@ -15385,10 +15388,11 @@ public class MessagesStorage extends BaseController {
                     long did = cursor.longValue(0);
                     int isOut = cursor.intValue(3);
                     int msgMid = cursor.intValue(5);
-                    if (TenseiConfig.showDeletedMessages && isOut == 0 && !TenseiDeletedMessages.isSelfDeleted(did, msgMid)) {
+                    if (TenseiConfig.showDeletedMessages && isOut == 0 && !TenseiDeletedMessages.isSelfDeleted(currentAccount, did, msgMid)) {
                         TenseiDeletedMessages.markDeleted(currentAccount, did, msgMid);
                         continue;
                     }
+                    actualDeleted.add(msgMid);
                     if (did != currentUser) {
                         int read_state = cursor.intValue(2);
                         if (cursor.intValue(3) == 0) {
@@ -15478,8 +15482,13 @@ public class MessagesStorage extends BaseController {
             }
 
             if (TenseiConfig.showDeletedMessages) {
-                database.executeFast(String.format(Locale.US, "DELETE FROM messages_v2 WHERE uid = %d AND mid <= %d AND out = 1", -channelId, mid)).stepThis().dispose();
-                database.executeFast(String.format(Locale.US, "DELETE FROM messages_topics WHERE uid = %d AND mid <= %d AND out = 1", -channelId, mid)).stepThis().dispose();
+                if (!actualDeleted.isEmpty()) {
+                    String actualIds = TextUtils.join(",", actualDeleted);
+                    TenseiEditHistory.clearForMessages(database, -channelId, actualDeleted);
+                    for (String table : new String[]{"messages_v2", "messages_topics", "media_v4"}) {
+                        database.executeFast("DELETE FROM " + table + " WHERE uid = " + (-channelId) + " AND mid IN(" + actualIds + ")").stepThis().dispose();
+                    }
+                }
             } else {
                 database.executeFast(String.format(Locale.US, "DELETE FROM messages_v2 WHERE uid = %d AND mid <= %d", -channelId, mid)).stepThis().dispose();
                 database.executeFast(String.format(Locale.US, "DELETE FROM messages_topics WHERE uid = %d AND mid <= %d", -channelId, mid)).stepThis().dispose();

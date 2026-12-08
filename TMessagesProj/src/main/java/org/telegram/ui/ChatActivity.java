@@ -26344,13 +26344,13 @@ public class ChatActivity extends BaseFragment implements
                 if (mid == null || mid == 0) {
                     continue;
                 }
-                if (org.telegram.messenger.TenseiDeletedMessages.consumeSelfDeleted(dialog_id, mid)) {
+                if (org.telegram.messenger.TenseiDeletedMessages.isSelfDeleted(currentAccount, loadIndex == 1 ? mergeDialogId : dialog_id, mid)) {
                     continue;
                 }
                 MessageObject obj = chatAdapter != null && chatAdapter.isFiltered ? filteredMessagesDict.get(mid) : messagesDict[loadIndex].get(mid);
                 if (obj != null && !obj.isOutOwner()) {
                     try {
-                        org.telegram.messenger.TenseiDeletedMessages.markDeleted(currentAccount, dialog_id, mid);
+                        org.telegram.messenger.TenseiDeletedMessages.markDeleted(currentAccount, loadIndex == 1 ? mergeDialogId : dialog_id, mid);
                     } catch (Throwable ignore) {
                     }
                     obj.isDeletedByPeer = true;

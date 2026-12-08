@@ -606,6 +606,14 @@ public class StoriesController {
     }
 
     public void uploadStory(StoryEntry entry, boolean count) {
+        uploadStoryInternal(entry, count);
+    }
+
+    public UploadingStory uploadScheduledStory(StoryEntry entry) {
+        return uploadStoryInternal(entry, true);
+    }
+
+    private UploadingStory uploadStoryInternal(StoryEntry entry, boolean count) {
         UploadingStory uploadingStory = new UploadingStory(entry);
         if (count) {
             long dialogId = uploadingStory.dialogId;
@@ -651,6 +659,7 @@ public class StoriesController {
         }
         uploadingStory.start();
         NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.storiesUpdated);
+        return uploadingStory;
     }
 
     private void addUploadingStoryToList(long dialogId, UploadingStory uploadingStory, LongSparseArray<ArrayList<UploadingStory>> sparseArray, boolean resetUploaded) {
@@ -1943,7 +1952,7 @@ public class StoriesController {
 
         public UploadingStory(StoryEntry entry) {
             this.entry = entry;
-            random_id = Utilities.random.nextLong();
+            random_id = entry.tenseiScheduleRandomId != 0 ? entry.tenseiScheduleRandomId : Utilities.random.nextLong();
             edit = entry.isEdit;
             if (entry.uploadThumbFile != null) {
                 this.firstFramePath = entry.uploadThumbFile.getAbsolutePath();
@@ -2046,6 +2055,9 @@ public class StoriesController {
         }
 
         public void cleanup() {
+            if (entry.tenseiScheduleId != 0) {
+                org.telegram.messenger.TenseiStoryScheduler.complete(entry, entry.tenseiScheduleSucceeded);
+            }
             NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.fileUploaded);
             NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.fileUploadFailed);
             NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.fileUploadProgressChanged);
@@ -2390,6 +2402,7 @@ public class StoriesController {
 
             final RequestDelegate requestDelegate = (response, error) -> {
                 if (response instanceof TLRPC.Updates) {
+                    entry.tenseiScheduleSucceeded = true;
                     failed = false;
                     TLRPC.Updates updates = (TLRPC.Updates) response;
                     if (entry.isEditingCover) {

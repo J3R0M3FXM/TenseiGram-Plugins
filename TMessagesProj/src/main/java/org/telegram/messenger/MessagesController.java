@@ -9321,9 +9321,9 @@ public class MessagesController extends BaseController implements NotificationCe
         // TenseiGram message vault: save deleted messages before they're gone.
         // Messages the user deletes themselves must really disappear, so
         // remember them to skip the anti-delete keep logic (incl. server echo).
-        if (taskId == 0 && !scheduled) {
+        if (taskId == 0 && (mode == ChatActivity.MODE_DEFAULT || mode == ChatActivity.MODE_SAVED)) {
             try {
-                TenseiDeletedMessages.markSelfDeleted(dialogId, messages);
+                TenseiDeletedMessages.markSelfDeleted(currentAccount, dialogId, messages);
             } catch (Exception ignored) {
             }
             try {
@@ -18892,7 +18892,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         MessageObject obj = dialogMessagesByIds.get(mid);
                         if (obj != null && !obj.isOutOwner()) {
                             long keepDialogId = obj.getDialogId();
-                            if (keepDialogId != 0 && !TenseiDeletedMessages.consumeSelfDeleted(keepDialogId, mid)) {
+                            if (keepDialogId != 0 && !TenseiDeletedMessages.isSelfDeleted(currentAccount, keepDialogId, mid)) {
                                 TenseiDeletedMessages.markDeleted(currentAccount, keepDialogId, mid);
                                 obj.isDeletedByPeer = true;
                             }
@@ -19429,8 +19429,8 @@ public class MessagesController extends BaseController implements NotificationCe
                     for (int i = 0; i < update.messages.size(); i++) {
                         int mid = update.messages.get(i);
                         MessageObject obj = dialogMessagesByIds.get(mid);
-                        if (obj != null && !obj.isOutOwner()) {
-                            if (!TenseiDeletedMessages.consumeSelfDeleted(dialogId, mid)) {
+                        if (obj != null && obj.getDialogId() == dialogId && !obj.isOutOwner()) {
+                            if (!TenseiDeletedMessages.isSelfDeleted(currentAccount, dialogId, mid)) {
                                 TenseiDeletedMessages.markDeleted(currentAccount, dialogId, mid);
                                 obj.isDeletedByPeer = true;
                             }
@@ -21191,7 +21191,13 @@ public class MessagesController extends BaseController implements NotificationCe
                                 if (BuildVars.LOGS_ENABLED) {
                                     FileLog.d("mark messages " + obj.getId() + " deleted");
                                 }
-                                obj.deleted = true;
+                                boolean keep = TenseiConfig.showDeletedMessages && !obj.isOutOwner()
+                                        && !TenseiDeletedMessages.isSelfDeleted(currentAccount, obj.getDialogId(), obj.getId());
+                                if (keep) {
+                                    TenseiDeletedMessages.markDeleted(currentAccount, obj.getDialogId(), obj.getId());
+                                    obj.isDeletedByPeer = true;
+                                }
+                                obj.deleted = !keep;
                             }
                         }
                     } else {
@@ -21202,7 +21208,13 @@ public class MessagesController extends BaseController implements NotificationCe
                                 if (obj != null) {
                                     for (int b = 0, size2 = arrayList.size(); b < size2; b++) {
                                         if (obj.getId() == arrayList.get(b)) {
-                                            obj.deleted = true;
+                                            boolean keep = TenseiConfig.showDeletedMessages && !obj.isOutOwner()
+                                        && !TenseiDeletedMessages.isSelfDeleted(currentAccount, obj.getDialogId(), obj.getId());
+                                if (keep) {
+                                    TenseiDeletedMessages.markDeleted(currentAccount, obj.getDialogId(), obj.getId());
+                                    obj.isDeletedByPeer = true;
+                                }
+                                obj.deleted = !keep;
                                             break;
                                         }
                                     }

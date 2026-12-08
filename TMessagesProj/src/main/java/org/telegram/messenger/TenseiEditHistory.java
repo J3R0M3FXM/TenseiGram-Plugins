@@ -38,6 +38,13 @@ public final class TenseiEditHistory {
             pruneBytes(db);
         } catch(Exception e) { FileLog.e(e); }
     }
+    public static void clearForMessages(SQLiteDatabase db,long dialog,ArrayList<Integer> mids) {
+        if(mids==null || mids.isEmpty()) return;
+        try {
+            ensure(db);
+            db.executeFast("DELETE FROM tensei_edit_history WHERE uid = "+dialog+" AND mid IN("+android.text.TextUtils.join(",",mids)+")").stepThis().dispose();
+        } catch(Exception e) { FileLog.e(e); }
+    }
     private static void pruneBytes(SQLiteDatabase db) throws Exception {
         SQLiteCursor cursor=db.queryFinalized("SELECT COALESCE(SUM(length(data)), 0) FROM tensei_edit_history");
         long bytes;

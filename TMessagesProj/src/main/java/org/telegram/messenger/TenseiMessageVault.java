@@ -21,7 +21,7 @@ public class TenseiMessageVault {
             if (mid == null || mid <= 0) {
                 continue;
             }
-            if (TenseiDeletedMessages.isSelfDeleted(dialogId, mid)) {
+            if (TenseiDeletedMessages.isSelfDeleted(account, dialogId, mid)) {
                 continue;
             }
             MessageObject obj = mc.dialogMessagesByIds.get(mid);

@@ -18501,7 +18501,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         } else {
             currentTimeString = timeString;
         }
-        boolean isDeletedMsg = org.telegram.messenger.TenseiConfig.showDeletedMessages && (currentMessageObject.isDeletedByPeer || org.telegram.messenger.TenseiDeletedMessages.isDeleted(currentMessageObject.getDialogId(), currentMessageObject.getId()));
+        boolean isDeletedMsg = org.telegram.messenger.TenseiConfig.showDeletedMessages && org.telegram.messenger.TenseiDeletedMessages.isDeleted(currentMessageObject);
         if (isDeletedMsg) {
             currentTimeString = org.telegram.messenger.TenseiDeletedMessages.attachDeletedIcon(currentTimeString);
         }

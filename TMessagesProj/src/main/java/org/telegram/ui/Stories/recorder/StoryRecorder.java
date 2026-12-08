@@ -3556,7 +3556,15 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
 //        }, 120);
     }
 
+    private boolean tenseiPostNow;
     private void uploadInternal(boolean asStory) {
+        if (asStory && !tenseiPostNow && outputEntry != null && org.telegram.messenger.TenseiStoryScheduler.enabled) {
+            org.telegram.messenger.TenseiStoryScheduler.offer(activity, currentAccount, outputEntry,
+                captionEdit.getText(), entries == null && outputEntry.duration <= 60000,
+                () -> { tenseiPostNow = true; try { uploadInternal(true); } finally { tenseiPostNow = false; } },
+                () -> close(true));
+            return;
+        }
         if (outputEntry == null) {
             close(true);
             return;

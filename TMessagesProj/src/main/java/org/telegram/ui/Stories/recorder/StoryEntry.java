@@ -66,6 +66,9 @@ public class StoryEntry {
     public final int currentAccount = UserConfig.selectedAccount;
 
     public long draftId;
+    public int tenseiScheduleId;
+    public long tenseiScheduleRandomId;
+    public boolean tenseiScheduleSucceeded;
     public boolean isDraft;
     public long draftDate;
 
