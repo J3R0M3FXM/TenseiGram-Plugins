@@ -596,7 +596,11 @@ public class DraftsController {
         }
 
         public StoryEntry toEntry() {
-            StoryEntry entry = new StoryEntry();
+            return toEntry(UserConfig.selectedAccount);
+        }
+
+        public StoryEntry toEntry(int account) {
+            StoryEntry entry = new StoryEntry(account);
             entry.draftId = id;
             entry.isDraft = true;
             entry.draftDate = date;

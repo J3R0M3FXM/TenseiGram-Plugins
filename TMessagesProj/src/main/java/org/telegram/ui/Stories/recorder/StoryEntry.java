@@ -63,7 +63,9 @@ import java.util.List;
 public class StoryEntry {
 
     public static final int MAX_ENTRIES = 10;
-    public final int currentAccount = UserConfig.selectedAccount;
+    public final int currentAccount;
+    public StoryEntry() { this(UserConfig.selectedAccount); }
+    public StoryEntry(int account) { currentAccount = account; }
 
     public long draftId;
     public int tenseiScheduleId;

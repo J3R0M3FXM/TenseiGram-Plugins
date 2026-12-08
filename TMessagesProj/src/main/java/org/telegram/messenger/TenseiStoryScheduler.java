@@ -207,8 +207,8 @@ public final class TenseiStoryScheduler {
                 if (payload.length() > 2 * 1024 * 1024) throw new IOException("Invalid Queue Entry");
                 byte[] data = readBytes(payload);
                 SerializedData stream = new SerializedData(data);
-                StoryEntry entry = new DraftsController.StoryDraft(stream, true).toEntry(); stream.cleanup();
-                entry.currentAccount = account; entry.isDraft = false; entry.isError = false;
+                StoryEntry entry = new DraftsController.StoryDraft(stream, true).toEntry(account); stream.cleanup();
+                entry.isDraft = false; entry.isError = false;
                 entry.allowScreenshots = Boolean.parseBoolean(p.getProperty("screenshots"));
                 entry.pinned = Boolean.parseBoolean(p.getProperty("pinned"));
                 // Uploader may rename its input. Keep the durable queued source untouched.
