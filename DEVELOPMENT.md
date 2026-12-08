@@ -9,7 +9,8 @@ See docs/PLUGIN_PORT.md for the integration work and acceptance requirements.
 ## Phone workflow
 
 Run `python scripts/check_project.py` for local source/storage checks.
-Push to `main-plugins` to compile the ARM64 baseline on GitHub.
+Builds are manual only; pushing commits does not consume Actions minutes.
+Run Plugin Lab ARM64 manually after source checks and review.
 Do not run Gradle on this phone for this project.
 
 Compile-only runs intentionally use no Telegram identity and upload no APK.
