@@ -16,3 +16,5 @@ Phone acceptance after installing the update over Plugin Lab:
 4. Repeat with a photo/video caption, and test edits while the receiver is backgrounded then reconnects. Only versions this client actually observed can be retained; multiple edits missed offline cannot be reconstructed.
 5. Check a message already edited before this client received it: show an honest missing-history explanation rather than inventing an original.
 6. Recheck deleted-message retention with the original setting enabled. This change must not alter it.
+
+Hosted build 48089429295 and APK signature/content verification passed. Delivered as version code 72945. Device acceptance remains pending.

@@ -1,12 +1,10 @@
-Latest ARM64 update: hosted run 48077744641, source 79014eb2fd3d42cc4132dbbf2aa170c8938ccfaa.
+Latest ARM64 update: hosted run 48089429295, source eaabf16f2fb99b75c63e28093607a47cd97bdffc.
 
-SHA256: `2d0167feaa3a3b2f79b88123aa20a02d29b788950ae46d672bfb2ec1483d1fda`
+SHA256: `4be7350de604cfcc07e34f57df8f7f010f44b1722651ab8ba0e1a43c495ed287`
 
-Package com.tensei.pluginlab; version code 72935; Android 8+; ARM64 only; 117.5 MiB APK.
-Signature matches the previous installed test APK. Native libraries remain packaged, and original Telegram/TenSei libraries match the previous APK byte for byte. The corrected explicit Java iterator is present in the bundled Python runtime. Nine host tests passed, including a regression for non-iterable Java EntrySet context conversion.
+Package com.tensei.pluginlab; version code 72945; Android 8+; ARM64 only; 117.5 MiB APK.
+Signature matches the previous test APK. ZIP integrity and presence of the native hook runtime verified. Original Telegram/TenSei libraries match the previous APK byte for byte. New revision-codec, storage hook, history-table and missing-history viewer strings are present in DEX. All 11 local/hosted tests passed; hosted compilation, packaging, signing and exact native-runtime packaging verification passed.
 
-Phone results: login, engine startup, plugin import/enable, and Saved Messages hook passed. Menu registers; its callback fix is packaged and awaits phone retest. Engine restart remains manual per process.
+Prior device tests confirmed login, plugin engine startup, import, saved settings, outgoing message modification and message-context callbacks. This build adds account-local edit history; its live capture/viewing and deleted-message regression still require phone acceptance. See [edit history test steps](EDIT_HISTORY.md).
 
-Run 48071692623 was cancelled after packaging ran much longer than the prior build. Normal and force cancellation were requested; GitHub eventually completed cancellation but returned no job log. Replacement 48077744641 passed with separate compilation and packaging steps.
-
-Downloads contains the updated TenseiGram-Plugin-Lab.apk and small sample plugins. Previous download replaced only after verification; temporary APK download removed.
+Downloaded APK was replaced only after validation. Temporary build download removed. The manual engine restart policy remains unchanged, and native edit history does not require the plugin engine.

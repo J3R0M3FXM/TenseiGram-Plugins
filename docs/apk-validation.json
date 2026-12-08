@@ -1,10 +1,12 @@
 {
-  "run": 48077744641,
-  "source": "79014eb2fd3d42cc4132dbbf2aa170c8938ccfaa",
-  "sha256": "2d0167feaa3a3b2f79b88123aa20a02d29b788950ae46d672bfb2ec1483d1fda",
-  "size_bytes": 123237076,
+  "run": 48089429295,
+  "source": "eaabf16f2fb99b75c63e28093607a47cd97bdffc",
+  "sha256": "4be7350de604cfcc07e34f57df8f7f010f44b1722651ab8ba0e1a43c495ed287",
+  "size_bytes": 123237056,
+  "version_code": 72945,
   "signature_matches_previous": true,
   "original_native_libraries_unchanged": true,
-  "menu_fix_present": true,
+  "edit_history_classes_present": true,
+  "local_tests": 11,
   "device_retest": "pending"
 }
