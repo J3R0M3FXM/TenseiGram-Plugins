@@ -44,6 +44,16 @@ jobs:
           bash ./gradlew :TMessagesProj_App:compileArm64DebugJavaWithJavac
           --no-daemon --max-workers=2
           -Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1g'
+      - name: Compile private ARM64 app
+        if: ${{ inputs.package_apk == true }}
+        env:
+          ORG_GRADLE_PROJECT_telegramApiId: ${{ secrets.TELEGRAM_API_ID }}
+          ORG_GRADLE_PROJECT_telegramApiHash: ${{ secrets.TELEGRAM_API_HASH }}
+          ORG_GRADLE_PROJECT_pluginLabStorePassword: ${{ secrets.PLUGINLAB_STORE_PASSWORD }}
+        run: >-
+          bash ./gradlew :TMessagesProj_App:compileArm64DebugJavaWithJavac
+          --no-daemon --max-workers=2
+          -Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1g'
       - name: Package private test APK
         if: ${{ inputs.package_apk == true }}
         env:

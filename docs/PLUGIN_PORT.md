@@ -81,3 +81,13 @@ The pinned hook AAR contains static prefab archives, not a loadable JNI library.
 The hosted build now links them with an explicit JNI initialization bridge and
 the matching NDK 29 C++ runtime; APK validation requires both exact generated binaries.
 The original Telegram and TenSei native libraries remain unchanged. Device retest is pending.
+
+## Phone smoke-test progress
+
+- Engine starts after native-loader correction.
+- Import succeeds after shared-storage index refresh; identical `.py` sample copies are available.
+- Both plugins enable; Saved Messages command returns `Plugin Lab: outgoing hook works.` (user confirmed).
+- Message-context menu registers; clicking exposed a Java EntrySet/Python iteration mismatch.
+  The bridge now uses an explicit Java iterator; regression test preserves message/fragment references, account zero and null values.
+- Engine startup remains manual per process. Saved plugin choices reactivate when the engine is started; an off engine after restart is expected.
+- Updated menu callback still requires phone retest.
