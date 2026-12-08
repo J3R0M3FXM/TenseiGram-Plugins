@@ -40,3 +40,11 @@ basic settings, and main/chat/profile/message actions. Legacy drawer actions app
 in the main menu in this newer Telegram UI. Custom settings factories,
 Elyx, and app-specific plugins need further adaptation. Never label
 these as tested until a device run confirms them.
+
+A second sample, examples/pluginlab_hooks.plugin, adds a message-context action
+and transforms `/pluginlab-test` only in the account's own Saved Messages.
+Use it to verify outgoing message hooks and menu conditions. After disabling it,
+the command should be sent unchanged and its context-menu action should disappear.
+
+Run `python scripts/actions_usage.py` to calculate each run's observed runner hours.
+It is read-only and does not start a build or report account-wide billing.

@@ -26,7 +26,6 @@ idea {
 }
 
 repositories {
-    maven { url uri(rootProject.file('Tools/maven')) }
     mavenCentral()
     google()
 }

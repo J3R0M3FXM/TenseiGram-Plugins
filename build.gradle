@@ -57,3 +57,9 @@ subprojects {
         }
     }
 }
+// Consumers also need this repository to resolve the library's transitive runtime.
+allprojects {
+    repositories {
+        maven { url uri(rootProject.file('Tools/maven')) }
+    }
+}

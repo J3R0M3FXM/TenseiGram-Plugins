@@ -59,10 +59,19 @@ public final class PluginsController {
     }
     public static final class MenuItem {
         public final String pluginId, id, text, type;
-        public final PyObject callback, condition;
-        MenuItem(String p, String i, Map<String, PyObject> data) {
+        public final PyObject callback;
+        public final int priority;
+        private final java.io.Serializable condition;
+        MenuItem(String p, String i, PyObject data) {
             pluginId=p; id=i; text=value(data,"text",i); type=value(data,"menu_type","");
-            callback=data.get("on_click"); condition=data.get("condition");
+            callback=data.callAttr("get","on_click");
+            String expression=value(data,"condition","");
+            condition=expression.isEmpty()?null:org.mvel2.MVEL.compileExpression(expression);
+            PyObject rank=data.callAttr("get","priority");priority=rank==null?0:rank.toInt();
+            if(callback==null||text.isEmpty()||type.isEmpty()) throw new IllegalArgumentException("Plugin menu item requires text, type and callback");
+        }
+        public boolean applies(Map<String,Object> context) {
+            return condition==null||Boolean.TRUE.equals(org.mvel2.MVEL.executeExpression(condition,context,Boolean.class));
         }
     }
     private PluginsController() {
@@ -235,14 +244,16 @@ public final class PluginsController {
     }
     public void removeXposedHook(String id,XC_MethodHook.Unhook hook) { removeNative(id,hook); }
     public void removePartialHook(String id,HookHandle hook) { removeNative(id,hook); }
-    private static String value(Map<String,PyObject> data,String key,String fallback) {
-        PyObject object=data.get(key); return object==null?fallback:object.toString();
+    private static String value(PyObject data,String key,String fallback) {
+        PyObject object=data.callAttr("get",key); return object==null?fallback:object.toString();
     }
-    public String addMenuItem(String id,Map<String,PyObject> data) {
+    public String addMenuItem(String id,PyObject data) {
         if(!isPluginActive(id))return null;
         String itemId=value(data,"item_id",java.util.UUID.randomUUID().toString());
         menuItems.removeIf(item->item.pluginId.equals(id)&&item.id.equals(itemId));
-        menuItems.add(new MenuItem(id,itemId,data)); return itemId;
+        menuItems.add(new MenuItem(id,itemId,data));
+        menuItems.sort(Comparator.comparingInt((MenuItem item)->item.priority).reversed());
+        return itemId;
     }
     public boolean removeMenuItem(String id,String itemId) { return menuItems.removeIf(item->item.pluginId.equals(id)&&item.id.equals(itemId)); }
     public List<MenuItem> getMenuItems(String type) {
@@ -256,7 +267,7 @@ public final class PluginsController {
             ArrayList<MenuItem> result=new ArrayList<>();
             for(MenuItem item:getMenuItems(type)) {
                 try {
-                    if(item.condition==null || runtime().callAttr("menu_callback",item.pluginId,item.condition,context).toBoolean())result.add(item);
+                    if(item.applies(context))result.add(item);
                 }catch(Throwable t){lastError=error(t);}
             }
             AndroidUtilities.runOnUIThread(()->done.complete(result,null));
@@ -266,7 +277,7 @@ public final class PluginsController {
         runOnPluginsQueue(()->{
             try {
                 if(isPluginActive(item.pluginId)&&item.callback!=null &&
-                    (item.condition==null||runtime().callAttr("menu_callback",item.pluginId,item.condition,context).toBoolean()))
+                    item.applies(context))
                     runtime().callAttr("menu_callback",item.pluginId,item.callback,context);
                 reply(done,null);
             }catch(Throwable t){reply(done,error(t));}

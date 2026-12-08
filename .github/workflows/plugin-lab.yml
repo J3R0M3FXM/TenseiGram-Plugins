@@ -23,6 +23,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -35,7 +36,8 @@ jobs:
         run: |
           python3 scripts/check_project.py
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
-      - name: Compile ARM64 baseline
+      - name: Compile ARM64 client without packaging
+        if: ${{ inputs.package_apk != true }}
         run: >-
           bash ./gradlew :TMessagesProj_App:compileArm64DebugJavaWithJavac
           --no-daemon --max-workers=2

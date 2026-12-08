@@ -1,0 +1,33 @@
+from base_plugin import BasePlugin, HookResult, HookStrategy, MenuItemData, MenuItemType
+from ui.bulletin import BulletinHelper
+from org.telegram.messenger import UserConfig
+
+__id__ = "pluginlab_hooks"
+__name__ = "Plugin Lab Hook Test"
+__description__ = "Tests a Saved Messages command and a message-context action."
+__author__ = "Plugin Lab"
+__version__ = "1.0.0"
+
+class HookTest(BasePlugin):
+    def on_plugin_load(self):
+        self.add_on_send_message_hook()
+        self.add_menu_item(MenuItemData(
+            menu_type=MenuItemType.MESSAGE_CONTEXT_MENU,
+            text="Check plugin context",
+            on_click=self.check_context,
+            condition="message != null",
+        ))
+
+    def on_send_message_hook(self, account, params):
+        if (params.peer == UserConfig.getInstance(account).getClientUserId()
+                and str(params.message) == "/pluginlab-test"):
+            params.message = "Plugin Lab: outgoing hook works."
+            return HookResult(strategy=HookStrategy.MODIFY, params=params)
+        return HookResult()
+
+    def check_context(self, context):
+        message = context.get("message")
+        BulletinHelper.show_info(
+            "Plugin context received message " + str(message.getId()),
+            fragment=context.get("fragment"),
+        )
