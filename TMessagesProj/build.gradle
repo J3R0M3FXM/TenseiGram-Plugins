@@ -136,6 +136,14 @@ android {
 
 
     defaultConfig {
+        // Compile-only CI uses empty credentials; installable builds require private properties.
+        def apiId = providers.gradleProperty('telegramApiId').getOrElse('0')
+        def apiHash = providers.gradleProperty('telegramApiHash').getOrElse('')
+        if (!(apiId ==~ /[0-9]+/) || !(apiHash == '' || apiHash ==~ /[a-fA-F0-9]{32}/)) {
+            throw new GradleException('Invalid Telegram API credential format')
+        }
+        buildConfigField 'int', 'TELEGRAM_API_ID', apiId
+        buildConfigField 'String', 'TELEGRAM_API_HASH', '"' + apiHash + '"'
         minSdkVersion 21
         targetSdkVersion 36
 

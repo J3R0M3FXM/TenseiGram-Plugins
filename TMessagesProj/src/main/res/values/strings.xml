@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">TenseiGram</string>
-    <string name="AppNameBeta">TenseiGram</string>
+    <string name="AppName">TenseiGram Plugin Lab</string>
+    <string name="AppNameBeta">TenseiGram Plugin Lab</string>
     <string name="LanguageName">English</string>
     <string name="English">English</string>
     <string name="LanguageNameInEnglish">English</string>

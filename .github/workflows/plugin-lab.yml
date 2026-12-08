@@ -1,0 +1,64 @@
+name: Plugin Lab ARM64
+on:
+  workflow_dispatch:
+    inputs:
+      package_apk:
+        description: Build installable APK (requires private Telegram and signing secrets)
+        type: boolean
+        default: false
+  push:
+    branches: [main-plugins]
+permissions:
+  contents: read
+concurrency:
+  group: plugin-lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  arm64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch only required Java dependencies
+        run: git submodule update --init --depth 1 TMessagesProj_Modules/media TMessagesProj/lib/jlatexmath
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Android platform
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Check source and storage rules
+        run: python3 scripts/check_project.py
+      - name: Compile ARM64 baseline
+        run: >-
+          bash ./gradlew :TMessagesProj_App:compileArm64DebugJavaWithJavac
+          --no-daemon --max-workers=2
+          -Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1g'
+      - name: Package private test APK
+        if: ${{ inputs.package_apk == true }}
+        env:
+          ORG_GRADLE_PROJECT_telegramApiId: ${{ secrets.TELEGRAM_API_ID }}
+          ORG_GRADLE_PROJECT_telegramApiHash: ${{ secrets.TELEGRAM_API_HASH }}
+          ORG_GRADLE_PROJECT_pluginLabStorePassword: ${{ secrets.PLUGINLAB_STORE_PASSWORD }}
+          PLUGINLAB_KEYSTORE_BASE64: ${{ secrets.PLUGINLAB_KEYSTORE_BASE64 }}
+        run: |
+          set -eu
+          test -n "$ORG_GRADLE_PROJECT_telegramApiId"
+          test -n "$ORG_GRADLE_PROJECT_telegramApiHash"
+          test -n "$ORG_GRADLE_PROJECT_pluginLabStorePassword"
+          test -n "$PLUGINLAB_KEYSTORE_BASE64"
+          mkdir -p .private
+          printf '%s' "$PLUGINLAB_KEYSTORE_BASE64" | base64 --decode > .private/pluginlab.jks
+          bash ./gradlew :TMessagesProj_App:assembleArm64Debug --no-daemon --max-workers=2 -Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1g'
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose TMessagesProj_App/build/outputs/apk/arm64/debug/app-arm64-debug.apk
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.package_apk == true }}
+        with:
+          name: TenseiGram-Plugin-Lab-ARM64
+          path: TMessagesProj_App/build/outputs/apk/arm64/debug/*.apk
+          if-no-files-found: error
+          retention-days: 3
+      - name: Remove signing material
+        if: always()
+        run: rm -rf .private

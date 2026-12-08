@@ -14,3 +14,12 @@ TMessagesProj_AppHockeyApp/afat/
 TMessagesProj_AppStandalone/afat/
 TMessagesProj_AppHuawei/afat/
 TMessagesProj/jni/ffmpeg/build_android
+
+# Private fork configuration and hosted build output
+.private/
+*.local.properties
+*.jks
+*.keystore
+*.keystore.bak
+release_apks/
+__pycache__/

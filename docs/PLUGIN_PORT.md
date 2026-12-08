@@ -1,0 +1,46 @@
+# Plugin integration status
+
+This is an independent experimental fork. Plugin support is NOT implemented yet.
+Do not interpret compilation or an APK artifact as exteraGram compatibility.
+
+## Pinned sources
+
+- TenSeiGram: Koustubh12345/TenseiGram @ 9933ccafb759a5699ef5aa53bbf3ee3b2cf98d98
+- exteraGram reference: exteraSquad/exteraGram @ b4d852f48f2734a0bee1a74a0939be621612262a
+- Inspected SDK: 1.4.6.5, Python 3.11.
+
+## Baseline
+
+- Separate application ID: com.tensei.pluginlab.
+- Keep upstream icons, native libraries, bot runner, and TenSei modifications.
+- Disable upstream app updater to avoid replacing the fork.
+- Use independent signing material and private Telegram API credentials.
+- Firebase needs a configuration registered for this application ID; upstream Firebase
+  configuration is not applied. Background push acceptance remains untested.
+- Compile-only CI does not require credentials and cannot produce an installable APK.
+
+## Required port
+
+1. Integrate Chaquopy in the application/library module structure. Match Python 3.11.
+2. Package the pinned SDK and compatible native hooking artifacts (ARM64 only first).
+3. Adapt PluginsController, PythonPluginsEngine and their dependencies. The two core
+   upstream files alone total 4,238 lines; both also depend on extera preferences,
+   settings registry, UI helpers, analyzer, updates, and plugin model classes.
+4. Connect request/response, update, outgoing-message, lifecycle, and menu hooks to
+   this Telegram revision, preserving TenSei's existing hooks.
+5. Add plugin install/uninstall, enable/disable, per-plugin settings, error reporting,
+   crash recovery, and an engine-off startup path.
+6. Preserve upstream copyrights and GPL notices. When importing covered code,
+   include exteraGram's GPLv3 license and ADDITIONAL_TERMS.md, and add the required
+   linked attribution in the app About UI.
+7. Test plugin lifecycle, request cancellation/modification, settings persistence,
+   Java hooks, and safe recovery on the actual device. Test requested real plugins
+   individually; extera-specific internals are not automatically compatible.
+
+## Storage policy
+
+Keep project plus temporary reference below 2 GiB on the phone. No local Gradle,
+SDK, NDK, Maven, pip, or native compilation downloads for this project. Clone only
+shallow source, fetch references sparsely, build on GitHub, retain artifacts for
+three days, and download only one accepted ARM64 APK. Do not clear Telegram app
+storage or unrelated projects. Device media/cache is managed separately in-app.

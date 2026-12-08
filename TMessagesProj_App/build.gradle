@@ -49,19 +49,19 @@ android {
 
     signingConfigs {
         debug {
-            storeFile file("../TMessagesProj/config/tenseigram.jks")
-            storePassword RELEASE_STORE_PASSWORD
-            keyAlias RELEASE_KEY_ALIAS
-            keyPassword RELEASE_KEY_PASSWORD
+            storeFile file(providers.gradleProperty("pluginLabKeystore").getOrElse("../.private/pluginlab.jks"))
+            storePassword providers.gradleProperty("pluginLabStorePassword").getOrElse("")
+            keyAlias "pluginlab"
+            keyPassword providers.gradleProperty("pluginLabStorePassword").getOrElse("")
             v1SigningEnabled true
             v2SigningEnabled true
         }
 
         release {
-            storeFile file("../TMessagesProj/config/tenseigram.jks")
-            storePassword RELEASE_STORE_PASSWORD
-            keyAlias RELEASE_KEY_ALIAS
-            keyPassword RELEASE_KEY_PASSWORD
+            storeFile file(providers.gradleProperty("pluginLabKeystore").getOrElse("../.private/pluginlab.jks"))
+            storePassword providers.gradleProperty("pluginLabStorePassword").getOrElse("")
+            keyAlias "pluginlab"
+            keyPassword providers.gradleProperty("pluginLabStorePassword").getOrElse("")
             v1SigningEnabled true
             v2SigningEnabled true
         }
@@ -226,4 +226,21 @@ android {
     }
 }
 
-apply plugin: 'com.google.gms.google-services'
+// Firebase configuration must belong to this package. Supply it separately if push is needed.
+if (providers.gradleProperty('pluginLabFirebase').getOrElse('false') == 'true') {
+    apply plugin: 'com.google.gms.google-services'
+}
+
+tasks.register('verifyPluginLabCredentials') {
+    doLast {
+        if (providers.gradleProperty('telegramApiId').getOrElse('0') == '0' ||
+                providers.gradleProperty('telegramApiHash').getOrElse('').isEmpty()) {
+            throw new GradleException('Set private telegramApiId and telegramApiHash properties before packaging an APK')
+        }
+    }
+}
+tasks.configureEach {
+    if (name.startsWith('package') && name.endsWith('Debug')) {
+        dependsOn 'verifyPluginLabCredentials'
+    }
+}
