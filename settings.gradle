@@ -1,3 +1,12 @@
+pluginManagement {
+    repositories {
+        maven { url uri('./Tools/maven') }
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
 include ':TMessagesProj'
 include ':TMessagesProj_App'
 include ':TMessagesProj_AppHuawei'

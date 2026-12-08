@@ -23,7 +23,7 @@ a successful build as compatibility with every exteraGram plugin.
 ## Implemented first port
 
 - Embedded Python 3.11 and vendored SDK 1.4.6.5, with a host-specific initializer.
-- Original ClassProxy, hook filters, and Xposed wrappers, plus native hook libraries.
+- Original ClassProxy, hook filters, and Xposed wrappers, plus native hook libraries and the pinned patched Chaquopy 17.0.2 artifacts.
 - Explicit session engine start, per-plugin lifecycle, disable/unhook, and import/remove.
 - Static metadata inspection before execution; 2 MiB source limit per plugin, 32 MiB total.
 - Request/response, individual/container updates, outgoing message, and app event hooks.
@@ -33,7 +33,8 @@ a successful build as compatibility with every exteraGram plugin.
 
 ## Remaining compatibility work
 
-- Custom settings factories/subpages and drawer-menu integration.
+- Custom settings factories/subpages. Legacy drawer actions are presented in the main menu,
+  because this Telegram revision uses the newer main-tabs interface.
 - Elyx engine, catalog, SDK/analyzer self-updaters, and debugging server.
 - Verify optional file/intent hooks against this Telegram revision.
 - Real plugin and physical-device tests, including hook cleanup and account scoping.

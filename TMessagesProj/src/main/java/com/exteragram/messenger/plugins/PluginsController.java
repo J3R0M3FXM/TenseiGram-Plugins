@@ -247,7 +247,7 @@ public final class PluginsController {
     public boolean removeMenuItem(String id,String itemId) { return menuItems.removeIf(item->item.pluginId.equals(id)&&item.id.equals(itemId)); }
     public List<MenuItem> getMenuItems(String type) {
         ArrayList<MenuItem> result=new ArrayList<>();
-        for(MenuItem item:menuItems) if(isPluginActive(item.pluginId)&&item.type.equals(type))result.add(item);
+        for(MenuItem item:menuItems) if(isPluginActive(item.pluginId)&&(item.type.equals(type) || (type.equals("main_menu") && item.type.equals("drawer_menu"))))result.add(item);
         return result;
     }
     public interface MenuResult { void complete(List<MenuItem> items,String error); }

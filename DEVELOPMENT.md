@@ -36,6 +36,7 @@ start the engine again, and check that the selected plugin and its setting retur
 Verify that messages and calls still work before trying third-party plugins.
 
 Supported initially: common SDK lifecycle, message/request/update hooks, Java hooks,
-basic settings, and main/chat/profile/message actions. Custom settings factories,
-drawer items, Elyx, and app-specific plugins need further adaptation. Never label
+basic settings, and main/chat/profile/message actions. Legacy drawer actions appear
+in the main menu in this newer Telegram UI. Custom settings factories,
+Elyx, and app-specific plugins need further adaptation. Never label
 these as tested until a device run confirms them.
