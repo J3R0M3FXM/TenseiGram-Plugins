@@ -2566,7 +2566,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 if (id == channel_inspector) {
                     TLRPC.Chat inspectorChat = chatId != 0 ? getMessagesController().getChat(chatId) : null;
-                    if (inspectorChat != null && ChatObject.isChannel(inspectorChat)) {
+                    if (inspectorChat != null) {
                         org.telegram.ui.Components.OneGramProfileDetails.showChannelInspector(getParentActivity(), inspectorChat);
                     }
                     return;
@@ -4073,8 +4073,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         otherItem = menu.addItem(10, R.drawable.ic_ab_other, resourcesProvider);
         otherItem.lazilyAddSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID, R.drawable.ic_tensei_gear, "Plugin actions");
         otherItem.lazilyAddSubItem(profile_details, R.drawable.msg_info, "Profile Details");
-        if (currentChat != null && ChatObject.isChannel(currentChat)) {
-            otherItem.lazilyAddSubItem(channel_inspector, R.drawable.msg_info, "Channel Inspector");
+        if (currentChat != null) {
+            otherItem.lazilyAddSubItem(channel_inspector, R.drawable.msg_info, ChatObject.isChannel(currentChat) ? "Channel Inspector" : "Group Inspector");
         }
         otherItem.hideSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
 
@@ -4084,7 +4084,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (com.exteragram.messenger.plugins.PluginMenus.has("profile_action_menu")) otherItem.showSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
                 else otherItem.hideSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
                 otherItem.showSubItem(profile_details);
-                if (currentChat != null && ChatObject.isChannel(currentChat)) otherItem.showSubItem(channel_inspector);
+                if (currentChat != null) otherItem.showSubItem(channel_inspector);
                 updateScrimSourceBitmap();
             }
 

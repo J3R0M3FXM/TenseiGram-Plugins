@@ -53,7 +53,7 @@ public final class OneGramProfileDetails {
         } else {
             name = chat.title;
             id = Long.toString(chat.id);
-            kind = org.telegram.messenger.ChatObject.isChannel(chat) ? "Channel" : "Group";
+            kind = org.telegram.messenger.ChatObject.isChannel(chat) ? (chat.megagroup ? "Supergroup" : "Channel") : "Group";
             if (!TextUtils.isEmpty(chat.username)) username = "@" + chat.username;
             if (chat.photo != null && chat.photo.photo_small != null && chat.photo.photo_small.volume_id != 0) photo = Long.toString(chat.photo.photo_small.volume_id);
         }
@@ -101,6 +101,7 @@ public final class OneGramProfileDetails {
         addRow(table, "Account Created", created, primary, secondary);
         addRow(table, "Profile Photo ID", photo, primary, secondary);
         if (inspector && chat != null) {
+            addRow(table, "Type", kind, primary, secondary);
             addRow(table, "Members", chat.participants_count > 0 ? Integer.toString(chat.participants_count) : "Unavailable", primary, secondary);
             addRow(table, "Public Username", username, primary, secondary);
             addRow(table, "Verified", chat.verified ? "Yes" : "No", primary, secondary);
@@ -128,7 +129,8 @@ public final class OneGramProfileDetails {
         ScrollView scroll = new ScrollView(context);
         scroll.setFillViewport(true);
         scroll.addView(root, new ScrollView.LayoutParams(-1, -2));
-        new AlertDialog.Builder(context).setTitle(inspector ? "Channel Inspector" : "Profile Details").setView(scroll).setPositiveButton("Close", null).show();
+        String inspectorTitle = chat != null && org.telegram.messenger.ChatObject.isChannel(chat) ? "Channel Inspector" : "Group Inspector";
+        new AlertDialog.Builder(context).setTitle(inspector ? inspectorTitle : "Profile Details").setView(scroll).setPositiveButton("Close", null).show();
     }
 
     private static String formatRegistrationMonth(String value) {
