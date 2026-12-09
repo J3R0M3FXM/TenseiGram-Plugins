@@ -254,7 +254,7 @@ public class TenseiModsActivity extends BaseFragment implements NotificationCent
         content.addView(engineCard, LayoutHelper.createLinear(-1, -2, 0, 10, 0, 0));
         final View[] engineRows = pluginEngineRows = new View[2];
         engineRows[0] = makeListToggleRow(context, R.drawable.ic_tensei_gear,
-                "Plugin Engine", "Python plugins and Java hooks", engine.isEnabled(),
+                "Plugin Engine", "Python plugins and Java hooks. Enabled choices are saved.", engine.isEnabled() || engine.isAutoStartEnabled(),
                 colorIconBg, colorIconTint, colorTitle, colorSub, checked -> {
                     if (engineBusy) { syncEngineRows(engineRows,engine); return; }
                     engineBusy=true;
@@ -267,7 +267,7 @@ public class TenseiModsActivity extends BaseFragment implements NotificationCent
                     });
                 });
         engineRows[1] = makeListToggleRow(context, R.drawable.ic_tensei_gear,
-                "Start Automatically", "Restore enabled plugins when the app starts. Pauses after an interrupted startup.", engine.isAutoStartEnabled(),
+                "Start Automatically", "Keep enabled plugin choices after closing or rebooting. Recovery pauses only after a confirmed startup crash.", engine.isAutoStartEnabled(),
                 colorIconBg, colorIconTint, colorTitle, colorSub, engine::setAutoStartEnabled);
         engineCard.addView(engineRows[0]); engineCard.addView(engineRows[1]);
         engine.refresh(error -> syncEngineRows(engineRows, engine));
@@ -398,7 +398,7 @@ public class TenseiModsActivity extends BaseFragment implements NotificationCent
     }
 
     private void syncEngineRows(View[] rows, com.exteragram.messenger.plugins.PluginsController engine) {
-        boolean[] states = {engine.isEnabled(), engine.isAutoStartEnabled()};
+        boolean[] states = {engine.isEnabled() || engine.isAutoStartEnabled(), engine.isAutoStartEnabled()};
         for (int i=0; i<rows.length; i++) {
             LinearLayout row=(LinearLayout)rows[i];
             TenseiPillSwitch toggle=(TenseiPillSwitch)row.getChildAt(row.getChildCount()-1);

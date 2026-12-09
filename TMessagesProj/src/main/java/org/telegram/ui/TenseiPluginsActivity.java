@@ -84,7 +84,7 @@ public final class TenseiPluginsActivity extends BaseFragment {
             if(!plugin.description.isEmpty())label(plugin.description,14);
             if(!plugin.author.isEmpty())label(plugin.author,13);
             if(plugin.error!=null)label(plugin.error,13);
-            Switch toggle=new Switch(getContext());toggle.setText("Enabled");toggle.setChecked(plugin.enabled);
+            Switch toggle=new Switch(getContext());toggle.setText("Enabled");toggle.setChecked(controller.isPluginRequested(plugin.id));
             toggle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));toggle.setEnabled(controller.isEnabled());
             toggle.setPadding(dp(12),dp(8),dp(12),dp(8));
             toggle.setOnCheckedChangeListener((v,on)->{if(busy)return;busy=true;controller.setPluginEnabled(plugin.id,on,this::complete);});

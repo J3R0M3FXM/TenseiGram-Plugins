@@ -459,7 +459,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         frameLayout.setClipToPadding(false);
         frameLayout.setClipChildren(false);
         setContentView(frameLayout);
-        frameLayout.post(() -> org.telegram.ui.Components.OneGramSplash.show(this, savedInstanceState));
+        org.telegram.ui.Components.OneGramSplash.install(this, savedInstanceState);
         rootAnimatedInsetsListener = new WindowAnimatedInsetsProvider(frameLayout);
         pipActivityController.addPipListener(new IPipActivityListener() {
             final ActivityVisibilityController activityVisibilityController = createActivityVisibilityController(false);

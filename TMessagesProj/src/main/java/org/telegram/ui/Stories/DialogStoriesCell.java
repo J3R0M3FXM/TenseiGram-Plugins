@@ -336,6 +336,9 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
 
         telegramLogoView = new ImageView(context);
         telegramLogoView.setContentDescription("OneGram");
+        telegramLogoView.setImageDrawable(new org.telegram.ui.Components.OneGramBrandDrawable(context));
+        telegramLogoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        addView(telegramLogoView, LayoutHelper.createFrame(128, 32));
         telegramLogoView.setVisibility(View.GONE);
 
         statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(null, dp(26));
@@ -636,6 +639,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         }
 
         animatorHasTitleText.setValue(!TextUtils.isEmpty(currentTitle) || hasOverlayText, animated);
+        checkUi_titleVisibility();
 
         miniItems.clear();
         for (int i = 0; i < items.size(); i++) {
@@ -939,10 +943,11 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
             titleView.getDrawable().setRightPadding(lastViewRight - dp(12) + actionBar.menu.getVisibleItemsMeasuredWidthWithAlpha() * progress);
 
             telegramLogoView.setTranslationX(titleView.getTranslationX() + dp(1));
-            telegramLogoView.setTranslationY(bottomY + dp(14 + FAKE_TOP_PADDING + 4.333f) + translationOffset /*titleView.getTranslationY() + dpf2(37.33f)*/);
+            telegramLogoView.setTranslationY(titleView.getTranslationY() + (titleView.getMeasuredHeight() - telegramLogoView.getMeasuredHeight()) / 2f);
 
-            emojiStatusView.setTranslationX(titleView.getTranslationX() - dpf2(3.33f) + telegramLogoView.getMeasuredWidth());
-            emojiStatusView.setTranslationY(bottomY + dp(14 - 11 + FAKE_TOP_PADDING + 4.333f) + translationOffset);
+            float headerWidth = showOneGramBrand() ? Math.max(dp(128), telegramLogoView.getMeasuredWidth()) : titleView.getDrawable().getCurrentWidth();
+            emojiStatusView.setTranslationX(titleView.getTranslationX() + headerWidth + dp(4));
+            emojiStatusView.setTranslationY(telegramLogoView.getTranslationY() + (telegramLogoView.getMeasuredHeight() - emojiStatusView.getMeasuredHeight()) / 2f);
 
             subtitleOverlayContainer.setTranslationX(titleView.getTranslationX());
             subtitleOverlayContainer.setTranslationY(bottomY + dp(15 + FAKE_TOP_PADDING + 4.333f + 8));
@@ -1153,7 +1158,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         if (subtitleOverlayContainer != null) {
             subtitleOverlayContainer.updateColors();
         }
-        telegramLogoView.setColorFilter(getTextLogoColor(), PorterDuff.Mode.MULTIPLY);
+        telegramLogoView.clearColorFilter();
         AndroidUtilities.forEachViews(recyclerListView, view -> {
             StoryCell cell = (StoryCell) view;
             cell.invalidate();
@@ -1300,6 +1305,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         }
 
         animatorHasTitleText.setValue(hasOverlayText, true);
+        checkUi_titleVisibility();
         if (hasEllipsizedText) {
             ellipsizeSpanAnimator.addView(titleView);
         } else {
@@ -2202,17 +2208,20 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         }
     }
 
+    private boolean showOneGramBrand() { return currentTitle == null && !hasOverlayText; }
+
     private void checkUi_titleVisibility() {
         final float progress = MathUtils.clamp(Math.min(collapsedProgress, collapsedProgress2), 0, 1);
         final float titleAlpha = progress;
         final float logoAlpha = progress;
 
         if (titleView != null) {
-            titleView.setAlpha(titleAlpha);
-            titleView.setVisibility(titleAlpha > 0 ? VISIBLE : GONE);
+            titleView.setAlpha(showOneGramBrand() ? 0 : titleAlpha);
+            titleView.setVisibility(!showOneGramBrand() && titleAlpha > 0 ? VISIBLE : GONE);
         }
         if (telegramLogoView != null) {
-            telegramLogoView.setVisibility(GONE);
+            telegramLogoView.setAlpha(logoAlpha);
+            telegramLogoView.setVisibility(showOneGramBrand() && logoAlpha > 0 ? VISIBLE : GONE);
         }
         if (emojiStatusView != null) {
             emojiStatusView.setAlpha(logoAlpha);

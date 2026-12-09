@@ -20,10 +20,10 @@ public final class OneGramBrandDrawable extends Drawable {
         bitmap=BitmapFactory.decodeResource(context.getResources(), R.drawable.onegram_systemwide, options);
         paint.setColorFilter(inkFilter());
     }
-    @Override public void draw(Canvas canvas) { if (bitmap != null) canvas.drawBitmap(bitmap,null,getBounds(),paint); }
-    @Override public int getIntrinsicWidth() { return 600; }
-    @Override public int getIntrinsicHeight() { return 200; }
+    @Override public void draw(Canvas canvas) { if (bitmap != null) canvas.drawBitmap(bitmap,new Rect(bitmap.getWidth()*250/2048,bitmap.getHeight()*165/683,bitmap.getWidth()*1810/2048,bitmap.getHeight()*550/683),getBounds(),paint); }
+    @Override public int getIntrinsicWidth() { return 390; }
+    @Override public int getIntrinsicHeight() { return 96; }
     @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); invalidateSelf(); }
-    @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); invalidateSelf(); }
+    @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter == null ? inkFilter() : filter); invalidateSelf(); }
     @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
 }

@@ -89,5 +89,5 @@ The original Telegram and TenSei native libraries remain unchanged. Device retes
 - Both plugins enable; Saved Messages command returns `Plugin Lab: outgoing hook works.` (user confirmed).
 - Message-context menu registers; clicking exposed a Java EntrySet/Python iteration mismatch.
   The bridge now uses an explicit Java iterator; regression test preserves message/fragment references, account zero and null values.
-- The new APK adds opt-in automatic startup in TenSei Mods with a 30-second interrupted-start recovery guard. Saved plugin choices restore after engine startup; this new flow awaits phone acceptance.
+- The new APK adds opt-in automatic startup in TenSei Mods with confirmed-startup-crash recovery that preserves normal closure/reboot choices. Saved plugin choices restore after engine startup; this new flow awaits phone acceptance.
 - Updated menu callback still requires phone retest.
