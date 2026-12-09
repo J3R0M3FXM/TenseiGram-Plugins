@@ -960,6 +960,24 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             ArrayList<ContactsController.Contact> contacts = new ArrayList<>();
 
             MessagesStorage.getInstance(currentAccount).localSearch(dialogsType, q, resultArray, resultArrayNames, encUsers, filterDialogIds, -1);
+            // OneGram: numeric searches can resolve identities already known to this account.
+            // Telegram does not expose a safe API to resolve an arbitrary hidden ID without access_hash.
+            try {
+                long numericId = Long.parseLong(q);
+                TLRPC.User knownUser = MessagesController.getInstance(currentAccount).getUser(numericId);
+                if (knownUser != null && !resultArray.contains(knownUser)) {
+                    resultArray.add(0, knownUser);
+                    resultArrayNames.add(0, org.telegram.messenger.UserObject.getUserName(knownUser));
+                }
+                long chatId = numericId < 0 ? -numericId : numericId;
+                TLRPC.Chat knownChat = MessagesController.getInstance(currentAccount).getChat(chatId);
+                if (knownChat != null && !resultArray.contains(knownChat)) {
+                    resultArray.add(0, knownChat);
+                    resultArrayNames.add(0, knownChat.title);
+                }
+            } catch (NumberFormatException ignored) {
+                // Normal name, phone, and username search continues below.
+            }
             updateSearchResults(resultArray, resultArrayNames, encUsers, contacts, searchId);
             FiltersView.fillTipDates(q, localTipDates);
             localTipArchive = false;

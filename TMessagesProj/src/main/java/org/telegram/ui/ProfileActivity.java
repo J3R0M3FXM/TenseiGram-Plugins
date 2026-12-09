@@ -601,6 +601,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int delete_group = 45;
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
+    private final static int profile_details = 48;
 
     private Rect rect = new Rect();
 
@@ -2553,6 +2554,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     com.exteragram.messenger.plugins.PluginMenus.show(ProfileActivity.this, "profile_action_menu", pluginContext);
                     return;
                 }
+                if (id == profile_details) {
+                    org.telegram.ui.Components.OneGramProfileDetails.show(getParentActivity(), userId != 0 ? getMessagesController().getUser(userId) : null, chatId != 0 ? getMessagesController().getChat(chatId) : null);
+                    return;
+                }
                 if (getParentActivity() == null) {
                     return;
                 }
@@ -4054,6 +4059,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         otherItem = menu.addItem(10, R.drawable.ic_ab_other, resourcesProvider);
         otherItem.lazilyAddSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID, R.drawable.ic_tensei_gear, "Plugin actions");
+        otherItem.lazilyAddSubItem(profile_details, R.drawable.msg_info, "Profile Details");
         otherItem.hideSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
 
         otherItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
@@ -4061,6 +4067,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             public void onShowSubMenu() {
                 if (com.exteragram.messenger.plugins.PluginMenus.has("profile_action_menu")) otherItem.showSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
                 else otherItem.hideSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
+                otherItem.showSubItem(profile_details);
                 updateScrimSourceBitmap();
             }
 
