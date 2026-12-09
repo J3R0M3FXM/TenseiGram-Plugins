@@ -23,10 +23,18 @@ public final class OneGramProfileDetails {
     private OneGramProfileDetails() { }
 
     public static void show(Context context, TLRPC.User user, TLRPC.Chat chat) {
-        show(context, user, chat, null);
+        show(context, user, chat, null, false);
     }
 
     public static void show(Context context, TLRPC.User user, TLRPC.Chat chat, TLRPC.PeerSettings settings) {
+        show(context, user, chat, settings, false);
+    }
+
+    public static void showChannelInspector(Context context, TLRPC.Chat chat) {
+        show(context, null, chat, null, true);
+    }
+
+    private static void show(Context context, TLRPC.User user, TLRPC.Chat chat, TLRPC.PeerSettings settings, boolean inspector) {
         if (context == null || (user == null && chat == null)) return;
         String key = user != null ? "user_" + user.id : "chat_" + chat.id;
         String name;
@@ -92,6 +100,13 @@ public final class OneGramProfileDetails {
         }
         addRow(table, "Account Created", created, primary, secondary);
         addRow(table, "Profile Photo ID", photo, primary, secondary);
+        if (inspector && chat != null) {
+            addRow(table, "Members", chat.participants_count > 0 ? Integer.toString(chat.participants_count) : "Unavailable", primary, secondary);
+            addRow(table, "Public Username", username, primary, secondary);
+            addRow(table, "Verified", chat.verified ? "Yes" : "No", primary, secondary);
+            addRow(table, "Scam or Fake", chat.scam || chat.fake ? "Yes" : "No", primary, secondary);
+            addRow(table, "Admin Access", chat.admin_rights != null || chat.creator ? "Yes" : "No", primary, secondary);
+        }
         root.addView(table, new LinearLayout.LayoutParams(-1, -2));
 
         TextView historyTitle = label(context, "Change History", accent, 14);
@@ -113,7 +128,7 @@ public final class OneGramProfileDetails {
         ScrollView scroll = new ScrollView(context);
         scroll.setFillViewport(true);
         scroll.addView(root, new ScrollView.LayoutParams(-1, -2));
-        new AlertDialog.Builder(context).setTitle("Profile Details").setView(scroll).setPositiveButton("Close", null).show();
+        new AlertDialog.Builder(context).setTitle(inspector ? "Channel Inspector" : "Profile Details").setView(scroll).setPositiveButton("Close", null).show();
     }
 
     private static String formatRegistrationMonth(String value) {

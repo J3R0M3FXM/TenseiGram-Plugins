@@ -602,6 +602,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
     private final static int profile_details = 48;
+    private final static int channel_inspector = 49;
 
     private Rect rect = new Rect();
 
@@ -2563,6 +2564,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     org.telegram.ui.Components.OneGramProfileDetails.show(getParentActivity(), detailsUser, detailsChat, detailsUser != null ? getMessagesController().getPeerSettings(userId) : null);
                     return;
                 }
+                if (id == channel_inspector) {
+                    TLRPC.Chat inspectorChat = chatId != 0 ? getMessagesController().getChat(chatId) : null;
+                    if (inspectorChat != null && ChatObject.isChannel(inspectorChat)) {
+                        org.telegram.ui.Components.OneGramProfileDetails.showChannelInspector(getParentActivity(), inspectorChat);
+                    }
+                    return;
+                }
                 if (getParentActivity() == null) {
                     return;
                 }
@@ -4065,6 +4073,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         otherItem = menu.addItem(10, R.drawable.ic_ab_other, resourcesProvider);
         otherItem.lazilyAddSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID, R.drawable.ic_tensei_gear, "Plugin actions");
         otherItem.lazilyAddSubItem(profile_details, R.drawable.msg_info, "Profile Details");
+        if (currentChat != null && ChatObject.isChannel(currentChat)) {
+            otherItem.lazilyAddSubItem(channel_inspector, R.drawable.msg_info, "Channel Inspector");
+        }
         otherItem.hideSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
 
         otherItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
@@ -4073,6 +4084,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (com.exteragram.messenger.plugins.PluginMenus.has("profile_action_menu")) otherItem.showSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
                 else otherItem.hideSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
                 otherItem.showSubItem(profile_details);
+                if (currentChat != null && ChatObject.isChannel(currentChat)) otherItem.showSubItem(channel_inspector);
                 updateScrimSourceBitmap();
             }
 
