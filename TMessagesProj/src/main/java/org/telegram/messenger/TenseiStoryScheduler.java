@@ -156,7 +156,12 @@ public final class TenseiStoryScheduler {
                 String peer = entry.peer == null ? "Your Profile" : "the selected story profile or channel";
                 flow.show(new AlertDialog.Builder(activity).setTitle("Confirm Scheduled Story")
                     .setMessage("Publish to " + peer + " at " + DateFormat.getDateTimeInstance().format(new Date(when)) + " using the privacy settings selected in the editor? A private copy will be kept until you remove it or publication succeeds. Network and battery restrictions can delay publication.")
-                    .setPositiveButton("Schedule", (confirm, which) -> enqueue(activity, account, entry, caption, when, saved))
+                    .setPositiveButton("Schedule", (confirm, which) -> {
+                        // Release StoryRecorder's prompt guard before the asynchronous queue write.
+                        // This prevents the dismissed confirmation from reopening the audience step.
+                        flow.finish();
+                        enqueue(activity, account, entry, caption, when, saved);
+                    })
                     .setNegativeButton("Cancel", null).create());
             }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(activity));
             time.setTitle("Choose Publication Time");

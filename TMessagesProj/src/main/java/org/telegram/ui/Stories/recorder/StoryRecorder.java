@@ -3517,7 +3517,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
             tenseiSchedulePromptOpen = true;
             // Inspect before applyPaintInBackground creates even an empty drawing layer.
             org.telegram.messenger.TenseiStoryScheduler.offer(activity, currentAccount, outputEntry,
-                captionEdit.getText(), entries == null && outputEntry.duration <= 60000
+                captionEdit.getText(), (entries == null || (entries instanceof java.util.ArrayList && ((java.util.ArrayList<?>) entries).size() == 1)) && outputEntry.duration <= 60000
                     && (paintView == null || !paintView.hasChanges() && !paintView.hasBlur()),
                 () -> { tenseiPostNow = true; try { upload(true); } finally { tenseiPostNow = false; } },
                 () -> close(true), () -> tenseiSchedulePromptOpen = false);
