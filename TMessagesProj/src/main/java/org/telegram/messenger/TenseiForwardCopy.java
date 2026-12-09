@@ -1,217 +1,80 @@
 package org.telegram.messenger;
 
+import android.widget.Toast;
+import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
-
+import java.io.File;
 import java.util.ArrayList;
 
-// TenseiGram: restricted-forward bypass.
-// Telegram server rejects TL_messages_forwardMessages for noforwards content
-// (shows infinite loading then error icon). When allowForward is ON, resend
-// restricted messages as fresh copies (same file reference, no download needed,
-// no forward header) so 3GB files can go to Saved Messages instantly.
+/** Native copies for accessible restricted messages; never silently replace media with its caption. */
 public class TenseiForwardCopy {
-
-    public static boolean isRestricted(MessageObject mo) {
-        try {
-            if (mo == null || mo.messageOwner == null) {
-                return false;
-            }
-            if (mo.messageOwner.noforwards) {
-                return true;
-            }
-        } catch (Throwable ignored) {
-        }
-        return false;
-    }
-
+    public static boolean isRestricted(MessageObject mo) { return mo != null && mo.messageOwner != null && mo.messageOwner.noforwards; }
     public static boolean isSourceRestricted(int account, MessageObject mo) {
-        if (isRestricted(mo)) {
-            return true;
-        }
-        try {
-            if (mo != null && MessagesController.getInstance(account).isPeerNoForwards(mo.getDialogId())) {
-                return true;
-            }
-        } catch (Throwable ignored) {
-        }
-        return false;
+        return isRestricted(mo) || mo != null && MessagesController.getInstance(account).isPeerNoForwards(mo.getDialogId());
     }
-
-    /**
-     * If allowForward is on and any message is restricted, send restricted ones as copies
-     * and return the remaining (non-restricted) list for normal server forward.
-     * Returns null when everything was handled via copy (caller should skip forward).
-     */
-    public static ArrayList<MessageObject> splitRestricted(int account, ArrayList<MessageObject> messages) {
-        if (!TenseiConfig.allowForward || messages == null || messages.isEmpty()) {
-            return messages;
-        }
-        ArrayList<MessageObject> restricted = null;
-        ArrayList<MessageObject> normal = null;
-        for (MessageObject mo : messages) {
-            if (mo != null && isSourceRestricted(account, mo)) {
-                if (restricted == null) {
-                    restricted = new ArrayList<>();
-                }
-                restricted.add(mo);
-            } else {
-                if (normal == null) {
-                    normal = new ArrayList<>();
-                }
-                normal.add(mo);
-            }
-        }
-        if (restricted == null || restricted.isEmpty()) {
-            return messages;
-        }
-        // Caller passes peer/flags separately; actual copy is done by copyRestricted().
-        // Here we only split. If normal is empty -> return empty list (not null) so caller knows all-copy.
-        if (normal == null) {
-            normal = new ArrayList<>();
-        }
-        return normal;
-    }
-
     public static boolean hasRestricted(int account, ArrayList<MessageObject> messages) {
-        if (!TenseiConfig.allowForward || messages == null) {
-            return false;
-        }
-        for (MessageObject mo : messages) {
-            if (mo != null && isSourceRestricted(account, mo)) {
-                return true;
-            }
-        }
+        if (!TenseiConfig.allowForward || messages == null) return false;
+        for (MessageObject mo : messages) if (isSourceRestricted(account, mo)) return true;
         return false;
     }
-
-    public static void copyRestricted(int account, ArrayList<MessageObject> restricted, long peer,
-                                      boolean notify, int scheduleDate) {
-        if (restricted == null || restricted.isEmpty()) {
-            return;
-        }
-        SendMessagesHelper helper;
-        try {
-            helper = SendMessagesHelper.getInstance(account);
-        } catch (Throwable t) {
-            return;
-        }
-        for (MessageObject mo : restricted) {
+    public static ArrayList<MessageObject> splitRestricted(int account, ArrayList<MessageObject> messages) {
+        if (!hasRestricted(account, messages)) return messages;
+        ArrayList<MessageObject> result = new ArrayList<>();
+        for (MessageObject mo : messages) if (!isSourceRestricted(account, mo)) result.add(mo);
+        return result;
+    }
+    public static void copyRestricted(int account, ArrayList<MessageObject> messages, long peer, boolean notify, int scheduleDate) {
+        SendMessagesHelper.SendMessageParams options = new SendMessagesHelper.SendMessageParams();
+        options.peer = peer; options.notify = notify; options.scheduleDate = scheduleDate;
+        copyRestricted(account, messages, options, false);
+    }
+    public static void copyRestricted(int account, ArrayList<MessageObject> messages, SendMessagesHelper.SendMessageParams options, boolean hideCaption) {
+        if (messages == null || !TenseiConfig.allowForward) return;
+        for (MessageObject mo : messages) {
             try {
-                if (!copyOne(helper, mo, peer, notify, scheduleDate)) {
-                    // Fallback: send caption/text if copy of media failed.
-                    fallbackText(helper, mo, peer, notify, scheduleDate);
-                }
-            } catch (Throwable ignored) {
-            }
+                if (!copyOne(account, mo, options, hideCaption)) notice("Download The Full Media First, Then Forward It Again");
+            } catch (Exception error) { notice("Unable To Prepare This Message For Forwarding"); }
         }
     }
-
-    private static void fallbackText(SendMessagesHelper helper, MessageObject mo, long peer,
-                                     boolean notify, int scheduleDate) {
-        try {
-            String text = null;
-            if (mo.caption != null && mo.caption.length() > 0) {
-                text = mo.caption.toString();
-            } else if (mo.messageText != null && mo.messageText.length() > 0) {
-                text = mo.messageText.toString();
-            } else if (mo.messageOwner != null && mo.messageOwner.message != null && !mo.messageOwner.message.isEmpty()) {
-                text = mo.messageOwner.message;
-            }
-            if (text == null || text.isEmpty()) {
-                text = "";
-            }
-            if (!text.isEmpty()) {
-                helper.sendMessage(SendMessagesHelper.SendMessageParams.of(
-                        text, peer, null, null, null, true,
-                        mo.messageOwner != null ? mo.messageOwner.entities : null,
-                        null, null, notify, scheduleDate, 0, null, false));
-            }
-        } catch (Throwable ignored) {
-        }
+    private static void notice(String text) { AndroidUtilities.runOnUIThread(() -> Toast.makeText(ApplicationLoader.applicationContext, text, Toast.LENGTH_LONG).show()); }
+    private static void applyOptions(SendMessagesHelper.SendMessageParams p, SendMessagesHelper.SendMessageParams options) {
+        p.replyToTopMsg = options.replyToTopMsg; p.scheduleRepeatPeriod = options.scheduleRepeatPeriod;
+        p.payStars = options.payStars; p.monoForumPeer = options.monoForumPeer; p.suggestionParams = options.suggestionParams;
     }
-
-    @SuppressWarnings("unchecked")
-    private static boolean copyOne(SendMessagesHelper helper, MessageObject mo, long peer,
-                                   boolean notify, int scheduleDate) {
-        if (helper == null || mo == null || mo.messageOwner == null) {
-            return false;
-        }
-        try {
-            TLRPC.MessageMedia media = MessageObject.getMedia(mo.messageOwner);
-            String caption = null;
-            try {
-                if (mo.caption != null && mo.caption.length() > 0) {
-                    caption = mo.caption.toString();
-                }
-            } catch (Throwable ignored) {
-            }
-            ArrayList<TLRPC.MessageEntity> entities = null;
-            try {
-                entities = mo.messageOwner.entities;
-            } catch (Throwable ignored) {
-            }
-
-            // Document (video, file, audio, 3GB etc.) -> resend same file reference, no download.
-            if (media instanceof TLRPC.TL_messageMediaDocument) {
-                TLRPC.TL_messageMediaDocument md = (TLRPC.TL_messageMediaDocument) media;
-                if (md.document instanceof TLRPC.TL_document) {
-                    TLRPC.TL_document doc = (TLRPC.TL_document) md.document;
-                    // Skip stickers/games (can't copy cleanly); let normal path handle.
-                    try {
-                        if (mo.isSticker() || mo.isAnimatedSticker() || mo.isGame()) {
-                            return false;
-                        }
-                    } catch (Throwable ignored) {
-                    }
-                    helper.sendMessage(SendMessagesHelper.SendMessageParams.of(
-                            doc, null, null, peer, null, null,
-                            caption, entities, null, null,
-                            notify, scheduleDate, 0, 0, null, null, false));
-                    return true;
-                }
-                return false;
-            }
-
-            // Photo -> resend same photo reference.
-            if (media instanceof TLRPC.TL_messageMediaPhoto) {
-                TLRPC.TL_messageMediaPhoto mp = (TLRPC.TL_messageMediaPhoto) media;
-                if (mp.photo instanceof TLRPC.TL_photo) {
-                    TLRPC.TL_photo photo = (TLRPC.TL_photo) mp.photo;
-                    helper.sendMessage(SendMessagesHelper.SendMessageParams.of(
-                            photo, null, peer, null, null,
-                            caption, entities, null, null,
-                            notify, scheduleDate, 0, 0, null, false));
-                    return true;
-                }
-                return false;
-            }
-
-            // Plain text / caption-only.
-            if (media == null || media instanceof TLRPC.TL_messageMediaEmpty
-                    || media instanceof TLRPC.TL_messageMediaWebPage) {
-                String text = null;
-                try {
-                    if (mo.messageText != null && mo.messageText.length() > 0) {
-                        text = mo.messageText.toString();
-                    } else if (mo.messageOwner.message != null) {
-                        text = mo.messageOwner.message;
-                    }
-                } catch (Throwable ignored) {
-                }
-                if (text != null && !text.isEmpty()) {
-                    TLRPC.WebPage webPage = media instanceof TLRPC.TL_messageMediaWebPage
-                            ? ((TLRPC.TL_messageMediaWebPage) media).webpage : null;
-                    helper.sendMessage(SendMessagesHelper.SendMessageParams.of(
-                            text, peer, null, null, webPage, webPage != null,
-                            entities, null, null, notify, scheduleDate, 0, null, false));
-                    return true;
-                }
-                return false;
-            }
-
-            return false;
-        } catch (Throwable t) {
-            return false;
-        }
+    private static boolean copyOne(int account, MessageObject mo, SendMessagesHelper.SendMessageParams options, boolean hideCaption) throws Exception {
+        if (mo == null || mo.messageOwner == null || mo.isSecretMedia() || mo.isVoiceOnce() || mo.isRoundOnce()
+                || mo.needDrawBluredPreview() || mo.type == MessageObject.TYPE_PAID_MEDIA) return false;
+        TLRPC.MessageMedia media = MessageObject.getMedia(mo.messageOwner);
+        String caption = hideCaption ? null : mo.caption == null ? mo.messageOwner.message : mo.caption.toString();
+        ArrayList<TLRPC.MessageEntity> entities = hideCaption ? null : mo.messageOwner.entities;
+        SendMessagesHelper.SendMessageParams p;
+        if (media instanceof TLRPC.TL_messageMediaDocument) {
+            if (!(media.document instanceof TLRPC.TL_document) || mo.isSticker() || mo.isAnimatedSticker()) return false;
+            if (!OneGramDownloads.complete(account, mo)) return false;
+            File path = OneGramDownloads.file(account, mo);
+            SerializedData out = new SerializedData(media.document.getObjectSize());
+            media.document.serializeToStream(out);
+            SerializedData in = new SerializedData(out.toByteArray());
+            TLRPC.TL_document fresh = (TLRPC.TL_document) TLRPC.Document.TLdeserialize(in, in.readInt32(true), true);
+            out.cleanup(); in.cleanup();
+            // Zero access hash selects Telegram's normal upload path. Source metadata stays untouched.
+            fresh.id = 0; fresh.access_hash = 0; fresh.file_reference = new byte[0]; fresh.dc_id = 0;
+            p = SendMessagesHelper.SendMessageParams.of(fresh, null, path.getAbsolutePath(), options.peer, null, options.replyToTopMsg,
+                    caption, entities, null, null, options.notify, options.scheduleDate, options.scheduleRepeatPeriod, 0, mo, null, false);
+        } else if (media instanceof TLRPC.TL_messageMediaPhoto && media.photo instanceof TLRPC.TL_photo) {
+            // Keep source context so an expired photo reference can be refreshed by FileRefController.
+            File path = OneGramDownloads.complete(account, mo) ? OneGramDownloads.file(account, mo) : null;
+            p = SendMessagesHelper.SendMessageParams.of((TLRPC.TL_photo) media.photo, path == null ? null : path.getAbsolutePath(), options.peer,
+                    null, options.replyToTopMsg, caption, entities, null, null, options.notify, options.scheduleDate, options.scheduleRepeatPeriod, 0, mo, false);
+        } else if (media == null || media instanceof TLRPC.TL_messageMediaEmpty || media instanceof TLRPC.TL_messageMediaWebPage) {
+            String text = mo.messageOwner.message;
+            if (text == null || text.isEmpty()) return false;
+            TLRPC.WebPage web = media instanceof TLRPC.TL_messageMediaWebPage ? media.webpage : null;
+            p = SendMessagesHelper.SendMessageParams.of(text, options.peer, null, options.replyToTopMsg, web, web != null,
+                    mo.messageOwner.entities, null, null, options.notify, options.scheduleDate, options.scheduleRepeatPeriod, null, false);
+        } else return false;
+        applyOptions(p, options);
+        SendMessagesHelper.getInstance(account).sendMessage(p);
+        return true;
     }
 }

@@ -20365,7 +20365,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
         if (requestCode == org.telegram.ui.Components.OneGramMediaExport.REQUEST_FOLDER) {
-            mediaExport().onResult(requestCode, resultCode, data);
+            org.telegram.ui.Components.OneGramMediaExport.dispatchResult(requestCode, resultCode, data);
             return;
         }
         if (resultCode == Activity.RESULT_OK) {
@@ -41771,6 +41771,15 @@ public class ChatActivity extends BaseFragment implements
                 }
                 if (MarkdownParser.isMarkdown(message)) {
                     parseMarkdownAsync(message);
+                    handled = true;
+                }
+                if (!handled && org.telegram.ui.Components.OneGramMediaExport.canOffer(currentAccount, message)) {
+                    showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("File Actions")
+                            .setItems(new CharSequence[]{"Open", "Save To Folder", "Downloads"}, (d,w) -> {
+                                if (w == 1) mediaExport().start(currentAccount, java.util.Collections.singletonList(message));
+                                else if (w == 2) presentFragment(new OneGramDownloadsActivity(currentAccount));
+                                else try { AndroidUtilities.openForView(message, getParentActivity(), themeDelegate, false); } catch (Exception e) { alertUserOpenError(message); }
+                            }).create());
                     handled = true;
                 }
                 if (!handled) {

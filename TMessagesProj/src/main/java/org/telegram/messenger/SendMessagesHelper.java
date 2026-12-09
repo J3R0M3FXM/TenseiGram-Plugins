@@ -2080,10 +2080,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (messages == null || messages.isEmpty()) {
             return 0;
         }
-        // TenseiGram: restricted-forward bypass. Server rejects forwardMessages for
-        // noforwards content (infinite loading -> error icon). When allowForward is on,
-        // resend restricted items as fresh copies (same file reference, no download),
-        // then continue normal forward only for the rest.
+        // Restricted documents upload from the downloaded local file; photos retain source refresh context.
         try {
             if (TenseiConfig.allowForward && TenseiForwardCopy.hasRestricted(currentAccount, messages)) {
                 java.util.ArrayList<MessageObject> restrictedOnly = new java.util.ArrayList<>();
@@ -2096,7 +2093,11 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     }
                 }
                 if (!restrictedOnly.isEmpty()) {
-                    TenseiForwardCopy.copyRestricted(currentAccount, restrictedOnly, peer, notify, scheduleDate);
+                    SendMessageParams copyOptions = new SendMessageParams();
+                    copyOptions.peer = peer; copyOptions.notify = notify; copyOptions.scheduleDate = scheduleDate;
+                    copyOptions.scheduleRepeatPeriod = scheduleRepeatPeriod; copyOptions.replyToTopMsg = replyToTopMsg;
+                    copyOptions.payStars = payStars; copyOptions.monoForumPeer = monoForumPeerId; copyOptions.suggestionParams = suggestionParams;
+                    TenseiForwardCopy.copyRestricted(currentAccount, restrictedOnly, copyOptions, hideCaption);
                     if (normalOnly.isEmpty()) {
                         return 0;
                     }

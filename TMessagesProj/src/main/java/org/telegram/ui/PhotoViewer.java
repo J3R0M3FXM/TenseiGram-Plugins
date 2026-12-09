@@ -2196,6 +2196,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private final static int gallery_menu_chromecast = 24;
     private final static int gallery_menu_create_sticker = 25;
     private final static int gallery_menu_delete2 = 26;
+    private final static int gallery_menu_save_folder = 27;
+    private final static int gallery_menu_downloads = 28;
 
     private final static int ads_sponsor_info = 101;
     private final static int ads_about = 102;
@@ -4918,6 +4920,18 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         return;
                     }
                     closePhoto(true, false);
+                } else if (id == gallery_menu_save_folder || id == gallery_menu_downloads) {
+                    BaseFragment host = parentChatActivity != null ? parentChatActivity : LaunchActivity.getSafeLastFragment();
+                    final MessageObject media = currentMessageObject;
+                    final int mediaAccount = currentAccount;
+                    if (host != null) {
+                        if (id == gallery_menu_save_folder && media != null) media.putInDownloadsStore = true;
+                        closePhoto(true, false);
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (id == gallery_menu_downloads) host.presentFragment(new OneGramDownloadsActivity(mediaAccount));
+                            else if (org.telegram.ui.Components.OneGramMediaExport.canOffer(mediaAccount, media)) new org.telegram.ui.Components.OneGramMediaExport(host).start(mediaAccount, java.util.Collections.singletonList(media));
+                        }, 250);
+                    }
                 } else if (id == gallery_menu_save) {
                     if (Build.VERSION.SDK_INT >= 23 && (Build.VERSION.SDK_INT <= 28 || BuildVars.NO_SCOPED_STORAGE) && parentActivity.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
                         parentActivity.requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 4);
@@ -5903,6 +5917,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 menuItem.toggleSubMenu();
             }
         });
+        menuItem.addSubItem(gallery_menu_save_folder, R.drawable.msg_download, "Save To Folder").setColors(0xfffafafa, 0xfffafafa);
+        menuItem.addSubItem(gallery_menu_downloads, R.drawable.msg_download, "Downloads").setColors(0xfffafafa, 0xfffafafa);
         galleryGap = menuItem.addColoredGap();
         galleryGap.setColor(0xff181818);
         menuItem.addSubItem(gallery_menu_openin, R.drawable.msg_openin, getString(R.string.OpenInExternalApp)).setColors(0xfffafafa, 0xfffafafa);
@@ -5931,6 +5947,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         menuItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
             @Override
             public void onShowSubMenu() {
+                menuItem.setSubItemShown(gallery_menu_save_folder, org.telegram.ui.Components.OneGramMediaExport.canOffer(currentAccount, currentMessageObject));
+                menuItem.setSubItemShown(gallery_menu_downloads, currentMessageObject != null);
                 if (videoPlayerControlVisible && isPlaying) {
                     AndroidUtilities.cancelRunOnUIThread(hideActionBarRunnable);
                 }

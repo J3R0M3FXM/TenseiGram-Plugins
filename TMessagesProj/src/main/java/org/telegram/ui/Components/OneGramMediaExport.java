@@ -20,7 +20,18 @@ public final class OneGramMediaExport {
     public static final int REQUEST_FOLDER = 7321;
     private static final AtomicBoolean ACTIVE = new AtomicBoolean();
     private final BaseFragment fragment;
-    private ArrayList<Item> pending;
+    private ArrayList<MessageObject> pending;
+    private static OneGramMediaExport pickerOwner, downloadOwner;
+    private AlertDialog downloadProgress;
+    private Runnable downloadPoll;
+    private boolean downloading;
+    public static boolean dispatchResult(int request, int result, Intent data) {
+        if (request != REQUEST_FOLDER) return false;
+        OneGramMediaExport owner = pickerOwner; pickerOwner = null;
+        if (owner != null) owner.onResult(request, result, data);
+        else Toast.makeText(ApplicationLoader.applicationContext, "Select The Media Again To Save It", Toast.LENGTH_LONG).show();
+        return true;
+    }
     private int account;
     private long user;
     private static final class Item {
@@ -44,13 +55,8 @@ public final class OneGramMediaExport {
     public static boolean canOffer(int account, MessageObject message) { return allowed(account, message); }
     private static Item resolve(int account, MessageObject message) {
         if (!allowed(account, message)) return null;
-        File file = null;
-        if (message.messageOwner.attachPath != null && !message.messageOwner.attachPath.isEmpty()) {
-            File attached = new File(message.messageOwner.attachPath);
-            if (attached.isFile()) file = attached;
-        }
-        if (file == null) file = FileLoader.getInstance(account).getPathToMessage(message.messageOwner);
-        if (file == null || !file.isFile() || file.length() <= 0) return null;
+        File file = OneGramDownloads.file(account, message);
+        if (!OneGramDownloads.complete(account, message)) return null;
         TLRPC.Document document = message.getDocument();
         if (document != null && document.size > 0 && file.length() != document.size) return null;
         Item item = new Item(); item.file = file; item.size = file.length();
@@ -61,15 +67,13 @@ public final class OneGramMediaExport {
         return item;
     }
     public void start(int account, List<MessageObject> messages) {
-        if (pending != null || ACTIVE.get()) { notice("A Save Is Already In Progress"); return; }
-        ArrayList<Item> items = new ArrayList<>();
+        if (pending != null || ACTIVE.get() || downloadOwner != null || pickerOwner != null) { notice("A Save Is Already In Progress"); return; }
+        if (messages.isEmpty()) return;
         for (MessageObject message : messages) {
-            Item item = resolve(account, message);
-            if (item == null) { notice("Download Each Full File Before Saving To A Folder"); return; }
-            items.add(item);
+            if (!allowed(account, message)) { notice("This Media Cannot Be Saved"); return; }
         }
-        if (items.isEmpty()) return;
-        this.account = account; user = UserConfig.getInstance(account).getClientUserId(); pending = items;
+        for (MessageObject message : messages) OneGramDownloads.track(account, message);
+        this.account = account; user = UserConfig.getInstance(account).getClientUserId(); pending = new ArrayList<>(messages);
         Activity activity = fragment.getParentActivity();
         if (activity == null) { pending = null; return; }
         String last = prefs().getString("folder", null);
@@ -90,8 +94,9 @@ public final class OneGramMediaExport {
                     | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
             String last = prefs().getString("folder", null);
             if (Build.VERSION.SDK_INT >= 26 && last != null) intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(last));
+            pickerOwner = this;
             fragment.startActivityForResult(intent, REQUEST_FOLDER);
-        } catch (Exception error) { pending = null; notice("Unable To Open Folder Picker"); }
+        } catch (Exception error) { if (pickerOwner == this) pickerOwner = null; pending = null; notice("Unable To Open Folder Picker"); }
     }
     public boolean onResult(int request, int result, Intent data) {
         if (request != REQUEST_FOLDER) return false;
@@ -111,9 +116,51 @@ public final class OneGramMediaExport {
         save(uri);
         return true;
     }
+    private void awaitDownload(Uri tree, MessageObject missing) {
+        if (downloadOwner != null && downloadOwner != this) { notice("A Download And Save Is Already In Progress"); pending = null; return; }
+        if (missing.getDocument() == null && OneGramDownloads.photoSize(missing) == null) { pending = null; notice("Unable To Download This Media"); return; }
+        downloadOwner = this; downloading = true;
+        if (!OneGramDownloads.paused(account, missing)) OneGramDownloads.resume(account, missing);
+        downloadProgress = new AlertDialog.Builder(fragment.getParentActivity()).setTitle("Download And Save")
+                .setMessage("Downloading media. Open Downloads to pause or resume it.")
+                .setPositiveButton("Downloads", (d,w) -> fragment.presentFragment(new org.telegram.ui.OneGramDownloadsActivity(account)))
+                .setNegativeButton("Cancel", (d,w) -> stopDownload(true)).create();
+        downloadProgress.setOnCancelListener(d -> stopDownload(true));
+        fragment.showDialog(downloadProgress);
+        downloadPoll = new Runnable() { public void run() {
+            if (!downloading) return;
+            if (UserConfig.getInstance(account).getClientUserId() != user || !UserConfig.getInstance(account).isClientActivated()
+                    || OneGramDownloads.cancelled(account, missing)) { stopDownload(false); return; }
+            if (OneGramDownloads.complete(account, missing)) {
+                OneGramDownloads.markComplete(account, missing);
+                downloading = false; downloadOwner = null; downloadProgress.dismiss(); save(tree); return;
+            }
+            long[] progress = ImageLoader.getInstance().getFileProgressSizes(OneGramDownloads.fileName(missing));
+            String status = OneGramDownloads.loading(account, missing) ? "Downloading" : "Paused Or Stopped — Open Downloads To Resume";
+            if (progress != null && progress[1] > 0) status += " · " + Math.min(100, progress[0] * 100 / progress[1]) + "%";
+            downloadProgress.setMessage(status);
+            AndroidUtilities.runOnUIThread(this, 500);
+        }};
+        AndroidUtilities.runOnUIThread(downloadPoll, 500);
+    }
+    private void stopDownload(boolean cancel) {
+        downloading = false; if (downloadOwner == this) downloadOwner = null;
+        if (downloadPoll != null) AndroidUtilities.cancelRunOnUIThread(downloadPoll);
+        if (cancel && pending != null) for (MessageObject m : pending) OneGramDownloads.cancel(account, m);
+        pending = null; if (downloadProgress != null) downloadProgress.dismiss();
+    }
     private void save(Uri tree) {
-        final ArrayList<Item> items = pending; pending = null;
-        if (items == null || items.isEmpty()) return;
+        if (pending == null || pending.isEmpty()) return;
+        if (UserConfig.getInstance(account).getClientUserId() != user || !UserConfig.getInstance(account).isClientActivated()) { pending = null; notice("This Account Is Signed Out"); return; }
+        final ArrayList<Item> items = new ArrayList<>();
+        for (MessageObject message : pending) {
+            if (OneGramDownloads.cancelled(account, message)) { pending = null; notice("Download And Save Cancelled"); return; }
+            if (!allowed(account, message)) { pending = null; notice("This Media Cannot Be Saved"); return; }
+            Item item = resolve(account, message);
+            if (item == null) { awaitDownload(tree, message); return; }
+            items.add(item);
+        }
+        pending = null;
         if (!ACTIVE.compareAndSet(false, true)) { notice("A Save Is Already In Progress"); return; }
         final int sourceAccount = account; final long sourceUser = user;
         AtomicBoolean cancelled = new AtomicBoolean();

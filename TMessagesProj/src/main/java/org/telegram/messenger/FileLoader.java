@@ -847,6 +847,15 @@ public class FileLoader extends BaseController {
             getDownloadController().startDownloadFile(document, (MessageObject) parentObject);
         }
 
+        if (document == null && parentObject instanceof MessageObject) {
+            MessageObject photoMessage = (MessageObject) parentObject;
+            if (photoMessage.putInDownloadsStore && photoMessage.isPhoto() && !photoMessage.isSecretMedia() && !photoMessage.needDrawBluredPreview()) {
+                final long sourceUser = UserConfig.getInstance(currentAccount).getClientUserId();
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (UserConfig.getInstance(currentAccount).isClientActivated() && UserConfig.getInstance(currentAccount).getClientUserId() == sourceUser) OneGramDownloads.track(currentAccount, photoMessage);
+                });
+            }
+        }
         final String finalFileName = fileName;
         FileLoadOperation operation = loadOperationPaths.get(finalFileName);
 
@@ -1014,6 +1023,12 @@ public class FileLoader extends BaseController {
                     MessageObject messageObject = (MessageObject) parentObject;
                     if (document != null && messageObject.putInDownloadsStore) {
                         getDownloadController().onDownloadComplete(messageObject);
+                    }
+                    if (document == null && messageObject.putInDownloadsStore && messageObject.isPhoto() && !messageObject.isSecretMedia()) {
+                        final long sourceUser = UserConfig.getInstance(currentAccount).getClientUserId();
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (UserConfig.getInstance(currentAccount).isClientActivated() && UserConfig.getInstance(currentAccount).getClientUserId() == sourceUser && OneGramDownloads.complete(currentAccount, messageObject)) OneGramDownloads.markComplete(currentAccount, messageObject);
+                        });
                     }
                 }
 

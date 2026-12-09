@@ -197,6 +197,11 @@ public class TenseiSettingsActivity extends BaseFragment implements Notification
         stickerLp.topMargin = AndroidUtilities.dp(10);
         content.addView(stickerCard, stickerLp);
         stickerCard.addView(makeStickerRow(context, colorTitle, colorSub, colorChevron));
+        TextView downloadsRow = new TextView(context);
+        downloadsRow.setText("Downloads"); downloadsRow.setTextSize(16.5f); downloadsRow.setTextColor(colorTitle);
+        downloadsRow.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16));
+        downloadsRow.setOnClickListener(v -> presentFragment(new OneGramDownloadsActivity(currentAccount)));
+        stickerCard.addView(downloadsRow);
 
         LinearLayout.LayoutParams privacyHeaderLp = LayoutHelper.createLinear(
                 LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT);
