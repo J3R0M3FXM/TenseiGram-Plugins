@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="TenseiSettings">TenSei Settings</string>
+    <string name="TenseiSettings">OneGram Settings</string>
     <string name="TenseiMods">Modlar</string>
-    <string name="TenseiModsInfo">Telegram deneyimini TenSei Mods ile özelleştir.</string>
+    <string name="TenseiModsInfo">Telegram deneyimini OneGram Mods ile özelleştir.</string>
     <string name="TenseiHighSpeed">Yüksek Hızlı İndirme ve Yükleme</string>
     <string name="TenseiHighSpeedInfo">Çok yüksek hızlar için ağ iş parçacıklarını ve parça boyutunu en üst düzeye çıkarır</string>
     <string name="TenseiShowDeleted">Silinen Mesajları Göster</string>
@@ -29,7 +29,7 @@
     <string name="TenseiVibrationInfo">Yanıtlarda, klasörlerde ve etkileşimlerde titre</string>
     <string name="TenseiVibrationIntensity">Titreşim Şiddeti</string>
     <string name="TenseiResetDefaults">Varsayılanlara Sıfırla</string>
-    <string name="TenseiResetDefaultsInfo">Tüm TenSei Mods ayarları varsayılan değerlerine sıfırlansın mı?</string>
+    <string name="TenseiResetDefaultsInfo">Tüm OneGram Mods ayarları varsayılan değerlerine sıfırlansın mı?</string>
     <string name="TenseiCommands">Komutlar</string>
     <string name="TenseiCommandsInfo">Bot komutlarını etkinleştir</string>
     <string name="TenseiPing">Ping</string>
@@ -48,12 +48,12 @@
     <string name="TenseiChannel">Kanal</string>
     <string name="TenseiGroup">Grup</string>
     <string name="TenseiGithub">Github Deposu</string>
-    <string name="TenseiGithubInfo">TenseiGram’ı beğendiysen yıldız ver</string>
+    <string name="TenseiGithubInfo">OneGram’ı beğendiysen yıldız ver</string>
     <string name="TenseiViewEdits">Düzenlemeleri Gör</string>
     <string name="TenseiNoEditHistory">Henüz düzenleme geçmişi yok.</string>
     <string name="TenseiAfterEdit">Düzenlemeden sonra</string>
     <string name="TenseiBeforeEdit">Düzenlemeden önce</string>
     <string name="TenseiEmpty">(boş)</string>
     <string name="TenseiGhostMode">Hayalet Modu</string>
-    <string name="TenseiPhoneBlocked">Telefon paylaşımı TenSei Mods tarafından engellendi</string>
+    <string name="TenseiPhoneBlocked">Telefon paylaşımı OneGram Mods tarafından engellendi</string>
 </resources>

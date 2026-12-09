@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="TenseiSettings">TenSei Settings</string>
+    <string name="TenseiSettings">OneGram Settings</string>
     <string name="TenseiMods">模组</string>
-    <string name="TenseiModsInfo">使用 TenSei Mods 自定义你的 Telegram 体验。</string>
+    <string name="TenseiModsInfo">使用 OneGram Mods 自定义你的 Telegram 体验。</string>
     <string name="TenseiHighSpeed">高速下载与上传</string>
     <string name="TenseiHighSpeedInfo">最大化网络线程和分块大小,实现极速传输</string>
     <string name="TenseiShowDeleted">显示已删除消息</string>
@@ -29,7 +29,7 @@
     <string name="TenseiVibrationInfo">在回复、文件夹和交互时振动</string>
     <string name="TenseiVibrationIntensity">振动强度</string>
     <string name="TenseiResetDefaults">恢复默认设置</string>
-    <string name="TenseiResetDefaultsInfo">将所有 TenSei Mods 设置恢复为默认值?</string>
+    <string name="TenseiResetDefaultsInfo">将所有 OneGram Mods 设置恢复为默认值?</string>
     <string name="TenseiCommands">指令</string>
     <string name="TenseiCommandsInfo">启用机器人指令</string>
     <string name="TenseiPing">Ping</string>
@@ -48,12 +48,12 @@
     <string name="TenseiChannel">频道</string>
     <string name="TenseiGroup">群组</string>
     <string name="TenseiGithub">Github 仓库</string>
-    <string name="TenseiGithubInfo">如果喜欢 TenseiGram 请给个星标</string>
+    <string name="TenseiGithubInfo">如果喜欢 OneGram 请给个星标</string>
     <string name="TenseiViewEdits">查看编辑</string>
     <string name="TenseiNoEditHistory">暂无编辑记录。</string>
     <string name="TenseiAfterEdit">编辑后</string>
     <string name="TenseiBeforeEdit">编辑前</string>
     <string name="TenseiEmpty">(空)</string>
     <string name="TenseiGhostMode">幽灵模式</string>
-    <string name="TenseiPhoneBlocked">TenSei Mods 已阻止电话号码共享</string>
+    <string name="TenseiPhoneBlocked">OneGram Mods 已阻止电话号码共享</string>
 </resources>

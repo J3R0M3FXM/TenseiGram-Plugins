@@ -24,7 +24,7 @@ public class TenseiStats {
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
             conn.setRequestProperty("Accept", "application/json");
-            conn.setRequestProperty("User-Agent", "TenseiGram/1.0");
+            conn.setRequestProperty("User-Agent", "OneGram/1.0");
             conn.setConnectTimeout(connectTimeout);
             conn.setReadTimeout(readTimeout);
             if (conn.getResponseCode() != 200) {
@@ -61,7 +61,7 @@ public class TenseiStats {
             conn.setRequestMethod("PUT");
             conn.setRequestProperty("Content-Type", "application/json");
             conn.setRequestProperty("Accept", "application/json");
-            conn.setRequestProperty("User-Agent", "TenseiGram/1.0");
+            conn.setRequestProperty("User-Agent", "OneGram/1.0");
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(15000);
             conn.setDoOutput(true);

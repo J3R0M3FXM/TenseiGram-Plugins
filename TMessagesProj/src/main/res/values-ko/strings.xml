@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">TenseiGram</string>
-    <string name="AppNameBeta">TenseiGram</string>
+    <string name="AppName">OneGram</string>
+    <string name="AppNameBeta">OneGram</string>
     <string name="LanguageName">한국어</string>
     <string name="English">영어</string>
     <string name="LanguageNameInEnglish">한국어</string>
@@ -443,7 +443,7 @@
     <string name="TelegramFAQ">자주 묻는 질문</string>
     <string name="TelegramFaq">자주 묻는 질문</string>
     <string name="TelegramFeatures">텔레그램 기능 소개</string>
-    <string name="TelegramFeaturesUrl">https://t.me/TenseiGramTipsKo</string>
+    <string name="TelegramFeaturesUrl">https://telegram.org/blog</string>
     <string name="AddAccount">계정 추가</string>
     <string name="SelectAccount">계정을 선택하세요</string>
     <string name="TelegramFaqUrl">https://telegram.org/faq/ko</string>
@@ -1079,7 +1079,7 @@
     <string name="PermissionNoCameraWithHint">**텔레그램**이 사진 및 동영상을 찍으려면 접근 권한이 필요합니다. 설정 &gt; 권한을 탭하고 **카메라**를 활성화 해주세요.</string>
     <string name="PermissionNoCameraMicVideo">**텔레그램**이 영상 메시지를 보내려면 카메라와 마이크 접근 권한이 필요합니다. 설정 &gt; 권한을 탭하고 **마이크**와 **카메라**를 활성화 해주세요.</string>
     <string name="PermissionNoLocation">회원님의 위치를 친구들과 공유하려면 텔레그램에게 위치 접근 권한이 필요합니다.</string>
-    <string name="PermissionNoLocationStory">TenseiGram needs access to your location so that you can add the weather widget to your stories.</string>
+    <string name="PermissionNoLocationStory">OneGram needs access to your location so that you can add the weather widget to your stories.</string>
     <string name="PermissionNoLocationFriends">**텔레그램**이 친구들과 위치를 공유하려면 위치 접근 권한이 필요합니다. 설정 &gt; 권한을 탭하고 **위치**를 활성화 해주세요.</string>
     <string name="PermissionNoLocationNavigation">**텔레그램**이 길을 찾으려면 위치 접근 권한이 필요합니다. 설정 &gt; 권한을 탭하고 **위치**를 활성화 해주세요.</string>
     <string name="PermissionNoContactsSharing">**텔레그램**에서 연락처를 친구들에게 공유 하려면 연락처 접근 권한이 필요합니다. 설정 &gt; 권한을 탭하고 **연락처**를 활성화 해주세요.</string>
@@ -1136,9 +1136,9 @@
     <string name="RemindDayAt">MMM d HH:mm\'에 알리기\'</string>
     <string name="RemindDayYearAt">yyyy\'년\' M\'월\' d\'일\' HH:mm\'에 알림\'</string>
     <string name="BotsMenuTitle">메뉴</string>
-    <string name="TenseiSettings">TenSei Settings</string>
+    <string name="TenseiSettings">OneGram Settings</string>
     <string name="TenseiMods">모드</string>
-    <string name="TenseiModsInfo">TenSei Mods로 Telegram 환경을 꾸며보세요.</string>
+    <string name="TenseiModsInfo">OneGram Mods로 Telegram 환경을 꾸며보세요.</string>
     <string name="TenseiHighSpeed">고속 다운로드 및 업로드</string>
     <string name="TenseiHighSpeedInfo">매우 빠른 속도를 위해 네트워크 스레드와 청크 크기를 최대화합니다</string>
     <string name="TenseiShowDeleted">삭제된 메시지 보기</string>
@@ -1165,7 +1165,7 @@
     <string name="TenseiVibrationInfo">답장, 폴더 및 상호작용 시 진동합니다</string>
     <string name="TenseiVibrationIntensity">진동 강도</string>
     <string name="TenseiResetDefaults">기본값으로 재설정</string>
-    <string name="TenseiResetDefaultsInfo">모든 TenSei Mods 설정을 기본값으로 재설정할까요?</string>
+    <string name="TenseiResetDefaultsInfo">모든 OneGram Mods 설정을 기본값으로 재설정할까요?</string>
     <string name="TenseiCommands">명령어</string>
     <string name="TenseiCommandsInfo">봇 명령어 활성화</string>
     <string name="TenseiPing">핑</string>
@@ -1184,12 +1184,12 @@
     <string name="TenseiChannel">채널</string>
     <string name="TenseiGroup">그룹</string>
     <string name="TenseiGithub">Github 저장소</string>
-    <string name="TenseiGithubInfo">TenseiGram이 마음에 들면 스타를 눌러주세요</string>
+    <string name="TenseiGithubInfo">OneGram이 마음에 들면 스타를 눌러주세요</string>
     <string name="TenseiViewEdits">수정 보기</string>
     <string name="TenseiNoEditHistory">아직 수정 내역이 없습니다.</string>
     <string name="TenseiAfterEdit">수정 후</string>
     <string name="TenseiBeforeEdit">수정 전</string>
     <string name="TenseiEmpty">(비어 있음)</string>
     <string name="TenseiGhostMode">고스트 모드</string>
-    <string name="TenseiPhoneBlocked">TenSei Mods에 의해 전화번호 공유가 차단되었습니다</string>
+    <string name="TenseiPhoneBlocked">OneGram Mods에 의해 전화번호 공유가 차단되었습니다</string>
 </resources>

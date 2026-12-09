@@ -58,7 +58,7 @@ public class TenseiGrammarHelper {
             conn.setRequestMethod("POST");
             conn.setRequestProperty("Content-Type", "application/json");
             conn.setRequestProperty("Accept", "application/json");
-            conn.setRequestProperty("User-Agent", "TenseiGram/1.0");
+            conn.setRequestProperty("User-Agent", "OneGram/1.0");
             conn.setConnectTimeout(3500);
             conn.setReadTimeout(4500);
             conn.setDoOutput(true);
@@ -137,7 +137,7 @@ public class TenseiGrammarHelper {
             conn.setReadTimeout(2500);
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
-            conn.setRequestProperty("User-Agent", "TenseiGram-Client/13.2.1 (Android)");
+            conn.setRequestProperty("User-Agent", "OneGram-Client/13.2.1 (Android)");
 
             String postData = "text=" + URLEncoder.encode(text, "UTF-8") + "&language=auto";
             byte[] postBytes = postData.getBytes(StandardCharsets.UTF_8);

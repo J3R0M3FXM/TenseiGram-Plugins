@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="TenseiSettings">TenSei Settings</string>
+    <string name="TenseiSettings">OneGram Settings</string>
     <string name="TenseiMods">Mod</string>
-    <string name="TenseiModsInfo">Sesuaikan pengalaman Telegram dengan TenSei Mods.</string>
+    <string name="TenseiModsInfo">Sesuaikan pengalaman Telegram dengan OneGram Mods.</string>
     <string name="TenseiHighSpeed">Unduh &amp; Unggah Berkecepatan Tinggi</string>
     <string name="TenseiHighSpeedInfo">Memaksimalkan thread jaringan &amp; ukuran chunk untuk kecepatan sangat tinggi</string>
     <string name="TenseiShowDeleted">Tampilkan Pesan yang Dihapus</string>
@@ -29,7 +29,7 @@
     <string name="TenseiVibrationInfo">Bergetar saat balasan, folder, dan interaksi</string>
     <string name="TenseiVibrationIntensity">Intensitas Getaran</string>
     <string name="TenseiResetDefaults">Kembalikan ke Default</string>
-    <string name="TenseiResetDefaultsInfo">Kembalikan semua pengaturan TenSei Mods ke nilai default?</string>
+    <string name="TenseiResetDefaultsInfo">Kembalikan semua pengaturan OneGram Mods ke nilai default?</string>
     <string name="TenseiCommands">Perintah</string>
     <string name="TenseiCommandsInfo">Aktifkan perintah bot</string>
     <string name="TenseiPing">Ping</string>
@@ -48,12 +48,12 @@
     <string name="TenseiChannel">Kanal</string>
     <string name="TenseiGroup">Grup</string>
     <string name="TenseiGithub">Repo Github</string>
-    <string name="TenseiGithubInfo">Beri bintang jika kamu suka TenseiGram</string>
+    <string name="TenseiGithubInfo">Beri bintang jika kamu suka OneGram</string>
     <string name="TenseiViewEdits">Lihat Edit</string>
     <string name="TenseiNoEditHistory">Belum ada riwayat edit.</string>
     <string name="TenseiAfterEdit">Setelah diedit</string>
     <string name="TenseiBeforeEdit">Sebelum diedit</string>
     <string name="TenseiEmpty">(kosong)</string>
     <string name="TenseiGhostMode">Mode Hantu</string>
-    <string name="TenseiPhoneBlocked">Berbagi telepon diblokir oleh TenSei Mods</string>
+    <string name="TenseiPhoneBlocked">Berbagi telepon diblokir oleh OneGram Mods</string>
 </resources>

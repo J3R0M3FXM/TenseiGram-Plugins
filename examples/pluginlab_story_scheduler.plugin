@@ -4,9 +4,9 @@ from client_utils import get_last_fragment
 from org.telegram.messenger import TenseiStoryScheduler
 
 __id__ = "pluginlab_story_scheduler"
-__name__ = "Plugin Lab Story Scheduler"
-__description__ = "Device-local story queue. 15 stories, 512 MiB maximum, publication history. Requires the matching Plugin Lab APK."
-__author__ = "Plugin Lab"
+__name__ = "OneGram Story Scheduler"
+__description__ = "Device-local story queue. 15 stories, 512 MiB maximum, publication history. Requires the matching OneGram APK."
+__author__ = "OneGram"
 __version__ = "0.2.0"
 
 class StorySchedulerPlugin(BasePlugin):

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="TenseiSettings">TenSei Settings</string>
+    <string name="TenseiSettings">OneGram Settings</string>
     <string name="TenseiMods">मोड्स</string>
-    <string name="TenseiModsInfo">TenSei Mods के साथ अपना Telegram अनुभव कस्टमाइज़ करें।</string>
+    <string name="TenseiModsInfo">OneGram Mods के साथ अपना Telegram अनुभव कस्टमाइज़ करें।</string>
     <string name="TenseiHighSpeed">हाई-स्पीड डाउनलोड और अपलोड</string>
     <string name="TenseiHighSpeedInfo">बहुत तेज़ गति के लिए नेटवर्क थ्रेड और चंक आकार बढ़ाता है</string>
     <string name="TenseiShowDeleted">हटाए गए संदेश दिखाएं</string>
@@ -29,7 +29,7 @@
     <string name="TenseiVibrationInfo">उत्तर, फ़ोल्डर और इंटरैक्शन पर कंपन करें</string>
     <string name="TenseiVibrationIntensity">कंपन तीव्रता</string>
     <string name="TenseiResetDefaults">डिफ़ॉल्ट पर रीसेट करें</string>
-    <string name="TenseiResetDefaultsInfo">सभी TenSei Mods सेटिंग्स को उनके डिफ़ॉल्ट मानों पर रीसेट करें?</string>
+    <string name="TenseiResetDefaultsInfo">सभी OneGram Mods सेटिंग्स को उनके डिफ़ॉल्ट मानों पर रीसेट करें?</string>
     <string name="TenseiCommands">कमांड</string>
     <string name="TenseiCommandsInfo">बॉट कमांड सक्षम करें</string>
     <string name="TenseiPing">पिंग</string>
@@ -48,12 +48,12 @@
     <string name="TenseiChannel">चैनल</string>
     <string name="TenseiGroup">ग्रुप</string>
     <string name="TenseiGithub">Github रेपो</string>
-    <string name="TenseiGithubInfo">अगर TenseiGram पसंद आया तो स्टार दें</string>
+    <string name="TenseiGithubInfo">अगर OneGram पसंद आया तो स्टार दें</string>
     <string name="TenseiViewEdits">एडिट देखें</string>
     <string name="TenseiNoEditHistory">अभी तक कोई एडिट इतिहास नहीं।</string>
     <string name="TenseiAfterEdit">एडिट के बाद</string>
     <string name="TenseiBeforeEdit">एडिट से पहले</string>
     <string name="TenseiEmpty">(खाली)</string>
     <string name="TenseiGhostMode">घोस्ट मोड</string>
-    <string name="TenseiPhoneBlocked">TenSei Mods द्वारा फ़ोन साझा करना अवरोधित है</string>
+    <string name="TenseiPhoneBlocked">OneGram Mods द्वारा फ़ोन साझा करना अवरोधित है</string>
 </resources>

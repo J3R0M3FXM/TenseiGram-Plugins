@@ -13497,7 +13497,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     } else if (position == settingsSectionRow2) {
                         headerCell.setText(LocaleController.getString(R.string.SETTINGS));
                     } else if (position == tenseiModsHeaderRow) {
-                        headerCell.setText("TenSei Mods");
+                        headerCell.setText("OneGram Mods");
                     } else if (position == numberSectionRow) {
                         headerCell.setText(LocaleController.getString(R.string.Account));
                     } else if (position == helpHeaderRow) {
@@ -13908,7 +13908,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     } else if (position == chatRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.ChatSettings), R.drawable.msg2_discussion, true);
                     } else if (position == tenseiModsRow) {
-                        textCell.setTextAndIcon("TenSei Mods", R.drawable.ic_tensei_mod_tool, false);
+                        textCell.setTextAndIcon("OneGram Mods", R.drawable.ic_tensei_mod_tool, false);
                     } else if (position == filtersRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.Filters), R.drawable.msg2_folder, true);
                     } else if (position == stickersRow) {

@@ -1448,17 +1448,20 @@ public class LocaleController {
         if (value == null) {
             return "LOC_ERR:" + key;
         }
+        // Remote language packs may still contain the preceding client's name.
+        value = value.replace("TenSeiGram", "OneGram").replace("TenseiGram", "OneGram")
+                .replace("TenSelGram", "OneGram").replace("TenSei ", "OneGram ").replace("Tensei ", "OneGram ");
         if (value.contains("Telegram")) {
-            value = value.replace("Telegram ", "TenSeiGram ")
-                    .replace(" Telegram", " TenSeiGram")
-                    .replace("Telegram,", "TenSeiGram,")
-                    .replace("Telegram.", "TenSeiGram.")
-                    .replace("Telegram!", "TenSeiGram!")
-                    .replace("Telegram?", "TenSeiGram?")
-                    .replace("Telegram:", "TenSeiGram:")
-                    .replace("Telegram\n", "TenSeiGram\n");
+            value = value.replace("Telegram ", "OneGram ")
+                    .replace(" Telegram", " OneGram")
+                    .replace("Telegram,", "OneGram,")
+                    .replace("Telegram.", "OneGram.")
+                    .replace("Telegram!", "OneGram!")
+                    .replace("Telegram?", "OneGram?")
+                    .replace("Telegram:", "OneGram:")
+                    .replace("Telegram\n", "OneGram\n");
             if ("Telegram".equals(value.trim())) {
-                value = "TenSeiGram";
+                value = "OneGram";
             }
         }
         return value;

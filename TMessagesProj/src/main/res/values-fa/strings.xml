@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="TenseiSettings">TenSei Settings</string>
+    <string name="TenseiSettings">OneGram Settings</string>
     <string name="TenseiMods">مادها</string>
-    <string name="TenseiModsInfo">تجربه تلگرام خود را با TenSei Mods سفارشی کنید.</string>
+    <string name="TenseiModsInfo">تجربه تلگرام خود را با OneGram Mods سفارشی کنید.</string>
     <string name="TenseiHighSpeed">دانلود و آپلود پرسرعت</string>
     <string name="TenseiHighSpeedInfo">نخ‌های شبکه و اندازه قطعه را برای سرعت‌های بسیار بالا به حداکثر می‌رساند</string>
     <string name="TenseiShowDeleted">نمایش پیام‌های حذف‌شده</string>
@@ -29,7 +29,7 @@
     <string name="TenseiVibrationInfo">لرزش هنگام پاسخ‌ها، پوشه‌ها و تعامل‌ها</string>
     <string name="TenseiVibrationIntensity">شدت لرزش</string>
     <string name="TenseiResetDefaults">بازنشانی به پیش‌فرض</string>
-    <string name="TenseiResetDefaultsInfo">همه تنظیمات TenSei Mods به مقادیر پیش‌فرض بازنشانی شود؟</string>
+    <string name="TenseiResetDefaultsInfo">همه تنظیمات OneGram Mods به مقادیر پیش‌فرض بازنشانی شود؟</string>
     <string name="TenseiCommands">دستورها</string>
     <string name="TenseiCommandsInfo">فعال‌سازی دستورهای ربات</string>
     <string name="TenseiPing">پینگ</string>
@@ -48,12 +48,12 @@
     <string name="TenseiChannel">کانال</string>
     <string name="TenseiGroup">گروه</string>
     <string name="TenseiGithub">مخزن گیت‌هاب</string>
-    <string name="TenseiGithubInfo">اگر TenseiGram را دوست داشتید ستاره بدهید</string>
+    <string name="TenseiGithubInfo">اگر OneGram را دوست داشتید ستاره بدهید</string>
     <string name="TenseiViewEdits">مشاهده ویرایش‌ها</string>
     <string name="TenseiNoEditHistory">هنوز تاریخچه ویرایشی وجود ندارد.</string>
     <string name="TenseiAfterEdit">بعد از ویرایش</string>
     <string name="TenseiBeforeEdit">قبل از ویرایش</string>
     <string name="TenseiEmpty">(خالی)</string>
     <string name="TenseiGhostMode">حالت روح</string>
-    <string name="TenseiPhoneBlocked">اشتراک‌گذاری تلفن توسط TenSei Mods مسدود شد</string>
+    <string name="TenseiPhoneBlocked">اشتراک‌گذاری تلفن توسط OneGram Mods مسدود شد</string>
 </resources>

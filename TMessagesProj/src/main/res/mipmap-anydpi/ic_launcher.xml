@@ -1,0 +1,1 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android"><item android:drawable="@color/onegram_launcher_background"/><item android:drawable="@drawable/onegram_icon_foreground"/></layer-list>

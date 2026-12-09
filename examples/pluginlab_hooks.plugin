@@ -3,9 +3,9 @@ from ui.bulletin import BulletinHelper
 from org.telegram.messenger import UserConfig
 
 __id__ = "pluginlab_hooks"
-__name__ = "Plugin Lab Hook Test"
+__name__ = "OneGram Hook Test"
 __description__ = "Tests a Saved Messages command and a message-context action."
-__author__ = "Plugin Lab"
+__author__ = "OneGram"
 __version__ = "1.0.0"
 
 class HookTest(BasePlugin):

@@ -157,7 +157,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             logoDrawable = context.getResources().getDrawable(R.drawable.ic_tensei_logo).mutate();
             logoDrawable.setBounds(0, 0, dp(35), dp(35));
         } catch (Throwable ignored) {}
-        titles[0] = "TenSeiGram";
+        titles[0] = "OneGram";
 
 
         actionBar.setAddToContainer(false);

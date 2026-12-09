@@ -189,34 +189,23 @@ public class TenseiAboutUsActivity extends BaseFragment implements NotificationC
         content.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT,
                 LayoutHelper.WRAP_CONTENT));
 
-        addInfoRow(context, card, LocaleController.getString("TenseiClientName", R.string.TenseiClientName), "TenseiGram", colorTitle, colorSub, true, colorDivider);
+        addInfoRow(context, card, LocaleController.getString("TenseiClientName", R.string.TenseiClientName), "OneGram", colorTitle, colorSub, true, colorDivider);
 
         addInfoRow(context, card, LocaleController.getString("TenseiVersion", R.string.TenseiVersion), "13.2.1", colorTitle, colorSub, true, colorDivider);
 
         addInfoRow(context, card, LocaleController.getString("TenseiPackage", R.string.TenseiPackage), context.getPackageName(), colorTitle, colorSub, true, colorDivider);
 
-        String devUsername = TenseiSecurity.getDeveloperUsername();
-        if (devUsername.startsWith("@")) {
-            devUsername = devUsername.substring(1);
-        }
-        final String devFinal = devUsername;
-        addClickableRow(context, card, LocaleController.getString("TenseiDeveloper", R.string.TenseiDeveloper), "@" + devFinal, colorTitle, colorSub, colorChevron, dark,
-                () -> Browser.openUrl(getContext(), "https://t.me/" + devFinal), true, colorDivider);
-
-        addClickableRow(context, card, LocaleController.getString("TenseiChannel", R.string.TenseiChannel), "@TenseiGram", colorTitle, colorSub, colorChevron, dark,
-                () -> Browser.openUrl(getContext(), "https://t.me/TenseiGram"), true, colorDivider);
-
-        addClickableRow(context, card, LocaleController.getString("TenseiGroup", R.string.TenseiGroup), "@TenseiGramChat", colorTitle, colorSub, colorChevron, dark,
-                () -> Browser.openUrl(getContext(), "https://t.me/TenseiGramChat"), true, colorDivider);
-
-        addClickableRow(context, card, LocaleController.getString("TenseiDonate", R.string.TenseiDonate), "koustubhgaikwad7-1@okaxis", colorTitle, colorSub, colorChevron, dark,
-                () -> new DonateBottomSheet(context, dark).show(), true, colorDivider);
-
-        addClickableRow(context, card, LocaleController.getString("TenseiGithub", R.string.TenseiGithub), LocaleController.getString("TenseiGithubInfo", R.string.TenseiGithubInfo), colorTitle, colorSub, colorChevron, dark,
-                () -> Browser.openUrl(getContext(), "https://github.com/Koustubh12345/TenseiGram"), false, colorDivider);
+        addClickableRow(context, card, "Maintainer", "J3R0M3FXM", colorTitle, colorSub, colorChevron, dark,
+                () -> Browser.openUrl(getContext(), "https://github.com/J3R0M3FXM"), true, colorDivider);
+        addClickableRow(context, card, "OneGram Source", "Project Repository", colorTitle, colorSub, colorChevron, dark,
+                () -> Browser.openUrl(getContext(), "https://github.com/J3R0M3FXM/TenseiGram-Plugins"), true, colorDivider);
+        addClickableRow(context, card, "Upstream Client Source", "Source and License", colorTitle, colorSub, colorChevron, dark,
+                () -> Browser.openUrl(getContext(), "https://github.com/Koustubh12345/TenseiGram"), true, colorDivider);
+        addClickableRow(context, card, "Support Upstream", "Original Developer Donations", colorTitle, colorSub, colorChevron, dark,
+                () -> new DonateBottomSheet(context, dark).show(), false, colorDivider);
 
         TextView pluginAttribution = new TextView(context);
-        pluginAttribution.setText("Plugin Lab is an independent modified client, based on exteraGram's plugin SDK.\nSource and license: github.com/exteraSquad/exteraGram");
+        pluginAttribution.setText("OneGram is an independent modified client, based on exteraGram's plugin SDK.\nSource and license: github.com/exteraSquad/exteraGram");
         pluginAttribution.setTextSize(13);
         pluginAttribution.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(16), AndroidUtilities.dp(12), AndroidUtilities.dp(16));
         pluginAttribution.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
@@ -429,12 +418,12 @@ public class TenseiAboutUsActivity extends BaseFragment implements NotificationC
         private static boolean saveBitmapToGallery(Context context, Bitmap bitmap) {
             if (bitmap == null || context == null) return false;
             try {
-                String filename = "TenseiGram_Donate_QR_" + System.currentTimeMillis() + ".png";
+                String filename = "OneGram_Upstream_Donate_QR_" + System.currentTimeMillis() + ".png";
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     ContentValues values = new ContentValues();
                     values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
                     values.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
-                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/TenseiGram");
+                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/OneGram");
                     ContentResolver resolver = context.getContentResolver();
                     Uri uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
                     if (uri != null) {
@@ -448,7 +437,7 @@ public class TenseiAboutUsActivity extends BaseFragment implements NotificationC
                     }
                 } else {
                     File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES);
-                    File tenseiDir = new File(dir, "TenseiGram");
+                    File tenseiDir = new File(dir, "OneGram");
                     if (!tenseiDir.exists()) tenseiDir.mkdirs();
                     File file = new File(tenseiDir, filename);
                     try (OutputStream os = new FileOutputStream(file)) {

@@ -155,7 +155,7 @@ public class TenseiModsActivity extends BaseFragment implements NotificationCent
         content.addView(backBtn, backLp);
 
         ImageView heroCard = new ImageView(context);
-        heroCard.setImageResource(dark ? R.drawable.tensei_hero_card_dark : R.drawable.tensei_hero_card);
+        heroCard.setImageDrawable(new org.telegram.ui.Components.OneGramBrandDrawable(context));
         heroCard.setScaleType(ImageView.ScaleType.FIT_XY);
         heroCard.setAdjustViewBounds(true);
         LinearLayout.LayoutParams heroLp = LayoutHelper.createLinear(

@@ -66,12 +66,12 @@ public final class TenseiPluginsActivity extends BaseFragment {
     }
     private void message(String text){
         if(getParentActivity()==null)return;
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Plugin Lab").setMessage(text).setPositiveButton("OK",null).create());
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("OneGram").setMessage(text).setPositiveButton("OK",null).create());
     }
     private void complete(String error){busy=false;if(content==null||getParentActivity()==null)return;if(settingsId==null)render();if(error!=null)message(error);}
     private void render(){
         if(content==null||getParentActivity()==null)return;content.removeAllViews();
-        label("Engine controls are in TenSei Mods. Enabled plugin choices are retained for automatic startup.",14);
+        label("Engine controls are in OneGram Mods. Enabled plugin choices are retained for automatic startup.",14);
         button("Import .plugin or .py file",v->{
             Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.setType("*/*");intent.addCategory(Intent.CATEGORY_OPENABLE);
             try{startActivityForResult(intent,IMPORT_PLUGIN);}catch(Exception e){message("No document picker is available.");}
@@ -118,8 +118,12 @@ public final class TenseiPluginsActivity extends BaseFragment {
             }catch(Exception e){message("Could not display plugin settings.");}
         });
     }
+    private String brandSettingText(String text) {
+        return settingsId != null && (settingsId.equals("pluginlab_hello") || settingsId.equals("pluginlab_hooks") || settingsId.equals("pluginlab_story_scheduler"))
+                ? text.replace("Plugin Lab","OneGram") : text;
+    }
     private void renderSetting(JSONObject row)throws Exception{
-        String type=row.getString("type"),text=row.optString("text","");int index=row.getInt("index");
+        String type=row.getString("type"),text=brandSettingText(row.optString("text",""));int index=row.getInt("index");
         switch(type){
             case "header": label(text,18);break;
             case "divider": View line=new View(getContext());line.setBackgroundColor(Theme.getColor(Theme.key_divider));content.addView(line,LayoutHelper.createLinear(-1,1));break;

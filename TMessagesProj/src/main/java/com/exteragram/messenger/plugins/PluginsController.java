@@ -143,6 +143,11 @@ public final class PluginsController {
         if (plugin==null) { plugin=new Plugin(id); plugins.put(id,plugin); }
         plugin.name=metadata.optString("name",id); plugin.version=metadata.optString("version","");
         plugin.description=metadata.optString("description",""); plugin.author=metadata.optString("author","");
+        if (id.equals("pluginlab_hello") || id.equals("pluginlab_hooks") || id.equals("pluginlab_story_scheduler")) {
+            plugin.name=plugin.name.replace("Plugin Lab","OneGram");
+            plugin.description=plugin.description.replace("Plugin Lab","OneGram");
+            if ("Plugin Lab".equals(plugin.author)) plugin.author="OneGram";
+        }
         return plugin;
     }
     public void setEngineEnabled(boolean value, Result done) {

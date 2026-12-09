@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">TenseiGram</string>
-    <string name="AppNameBeta">TenseiGram</string>
+    <string name="AppName">OneGram</string>
+    <string name="AppNameBeta">OneGram</string>
     <string name="LanguageName">العربية</string>
     <string name="English">الإنجليزية</string>
     <string name="LanguageNameInEnglish">Arabic</string>
@@ -410,7 +410,7 @@
     <string name="TelegramFAQ">الأسئلة الشائعة</string>
     <string name="TelegramFaq">الأسئلة الشائعة</string>
     <string name="TelegramFeatures">ميزات تيليجرام</string>
-    <string name="TelegramFeaturesUrl">https://t.me/TenseiGramTipsAR/128</string>
+    <string name="TelegramFeaturesUrl">https://telegram.org/blog</string>
     <string name="AddAccount">إضافة حساب</string>
     <string name="SelectAccount">اختيار حساب</string>
     <string name="TelegramFaqUrl">https://telegram.org/faq/ar</string>
@@ -1243,9 +1243,9 @@
     <string name="RemindTodayAt">\'ذكّرني اليوم عند\' HH:mm</string>
     <string name="RemindDayAt">\'ذكّرني بتاريخ\' d MMM \'عند\' HH:mm</string>
     <string name="RemindDayYearAt">\'ذكّرني بتاريخ\' d MMM yyyy \'عند\' HH:mm</string>
-    <string name="TenseiSettings">TenSei Settings</string>
+    <string name="TenseiSettings">OneGram Settings</string>
     <string name="TenseiMods">المودات</string>
-    <string name="TenseiModsInfo">خصّص تجربة تيليجرام مع مودات TenSei.</string>
+    <string name="TenseiModsInfo">خصّص تجربة تيليجرام مع مودات OneGram.</string>
     <string name="TenseiHighSpeed">تنزيل ورفع عالي السرعة</string>
     <string name="TenseiHighSpeedInfo">يزيد خيوط الشبكة وحجم الحزمة لسرعات عالية جداً</string>
     <string name="TenseiShowDeleted">إظهار الرسائل المحذوفة</string>
@@ -1272,7 +1272,7 @@
     <string name="TenseiVibrationInfo">اهتز عند الردود والمجلدات والتفاعلات</string>
     <string name="TenseiVibrationIntensity">شدة الاهتزاز</string>
     <string name="TenseiResetDefaults">إعادة التعيين للافتراضي</string>
-    <string name="TenseiResetDefaultsInfo">إعادة تعيين جميع إعدادات مودات TenSei إلى قيمها الافتراضية؟</string>
+    <string name="TenseiResetDefaultsInfo">إعادة تعيين جميع إعدادات مودات OneGram إلى قيمها الافتراضية؟</string>
     <string name="TenseiCommands">الأوامر</string>
     <string name="TenseiCommandsInfo">تفعيل أوامر البوت</string>
     <string name="TenseiPing">بينج</string>
@@ -1291,12 +1291,12 @@
     <string name="TenseiChannel">القناة</string>
     <string name="TenseiGroup">المجموعة</string>
     <string name="TenseiGithub">مستودع غيت هب</string>
-    <string name="TenseiGithubInfo">قيّم بنجمة إذا أعجبك TenseiGram</string>
+    <string name="TenseiGithubInfo">قيّم بنجمة إذا أعجبك OneGram</string>
     <string name="TenseiViewEdits">عرض التعديلات</string>
     <string name="TenseiNoEditHistory">لا يوجد سجل تعديل بعد.</string>
     <string name="TenseiAfterEdit">بعد التعديل</string>
     <string name="TenseiBeforeEdit">قبل التعديل</string>
     <string name="TenseiEmpty">(فارغ)</string>
     <string name="TenseiGhostMode">وضع الشبح</string>
-    <string name="TenseiPhoneBlocked">مشاركة الهاتف محظورة بواسطة TenSei Mods</string>
+    <string name="TenseiPhoneBlocked">مشاركة الهاتف محظورة بواسطة OneGram Mods</string>
 </resources>

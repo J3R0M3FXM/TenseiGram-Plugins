@@ -1,4 +1,4 @@
-# TenseiGram Plugin Lab
+# OneGram
 
 Private experimental fork of https://github.com/Koustubh12345/TenseiGram.
 Prepared using Termux; compilation runs on GitHub Actions.

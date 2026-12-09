@@ -329,13 +329,13 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         titleView.setTypeface(AndroidUtilities.bold());
         titleView.setPadding(0, dp(8), 0, dp(8));
         titleView.setTextSize(dp(!AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 18 : 20));
-        titleView.setText("TenSeiGram");
+        titleView.setText("OneGram");
         titleView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         titleView.setFocusableInTouchMode(true);
         addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         telegramLogoView = new ImageView(context);
-        telegramLogoView.setContentDescription("TenSeiGram");
+        telegramLogoView.setContentDescription("OneGram");
         telegramLogoView.setVisibility(View.GONE);
 
         statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(null, dp(26));
@@ -632,7 +632,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         }
 
         if (!hasOverlayText) {
-            titleView.setText(currentTitle != null ? currentTitle : "TenSeiGram", animated && !LocaleController.isRTL);
+            titleView.setText(currentTitle != null ? currentTitle : "OneGram", animated && !LocaleController.isRTL);
         }
 
         animatorHasTitleText.setValue(!TextUtils.isEmpty(currentTitle) || hasOverlayText, animated);
@@ -1296,7 +1296,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         } else {
             hasOverlayText = false;
             overlayTextId = 0;
-            titleView.setText(currentTitle != null ? currentTitle : "TenSeiGram", !LocaleController.isRTL);
+            titleView.setText(currentTitle != null ? currentTitle : "OneGram", !LocaleController.isRTL);
         }
 
         animatorHasTitleText.setValue(hasOverlayText, true);

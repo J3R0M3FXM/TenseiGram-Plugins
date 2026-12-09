@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="TenseiSettings">TenSei Settings</string>
+    <string name="TenseiSettings">OneGram Settings</string>
     <string name="TenseiMods">Mod</string>
-    <string name="TenseiModsInfo">Sesuaikan pengalaman Telegram anda dengan TenSei Mods.</string>
+    <string name="TenseiModsInfo">Sesuaikan pengalaman Telegram anda dengan OneGram Mods.</string>
     <string name="TenseiHighSpeed">Muat Turun &amp; Muat Naik Berkelajuan Tinggi</string>
     <string name="TenseiHighSpeedInfo">Memaksimumkan thread rangkaian &amp; saiz chunk untuk kelajuan sangat tinggi</string>
     <string name="TenseiShowDeleted">Tunjukkan Mesej Dipadam</string>
@@ -29,7 +29,7 @@
     <string name="TenseiVibrationInfo">Bergetar pada balasan, folder dan interaksi</string>
     <string name="TenseiVibrationIntensity">Keamatan Getaran</string>
     <string name="TenseiResetDefaults">Tetapkan Semula</string>
-    <string name="TenseiResetDefaultsInfo">Tetapkan semula semua tetapan TenSei Mods kepada nilai lalai?</string>
+    <string name="TenseiResetDefaultsInfo">Tetapkan semula semua tetapan OneGram Mods kepada nilai lalai?</string>
     <string name="TenseiCommands">Perintah</string>
     <string name="TenseiCommandsInfo">Dayakan perintah bot</string>
     <string name="TenseiPing">Ping</string>
@@ -48,12 +48,12 @@
     <string name="TenseiChannel">Saluran</string>
     <string name="TenseiGroup">Kumpulan</string>
     <string name="TenseiGithub">Repo Github</string>
-    <string name="TenseiGithubInfo">Beri bintang jika anda suka TenseiGram</string>
+    <string name="TenseiGithubInfo">Beri bintang jika anda suka OneGram</string>
     <string name="TenseiViewEdits">Lihat Edit</string>
     <string name="TenseiNoEditHistory">Tiada sejarah edit lagi.</string>
     <string name="TenseiAfterEdit">Selepas edit</string>
     <string name="TenseiBeforeEdit">Sebelum edit</string>
     <string name="TenseiEmpty">(kosong)</string>
     <string name="TenseiGhostMode">Mod Hantu</string>
-    <string name="TenseiPhoneBlocked">Perkongsian telefon disekat oleh TenSei Mods</string>
+    <string name="TenseiPhoneBlocked">Perkongsian telefon disekat oleh OneGram Mods</string>
 </resources>

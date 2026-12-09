@@ -8,8 +8,8 @@ import org.telegram.ui.ActionBar.Theme;
 public class TenseiTheme {
 
     public static boolean isDark(Context context) {
-        if (Theme.getCurrentTheme() != null && Theme.getCurrentTheme().isDark()) {
-            return true;
+        if (Theme.getCurrentTheme() != null) {
+            return Theme.getCurrentTheme().isDark();
         }
         if (context != null) {
             try {

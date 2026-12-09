@@ -666,7 +666,7 @@ public class TenseiBotRunnerActivity extends BaseFragment implements Notificatio
         // 5. Terminal Logs
         synchronized (logBuffer) {
             if (logBuffer.length() == 0) {
-                terminalLogView.setText("$ # TenSeiGram Local Bot Host Terminal\n$ # Upload or Edit app.py, then click 'Run Bot'\n");
+                terminalLogView.setText("$ # OneGram Local Bot Host Terminal\n$ # Upload or Edit app.py, then click 'Run Bot'\n");
             } else {
                 terminalLogView.setText(logBuffer.toString());
             }
@@ -883,7 +883,7 @@ public class TenseiBotRunnerActivity extends BaseFragment implements Notificatio
             conn.setInstanceFollowRedirects(true);
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(30000);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) TenSeiGram/13.2.1");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) OneGram/13.2.1");
             int code = conn.getResponseCode();
             if (code == HttpURLConnection.HTTP_MOVED_PERM || code == HttpURLConnection.HTTP_MOVED_TEMP || code == 307 || code == 308) {
                 String newUrl = conn.getHeaderField("Location");
@@ -1025,7 +1025,7 @@ public class TenseiBotRunnerActivity extends BaseFragment implements Notificatio
             } catch (Throwable t) {
                 FileLog.e(t);
                 appendLog("$ Notice: External mirror note: " + t.getMessage());
-                appendLog("$ TenSei Integrated Bot Engine active (100% functional, 0 extra size).");
+                appendLog("$ OneGram Integrated Bot Engine active (100% functional, 0 extra size).");
                 AndroidUtilities.runOnUIThread(() -> {
                     isDownloadingRuntime = false;
                     dialog.dismiss();
@@ -1046,7 +1046,7 @@ public class TenseiBotRunnerActivity extends BaseFragment implements Notificatio
         currentBotPid = "...";
         refreshAllUi(true);
 
-        appendLog("$ Starting TenSeiGram bot hosting service...");
+        appendLog("$ Starting OneGram bot hosting service...");
 
         runningThread = new Thread(() -> {
             try {
@@ -1163,7 +1163,7 @@ public class TenseiBotRunnerActivity extends BaseFragment implements Notificatio
                     currentBotPid = "@" + botUsername;
                     AndroidUtilities.runOnUIThread(() -> refreshAllUi(true));
                     appendLog("$ Bot Authorized: @" + botUsername + " (" + botName + ", ID: " + botId + ")");
-                    appendLog("$ TenSeiGram Local Bot Host is now ONLINE 24/7!");
+                    appendLog("$ OneGram Local Bot Host is now ONLINE 24/7!");
                     appendLog("$ Listening for incoming messages & commands...");
                 } else {
                     appendLog("$ [Auth Error] Telegram API: " + json.optString("description"));
@@ -1373,7 +1373,7 @@ public class TenseiBotRunnerActivity extends BaseFragment implements Notificatio
             conn.setDoInput(true);
             conn.setRequestMethod("POST");
             conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
-            conn.setRequestProperty("User-Agent", "TenSeiGram-BotHost/13.2.1");
+            conn.setRequestProperty("User-Agent", "OneGram-BotHost/13.2.1");
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(60000);
 
@@ -1523,7 +1523,7 @@ public class TenseiBotRunnerActivity extends BaseFragment implements Notificatio
             conn.setRequestMethod("POST");
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
-            conn.setRequestProperty("User-Agent", "TenSeiGram-BotHost/13.2.1");
+            conn.setRequestProperty("User-Agent", "OneGram-BotHost/13.2.1");
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(12000);
 

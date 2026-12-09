@@ -148,7 +148,7 @@ public class TenseiAI {
                     new java.text.SimpleDateFormat("EEEE, MMMM d, yyyy", java.util.Locale.ENGLISH);
             String today = fmt.format(new java.util.Date());
             sys.put("role", "system");
-            sys.put("content", "You are a helpful assistant inside the TenseiGram app. "
+            sys.put("content", "You are a helpful assistant inside the OneGram app. "
                     + "Today is " + today + ". "
                     + "Answer concisely for chat. Use **bold** for key terms sparingly, no # headers.");
         } catch (Exception e) {
@@ -176,7 +176,7 @@ public class TenseiAI {
             conn.setRequestMethod("POST");
             conn.setRequestProperty("Content-Type", "application/json");
             conn.setRequestProperty("Accept", "application/json");
-            conn.setRequestProperty("User-Agent", "TenseiGram/1.0");
+            conn.setRequestProperty("User-Agent", "OneGram/1.0");
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(30000);
             conn.setDoOutput(true);
@@ -190,7 +190,7 @@ public class TenseiAI {
             JSONObject body = new JSONObject();
             body.put("model", model);
             body.put("messages", messages);
-            body.put("referrer", "TenseiGram");
+            body.put("referrer", "OneGram");
             if (priv) {
                 body.put("private", true);
             }
