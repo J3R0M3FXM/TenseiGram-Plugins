@@ -605,7 +605,8 @@ public class TenseiSettingsActivity extends BaseFragment implements Notification
         if (ctx == null) {
             return;
         }
-        AlertDialog.Builder builder = new AlertDialog.Builder(ctx);
+        final Context resetContext = ctx;
+        AlertDialog.Builder builder = new AlertDialog.Builder(resetContext);
         builder.setTitle(LocaleController.getString("TenseiResetDefaults", R.string.TenseiResetDefaults));
         builder.setMessage(LocaleController.getString("TenseiResetDefaultsInfo", R.string.TenseiResetDefaultsInfo));
         builder.setPositiveButton(LocaleController.getString(R.string.Reset), (di, which) -> {
@@ -623,7 +624,7 @@ public class TenseiSettingsActivity extends BaseFragment implements Notification
             TenseiConfig.storySchedulerEnabled = true;
             TenseiConfig.foregroundKeepAlive = false;
             TenseiStoryScheduler.setEnabled(true);
-            TenseiKeepAliveService.stop(ctx);
+            TenseiKeepAliveService.stop(resetContext);
             TenseiConfig.save();
             refreshSwitches();
             try {
