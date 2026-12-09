@@ -63,7 +63,9 @@ public final class OneGramSplash extends View {
     }
     @Override protected void onDraw(Canvas canvas) {
         if (bitmap==null) return;
-        float scale=Math.min(getWidth()/(float)bitmap.getWidth(),getHeight()/(float)bitmap.getHeight());
+        // Keep the supplied portrait canvas compact: its visible icon is about 96 dp.
+        float scale=Math.min(AndroidUtilities.dp(232)/(float)bitmap.getWidth(),
+                Math.min(getWidth()*0.8f/bitmap.getWidth(),getHeight()*0.8f/bitmap.getHeight()));
         float left=(getWidth()-bitmap.getWidth()*scale)/2, top=(getHeight()-bitmap.getHeight()*scale)/2;
         full.set(left,top,left+bitmap.getWidth()*scale,top+bitmap.getHeight()*scale);
         canvas.drawBitmap(bitmap,null,full,ink);

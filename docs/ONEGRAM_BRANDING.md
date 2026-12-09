@@ -25,3 +25,7 @@ Turning Plugin Engine on now saves automatic startup immediately. Explicit Off c
 The old 30-second unfinished-start rule is removed. A startup marker records PID/time only during actual initialization. On API 30+, recovery consults the matching ApplicationExitInfo record; only a confirmed Java/native crash at or after that initialization qualifies. A crashing initializing plugin is isolated, while other choices remain. A core startup crash pauses execution with a separate recovery flag, preserving the saved auto-start preference; manual Engine On retries. Missing/old exit records and pre-30 unknown exit reasons are not assumed to be crashes. Settings are never cleared merely because the app ended before a timer fired.
 
 Reference: https://developer.android.com/reference/android/app/ApplicationExitInfo.
+
+The expanded stories action bar uses the same 128 x 32 dp supplied artwork as the collapsed header. A centered, non-recolored span keeps the title accessible as OneGram and lets the existing title layout place the account emoji after its measured width. Connection status overlays continue to use text.
+
+Splash artwork is capped to a centered 232 dp portrait canvas width (approximately 96 dp visible icon), with an 80 percent viewport safety limit on small screens. The original aspect ratio, wording and repeated icon animation are retained.

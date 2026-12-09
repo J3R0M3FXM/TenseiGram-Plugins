@@ -3527,7 +3527,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } else {
                 statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(null, dp(26));
                 statusDrawable.center = true;
-                actionBar.setTitle("OneGram", statusDrawable);
+                org.telegram.ui.Components.OneGramBrandDrawable brand = new org.telegram.ui.Components.OneGramBrandDrawable(context);
+                org.telegram.ui.Components.ColoredImageSpan brandSpan = new org.telegram.ui.Components.ColoredImageSpan(brand, org.telegram.ui.Components.ColoredImageSpan.ALIGN_CENTER);
+                brandSpan.recolorDrawable = false;
+                brand.setBounds(0, 0, dp(128), dp(32));
+                brandSpan.setWidth(dp(128));
+                android.text.SpannableString brandTitle = new android.text.SpannableString("OneGram");
+                brandTitle.setSpan(brandSpan, 0, brandTitle.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                actionBar.setTitle(brandTitle, statusDrawable);
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
             }
             if (folderId == 0) {
