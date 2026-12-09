@@ -1,16 +1,15 @@
 {
-  "run": 48247567675,
-  "source": "f300216c6e957d5b76b050c8842bc2b0e39649f7",
-  "sha256": "e6d7824c6d2e5dabea83049ae1c9b1837e829b9e5da08a5d77182f3e53f57cd8",
-  "size_bytes": 123047725,
-  "version_code": 73005,
+  "run": 48253729628,
+  "source": "ec036d9b4fc6d87982b0a47f7dbd23a5369d887c",
+  "sha256": "5ab06f676ed14d64c392256f37bc14402e2c7b19321a737e98cb1ba38da0ed67",
+  "size_bytes": 123047378,
+  "version_code": 73015,
   "label": "OneGram",
   "signature_matches_previous": true,
   "all_localized_app_labels_match": true,
   "original_native_libraries_unchanged": true,
-  "repeated_native_splash_800ms_verified": true,
-  "engine_recovery_and_branded_header_present": true,
+  "compact_splash_and_both_branded_headers_present": true,
   "local_tests": 19,
-  "runner_seconds": 622,
-  "device_status": "Ready for phone acceptance: full wording/repeated splash, icon-and-wordmark chat header, separated custom emoji status and persistent enabled choices."
+  "runner_seconds": 657,
+  "device_status": "Ready for phone acceptance of compact splash and both branded chat header states."
 }
