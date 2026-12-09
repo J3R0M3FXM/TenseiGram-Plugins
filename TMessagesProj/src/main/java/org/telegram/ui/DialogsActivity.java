@@ -264,6 +264,7 @@ import org.telegram.ui.Stories.StoriesListPlaceProvider;
 import org.telegram.ui.Stories.UserListPoller;
 import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.ui.Stories.recorder.StoryRecorder;
+import org.telegram.ui.Stories.recorder.StoryPrivacyBottomSheet;
 import org.telegram.ui.community.CommunityChatType;
 import org.telegram.ui.community.CommunityEditActivity;
 import org.telegram.ui.community.CommunityPendingRequestsActivity;
@@ -13600,10 +13601,48 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (which == 0) {
                         openStoriesRecorder();
                     } else {
-                        openStoriesRecorder();
+                        openCrossPostTargetPicker();
                     }
                 });
         showDialog(builder.create());
+    }
+
+    /**
+     * Cross-posting must choose the story owner before opening the camera.  The
+     * native sheet only lists peers that Telegram has made available for story
+     * publishing (including eligible groups and channels), and validates the
+     * target before returning it.
+     */
+    private void openCrossPostTargetPicker() {
+        if (!storiesEnabled) {
+            openStoriesRecorder();
+            return;
+        }
+        StoriesController.StoryLimit storyLimit = MessagesController.getInstance(currentAccount).getStoriesController().checkStoryLimit();
+        if (storyLimit != null && storyLimit.active(currentAccount, 1)) {
+            showDialog(new LimitReachedBottomSheet(this, getContext(), storyLimit.getLimitReachedType(), currentAccount, null));
+            return;
+        }
+        try {
+            StoryPrivacyBottomSheet.ChoosePeerSheet picker = new StoryPrivacyBottomSheet.ChoosePeerSheet(
+                    getParentActivity(), currentAccount, false, null, peer -> {
+                if (peer == null) {
+                    return;
+                }
+                long dialogId = DialogObject.getPeerDialogId(peer);
+                if (dialogId == 0) {
+                    return;
+                }
+                StoryRecorder.getInstance(getParentActivity(), currentAccount)
+                        .selectedPeerId(dialogId)
+                        .canChangePeer(false)
+                        .open(null, true);
+            }, null);
+            picker.show();
+        } catch (Throwable e) {
+            FileLog.e(e);
+            openStoriesRecorder();
+        }
     }
 
     private void openStoriesRecorder() {
@@ -13646,6 +13685,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         StoryRecorder.getInstance(getParentActivity(), currentAccount)
+            .selectedPeerId(0)
+            .canChangePeer(true)
             .closeToWhenSent(new StoryRecorder.ClosingViewProvider() {
                 @Override
                 public void preLayout(long dialogId, Runnable runnable) {

@@ -13449,8 +13449,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (viewType != VIEW_TYPE_SHARED_MEDIA) {
                 RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT);
                 if (viewType == VIEW_TYPE_PROFILE_DETAILS) {
-                    params.leftMargin = AndroidUtilities.dp(12);
-                    params.rightMargin = AndroidUtilities.dp(12);
+                    // Keep the details card aligned with the native profile rows.
+                    // The card supplies its own internal padding; outer margins made
+                    // it visibly narrower than the actual profile content width.
+                    params.leftMargin = 0;
+                    params.rightMargin = 0;
                     params.topMargin = AndroidUtilities.dp(8);
                     params.bottomMargin = AndroidUtilities.dp(8);
                 }

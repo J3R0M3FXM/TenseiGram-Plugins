@@ -32,7 +32,6 @@ public class DeviceFingerprintActivity extends BaseFragment {
     @Override
     public boolean onFragmentCreate() {
         super.onFragmentCreate();
-        TenseiDeviceFingerprint.getProfile();
         hasOwnBackground = true;
         return true;
     }
@@ -54,6 +53,10 @@ public class DeviceFingerprintActivity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
+        if (actionBar != null) {
+            actionBar.setAddToContainer(false);
+            actionBar.setVisibility(View.GONE);
+        }
         boolean dark = TenseiTheme.isDark(context);
         colorBg = TenseiTheme.getBgColor(context);
         colorCard = TenseiTheme.getCardColor(context);

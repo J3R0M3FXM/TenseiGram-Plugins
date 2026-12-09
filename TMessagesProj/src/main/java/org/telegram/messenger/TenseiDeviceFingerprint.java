@@ -49,6 +49,9 @@ public final class TenseiDeviceFingerprint {
     ));
 
     private static SharedPreferences prefs() {
+        if (ApplicationLoader.applicationContext == null) {
+            return null;
+        }
         return ApplicationLoader.applicationContext.getSharedPreferences(PREFS, 0);
     }
 
@@ -75,26 +78,35 @@ public final class TenseiDeviceFingerprint {
     }
 
     public static boolean isEnabled() {
-        return prefs().getBoolean(ENABLED, false);
+        SharedPreferences prefs = prefs();
+        return prefs != null && prefs.getBoolean(ENABLED, false);
     }
 
     public static void setEnabled(boolean enabled) {
-        prefs().edit().putBoolean(ENABLED, enabled).apply();
+        SharedPreferences prefs = prefs();
+        if (prefs != null) {
+            prefs.edit().putBoolean(ENABLED, enabled).apply();
+        }
     }
 
     public static Profile getProfile() {
         if (!isEnabled()) {
             return realProfile();
         }
-        return new Profile(prefs().getString(DEVICE, ""), prefs().getString(SYSTEM, ""),
-                prefs().getString(APP, ""));
+        SharedPreferences prefs = prefs();
+        return prefs == null ? realProfile() : new Profile(prefs.getString(DEVICE, ""), prefs.getString(SYSTEM, ""),
+                prefs.getString(APP, ""));
     }
 
     public static void setPreset(Profile profile) {
         if (profile == null) {
             return;
         }
-        prefs().edit().putString(DEVICE, profile.deviceModel)
+        SharedPreferences prefs = prefs();
+        if (prefs == null) {
+            return;
+        }
+        prefs.edit().putString(DEVICE, profile.deviceModel)
                 .putString(SYSTEM, profile.systemVersion)
                 .putString(APP, profile.appVersion)
                 .putBoolean(ENABLED, true)
@@ -102,7 +114,11 @@ public final class TenseiDeviceFingerprint {
     }
 
     public static void setCustom(String deviceModel, String systemVersion, String appVersion) {
-        prefs().edit().putString(DEVICE, deviceModel == null ? "" : deviceModel.trim())
+        SharedPreferences prefs = prefs();
+        if (prefs == null) {
+            return;
+        }
+        prefs.edit().putString(DEVICE, deviceModel == null ? "" : deviceModel.trim())
                 .putString(SYSTEM, systemVersion == null ? "" : systemVersion.trim())
                 .putString(APP, appVersion == null ? "" : appVersion.trim())
                 .putBoolean(ENABLED, true)
@@ -110,7 +126,10 @@ public final class TenseiDeviceFingerprint {
     }
 
     public static void restoreOriginal() {
-        prefs().edit().putBoolean(ENABLED, false).remove(DEVICE).remove(SYSTEM).remove(APP).apply();
+        SharedPreferences prefs = prefs();
+        if (prefs != null) {
+            prefs.edit().putBoolean(ENABLED, false).remove(DEVICE).remove(SYSTEM).remove(APP).apply();
+        }
     }
 
     private TenseiDeviceFingerprint() {
