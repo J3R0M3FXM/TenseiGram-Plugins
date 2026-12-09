@@ -227,9 +227,31 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
     private ArrayList<DialogsSearchAdapter.RecentSearchObject> recentSearchObjects = new ArrayList<>();
     private LongSparseArray<DialogsSearchAdapter.RecentSearchObject> recentSearchObjectsById = new LongSparseArray<>();
     TL_stories.StoryItem storyItem;
+    private boolean selectionOnly;
+    private boolean onlyChatDialogs;
+    private Utilities.Callback<LongSparseArray<TLRPC.Dialog>> selectionCallback;
 
     public void setStoryToShare(TL_stories.StoryItem storyItem) {
         this.storyItem = storyItem;
+    }
+
+    public ShareAlert setSelectionOnly(Utilities.Callback<LongSparseArray<TLRPC.Dialog>> callback) {
+        selectionOnly = true;
+        selectionCallback = callback;
+        return this;
+    }
+
+    public ShareAlert setOnlyChatDialogs(boolean value) {
+        onlyChatDialogs = value;
+        // The adapter is constructed before builder-style options are applied.
+        // Refresh it here so the initial list cannot briefly include users.
+        if (listAdapter != null) {
+            listAdapter.fetchDialogs();
+        }
+        if (searchAdapter != null) {
+            searchAdapter.notifyDataSetChanged();
+        }
+        return this;
     }
 
     public interface ShareAlertDelegate {
@@ -1945,6 +1967,9 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             onShareStory(cell);
             return;
         }
+        if (onlyChatDialogs && (dialog == null || !DialogObject.isChatDialog(dialog.id))) {
+            return;
+        }
         if (dialog != null && (cell instanceof ShareDialogCell && ((ShareDialogCell) cell).isBlocked() || cell instanceof ProfileSearchCell && ((ProfileSearchCell) cell).isBlocked())) {
             showPremiumBlockedToast(cell, dialog.id);
             return;
@@ -2400,6 +2425,16 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
     }
 
     protected void sendInternal(boolean withSound) {
+        if (selectionOnly) {
+            if (selectedDialogs.size() == 0) {
+                return;
+            }
+            if (selectionCallback != null) {
+                selectionCallback.run(selectedDialogs);
+            }
+            dismiss();
+            return;
+        }
         for (int a = 0; a < selectedDialogs.size(); a++) {
             long key = selectedDialogs.keyAt(a);
             if (AlertsCreator.checkSlowMode(getContext(), currentAccount, key, frameLayout2.getTag() != null && commentTextView.length() > 0)) {
@@ -2920,8 +2955,10 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             }
             if (!MessagesController.getInstance(currentAccount).dialogsForward.isEmpty()) {
                 TLRPC.Dialog dialog = MessagesController.getInstance(currentAccount).dialogsForward.get(0);
-                dialogs.add(dialog);
-                dialogsMap.put(dialog.id, dialog);
+                if (!onlyChatDialogs || DialogObject.isChatDialog(dialog.id)) {
+                    dialogs.add(dialog);
+                    dialogsMap.put(dialog.id, dialog);
+                }
             }
             ArrayList<TLRPC.Dialog> archivedDialogs = new ArrayList<>();
             ArrayList<TLRPC.Dialog> allDialogs = MessagesController.getInstance(currentAccount).getAllDialogs();
@@ -2931,6 +2968,9 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     continue;
                 }
                 if (dialog.id == selfUserId) {
+                    continue;
+                }
+                if (onlyChatDialogs && !DialogObject.isChatDialog(dialog.id)) {
                     continue;
                 }
                 if (!DialogObject.isEncryptedDialog(dialog.id)) {
@@ -3156,6 +3196,9 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             searchAdapterHelper = new SearchAdapterHelper(false) {
                 @Override
                 protected boolean filter(TLObject obj) {
+                    if (onlyChatDialogs && !(obj instanceof TLRPC.Chat)) {
+                        return false;
+                    }
                     return !(obj instanceof TLRPC.Chat) || ChatObject.canWriteToChat((TLRPC.Chat) obj);
                 }
             };
@@ -3379,6 +3422,14 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             AndroidUtilities.runOnUIThread(() -> {
                 if (searchId != lastSearchId) {
                     return;
+                }
+                if (onlyChatDialogs) {
+                    for (int i = result.size() - 1; i >= 0; i--) {
+                        Object value = result.get(i);
+                        if (!(value instanceof DialogSearchResult) || !(((DialogSearchResult) value).object instanceof TLRPC.Chat)) {
+                            result.remove(i);
+                        }
+                    }
                 }
                 int oldItemCount = getItemCount();
                 internalDialogsIsSearching = false;

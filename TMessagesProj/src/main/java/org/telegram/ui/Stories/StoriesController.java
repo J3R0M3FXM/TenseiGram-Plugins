@@ -2496,6 +2496,9 @@ public class StoriesController {
                             }
                         });
                         MessagesController.getInstance(currentAccount).processUpdateArray(updates.updates, updates.users, updates.chats, false, updates.date);
+                        if (!edit && entry.tenseiCrossPost && storyItemFinal != null) {
+                            org.telegram.messenger.TenseiStoryCrossPoster.onStoryPublished(currentAccount, storyItemFinal, entry);
+                        }
                     }
                 } else if (response instanceof TL_bots.botPreviewMedia) {
                     previewMedia = (TL_bots.botPreviewMedia) response;

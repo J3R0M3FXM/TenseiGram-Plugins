@@ -264,7 +264,6 @@ import org.telegram.ui.Stories.StoriesListPlaceProvider;
 import org.telegram.ui.Stories.UserListPoller;
 import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.ui.Stories.recorder.StoryRecorder;
-import org.telegram.ui.Stories.recorder.StoryPrivacyBottomSheet;
 import org.telegram.ui.community.CommunityChatType;
 import org.telegram.ui.community.CommunityEditActivity;
 import org.telegram.ui.community.CommunityPendingRequestsActivity;
@@ -283,6 +282,7 @@ import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 import me.vkryl.android.util.ClickHelper;
 import org.telegram.messenger.TenseiVibration;
+import org.telegram.messenger.TenseiStoryCrossPoster;
 
 public class DialogsActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate, FloatingDebugProvider, FactorAnimator.Target, MainTabsActivity.TabFragmentDelegate {
     private final int ADDITIONAL_LIST_HEIGHT_DP = Build.VERSION.SDK_INT >= 31 ? 48 : 0;
@@ -13601,19 +13601,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (which == 0) {
                         openStoriesRecorder();
                     } else {
-                        openCrossPostTargetPicker();
+                        openCrossPostRecorder();
                     }
                 });
         showDialog(builder.create());
     }
 
-    /**
-     * Cross-posting must choose the story owner before opening the camera.  The
-     * native sheet only lists peers that Telegram has made available for story
-     * publishing (including eligible groups and channels), and validates the
-     * target before returning it.
-     */
-    private void openCrossPostTargetPicker() {
+    /** Publish on this account first; target chats are selected after publication. */
+    private void openCrossPostRecorder() {
         if (!storiesEnabled) {
             openStoriesRecorder();
             return;
@@ -13623,26 +13618,42 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             showDialog(new LimitReachedBottomSheet(this, getContext(), storyLimit.getLimitReachedType(), currentAccount, null));
             return;
         }
-        try {
-            StoryPrivacyBottomSheet.ChoosePeerSheet picker = new StoryPrivacyBottomSheet.ChoosePeerSheet(
-                    getParentActivity(), currentAccount, false, null, peer -> {
-                if (peer == null) {
-                    return;
+        TenseiStoryCrossPoster.arm(getParentActivity(), currentAccount);
+        StoryRecorder.getInstance(getParentActivity(), currentAccount)
+            .setCrossPost(true)
+            .selectedPeerId(getUserConfig().getClientUserId())
+            .canChangePeer(false)
+            .closeToWhenSent(new StoryRecorder.ClosingViewProvider() {
+                @Override
+                public void preLayout(long dialogId, Runnable runnable) {
+                    if (dialogStoriesCell != null) {
+                        scrollToTop(false, true);
+                        invalidateScrollY = true;
+                        fragmentView.invalidate();
+                        if (dialogId == 0 || dialogId == getUserConfig().getClientUserId()) {
+                            dialogStoriesCell.scrollToFirstCell();
+                        } else {
+                            dialogStoriesCell.scrollTo(dialogId);
+                        }
+                        viewPages[0].listView.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+                            @Override
+                            public boolean onPreDraw() {
+                                viewPages[0].listView.getViewTreeObserver().removeOnPreDrawListener(this);
+                                AndroidUtilities.runOnUIThread(runnable, 100);
+                                return false;
+                            }
+                        });
+                    } else {
+                        runnable.run();
+                    }
                 }
-                long dialogId = DialogObject.getPeerDialogId(peer);
-                if (dialogId == 0) {
-                    return;
+
+                @Override
+                public StoryRecorder.SourceView getView(long dialogId) {
+                    return StoryRecorder.SourceView.fromStoryCell(dialogStoriesCell != null ? dialogStoriesCell.findStoryCell(dialogId) : null);
                 }
-                StoryRecorder.getInstance(getParentActivity(), currentAccount)
-                        .selectedPeerId(dialogId)
-                        .canChangePeer(false)
-                        .open(null, true);
-            }, null);
-            picker.show();
-        } catch (Throwable e) {
-            FileLog.e(e);
-            openStoriesRecorder();
-        }
+            })
+            .open(null, true);
     }
 
     private void openStoriesRecorder() {
@@ -13685,6 +13696,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         StoryRecorder.getInstance(getParentActivity(), currentAccount)
+            .setCrossPost(false)
             .selectedPeerId(0)
             .canChangePeer(true)
             .closeToWhenSent(new StoryRecorder.ClosingViewProvider() {

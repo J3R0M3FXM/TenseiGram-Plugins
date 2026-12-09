@@ -74,6 +74,9 @@ public class StoryEntry {
     public boolean tenseiScheduleSucceeded;
     public long tenseiSchedulePostedAt;
     public int tenseiScheduleStoryId;
+    /** The story is published on the owner's profile, then sent to selected chats. */
+    public boolean tenseiCrossPost;
+    public ArrayList<Long> tenseiCrossPostTargets;
     public boolean isDraft;
     public long draftDate;
 

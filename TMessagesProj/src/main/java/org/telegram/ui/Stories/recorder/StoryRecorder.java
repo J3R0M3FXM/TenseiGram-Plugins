@@ -262,6 +262,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
     private float dismissProgress;
     private Float frozenDismissProgress;
     private boolean canChangePeer = true;
+    private boolean crossPostMode;
     long selectedDialogId;
 
     public static class SourceView {
@@ -852,6 +853,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
             outputEntry.destroy(false);
         }
         outputEntry = null;
+        crossPostMode = false;
 
         if (onClosePrepareListener != null && previewView != null) {
             if (prepareClosing) {
@@ -3193,6 +3195,9 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
                 return;
             }
         }
+        if (outputEntry != null) {
+            outputEntry.tenseiCrossPost = crossPostMode;
+        }
         outputEntry.captionEntitiesAllowed = MessagesController.getInstance(currentAccount).storyEntitiesAllowed();
         if (captionEdit != null && !outputEntry.captionEntitiesAllowed) {
             CharSequence text = captionEdit.getText();
@@ -3575,7 +3580,15 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
             return;
         }
         destroyPhotoFilterView();
+        final boolean[] crossPostAssigned = new boolean[]{false};
         Utilities.Callback<StoryEntry> upload = entry -> {
+            // A collage or a split video can upload several stories.  The cross-post
+            // audience belongs to the first published story only; otherwise each
+            // upload would open another picker and duplicate the direct messages.
+            if (crossPostMode) {
+                entry.tenseiCrossPost = !crossPostAssigned[0];
+                crossPostAssigned[0] = true;
+            }
             prepareThumb(entry, false);
             MessagesController.getInstance(currentAccount).getStoriesController().uploadStory(entry, asStory);
             if (entry.isDraft && !entry.isEdit) {
@@ -7639,6 +7652,11 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
 
     public StoryRecorder canChangePeer(boolean b) {
         canChangePeer = b;
+        return this;
+    }
+
+    public StoryRecorder setCrossPost(boolean value) {
+        crossPostMode = value;
         return this;
     }
 

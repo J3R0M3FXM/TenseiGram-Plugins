@@ -38,6 +38,29 @@ public final class TenseiStoryScheduler {
         return new File(ApplicationLoader.applicationContext.getFilesDir(), "pluginlab_story_history");
     }
     private static long number(Properties p, String key) { return Long.parseLong(p.getProperty(key,"0")); }
+    private static String targetList(ArrayList<Long> targets) {
+        if (targets == null || targets.isEmpty()) return "";
+        ArrayList<String> values = new ArrayList<>();
+        HashSet<Long> seen = new HashSet<>();
+        for (Long target : targets) {
+            if (target != null && target < 0 && DialogObject.isChatDialog(target) && seen.add(target)) {
+                values.add(Long.toString(target));
+            }
+        }
+        return TextUtils.join(",", values);
+    }
+    private static ArrayList<Long> parseTargets(String raw) {
+        ArrayList<Long> targets = new ArrayList<>();
+        if (TextUtils.isEmpty(raw)) return targets;
+        HashSet<Long> seen = new HashSet<>();
+        for (String value : raw.split(",")) {
+            try {
+                long target = Long.parseLong(value.trim());
+                if (target < 0 && DialogObject.isChatDialog(target) && seen.add(target)) targets.add(target);
+            } catch (Exception ignore) {}
+        }
+        return targets;
+    }
     private static void log(Properties p) throws IOException {
         TenseiStoryHistory.Record r = new TenseiStoryHistory.Record();
         r.key=number(p,"random"); r.owner=number(p,"owner"); r.target=number(p,"target");
@@ -131,13 +154,18 @@ public final class TenseiStoryScheduler {
                         .setPositiveButton("Back to Story", null).create());
                     return;
                 }
-                chooseDate(activity, account, entry, caption, saved, flow);
+                if (entry.tenseiCrossPost) {
+                    flow.show(TenseiStoryCrossPoster.createTargetPicker(activity, account, targets ->
+                            chooseDate(activity, account, entry, caption, targets, saved, flow)));
+                } else {
+                    chooseDate(activity, account, entry, caption, new ArrayList<>(), saved, flow);
+                }
             }).setNeutralButton("Post Now", (d, w) -> { flow.finish(); postNow.run(); })
             .setNegativeButton("Cancel", null).create();
         flow.show(prompt);
     }
     private static void chooseDate(Activity activity, int account, StoryEntry entry, CharSequence caption,
-                                   Runnable saved, TenseiStoryPromptFlow flow) {
+                                   ArrayList<Long> crossPostTargets, Runnable saved, TenseiStoryPromptFlow flow) {
         Calendar c = Calendar.getInstance();
         c.add(Calendar.MINUTE, 5);
         DatePickerDialog date = new DatePickerDialog(activity, (picker, y, m, day) -> {
@@ -149,18 +177,20 @@ public final class TenseiStoryScheduler {
                 if (!TenseiStoryQueuePolicy.validTime(when, System.currentTimeMillis())) {
                     flow.show(new AlertDialog.Builder(activity).setTitle("Choose a Future Time")
                         .setMessage("Choose a time between one minute and seven days from now.")
-                        .setPositiveButton("Choose Another Time", (invalid, which) -> chooseDate(activity, account, entry, caption, saved, flow))
+                        .setPositiveButton("Choose Another Time", (invalid, which) -> chooseDate(activity, account, entry, caption, crossPostTargets, saved, flow))
                         .setNegativeButton("Cancel", null).create());
                     return;
                 }
-                String peer = entry.peer == null ? "Your Profile" : "the selected story profile or channel";
+                String peer = entry.tenseiCrossPost ? "Your Profile" : (entry.peer == null ? "Your Profile" : "the selected story profile or channel");
+                String targets = crossPostTargets == null || crossPostTargets.isEmpty() ? "" :
+                        " Then send the same story directly to " + crossPostTargets.size() + " selected groups or channels.";
                 flow.show(new AlertDialog.Builder(activity).setTitle("Confirm Scheduled Story")
-                    .setMessage("Publish to " + peer + " at " + DateFormat.getDateTimeInstance().format(new Date(when)) + " using the privacy settings selected in the editor? A private copy will be kept until you remove it or publication succeeds. Network and battery restrictions can delay publication.")
+                    .setMessage("Publish to " + peer + " at " + DateFormat.getDateTimeInstance().format(new Date(when)) + " using the privacy settings selected in the editor?" + targets + " A private copy will be kept until you remove it or publication succeeds. Network and battery restrictions can delay publication.")
                     .setPositiveButton("Schedule", (confirm, which) -> {
                         // Release StoryRecorder's prompt guard before the asynchronous queue write.
                         // This prevents the dismissed confirmation from reopening the audience step.
                         flow.finish();
-                        enqueue(activity, account, entry, caption, when, saved);
+                        enqueue(activity, account, entry, caption, when, crossPostTargets, saved);
                     })
                     .setNegativeButton("Cancel", null).create());
             }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(activity));
@@ -179,14 +209,16 @@ public final class TenseiStoryScheduler {
             dialog.show();
         }
     }
-    private static void enqueue(Activity a, int account, StoryEntry original, CharSequence caption, long when, Runnable saved) {
+    private static void enqueue(Activity a, int account, StoryEntry original, CharSequence caption, long when,
+                                ArrayList<Long> crossPostTargets, Runnable saved) {
         // Freeze serializable fields on UI thread without StoryEntry.copy(), which can copy a large file synchronously.
         CharSequence old = original.caption;
         original.caption = caption;
         DraftsController.StoryDraft draft = new DraftsController.StoryDraft(original);
         original.caption = old;
         long owner = UserConfig.getInstance(account).getClientUserId();
-        long target = original.peer == null || original.peer instanceof TLRPC.TL_inputPeerSelf ? owner : DialogObject.getPeerDialogId(original.peer);
+        ArrayList<Long> targets = crossPostTargets == null ? new ArrayList<>() : new ArrayList<>(crossPostTargets);
+        long target = original.tenseiCrossPost || original.peer == null || original.peer instanceof TLRPC.TL_inputPeerSelf ? owner : DialogObject.getPeerDialogId(original.peer);
         if (owner == 0) { alert(a, "Sign in before scheduling."); return; }
         boolean screenshots = original.allowScreenshots, pinned = original.pinned;
         String albums = original.albums == null ? "" : TextUtils.join(",", original.albums);
@@ -224,6 +256,8 @@ public final class TenseiStoryScheduler {
                 p.setProperty("target", Long.toString(target));
                 p.setProperty("random", Long.toString(random)); p.setProperty("state", "Pending");
                 p.setProperty("albums", albums);
+                p.setProperty("cross_post", Boolean.toString(original.tenseiCrossPost && !targets.isEmpty()));
+                p.setProperty("cross_targets", targetList(targets));
                 p.setProperty("screenshots", Boolean.toString(screenshots)); p.setProperty("pinned", Boolean.toString(pinned));
                 write(id, p); schedule(id, when); log(p);
                 AndroidUtilities.runOnUIThread(() -> { progress.dismiss(); saved.run(); Toast.makeText(a, "Story Scheduled", Toast.LENGTH_LONG).show(); });
@@ -284,6 +318,11 @@ public final class TenseiStoryScheduler {
                 entry.uploadThumbFile = copy(entry.uploadThumbFile, StoryEntry.makeCacheFile(account, false));
                 entry.draftThumbFile = copy(entry.draftThumbFile, StoryEntry.makeCacheFile(account, false));
                 entry.tenseiScheduleId = id; entry.tenseiScheduleOwner = owner; entry.tenseiScheduleRandomId = Long.parseLong(p.getProperty("random"));
+                entry.tenseiCrossPost = Boolean.parseBoolean(p.getProperty("cross_post", "false"));
+                entry.tenseiCrossPostTargets = parseTargets(p.getProperty("cross_targets", ""));
+                if (entry.tenseiCrossPost) {
+                    entry.peer = new TLRPC.TL_inputPeerSelf();
+                }
                 p.setProperty("state", "Uploading");
                 p.setProperty("started", Long.toString(System.currentTimeMillis()));
                 p.setProperty("target", Long.toString(entry.peer == null || entry.peer instanceof TLRPC.TL_inputPeerSelf ? owner : DialogObject.getPeerDialogId(entry.peer)));
