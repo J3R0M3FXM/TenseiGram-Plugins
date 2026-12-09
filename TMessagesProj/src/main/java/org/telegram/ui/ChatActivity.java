@@ -1249,6 +1249,12 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_VIEW_STATISTICS = 115;
     public final static int OPTION_WELCOME_REVERT = 116;
     public final static int OPTION_VIEW_EDITS = 117;
+    public final static int OPTION_SAVE_TO_FOLDER = 118;
+    private org.telegram.ui.Components.OneGramMediaExport oneGramMediaExport;
+    private org.telegram.ui.Components.OneGramMediaExport mediaExport() {
+        if (oneGramMediaExport == null) oneGramMediaExport = new org.telegram.ui.Components.OneGramMediaExport(this);
+        return oneGramMediaExport;
+    }
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             NotificationCenter.messagesRead,
@@ -20358,6 +20364,10 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (requestCode == org.telegram.ui.Components.OneGramMediaExport.REQUEST_FOLDER) {
+            mediaExport().onResult(requestCode, resultCode, data);
+            return;
+        }
         if (resultCode == Activity.RESULT_OK) {
             if (requestCode == 0 || requestCode == 2) {
                 createChatAttachView();
@@ -31072,6 +31082,7 @@ public class ChatActivity extends BaseFragment implements
                 for (int i = 0; i < options.size(); ++i) {
                     final int option = options.get(i);
                     switch (option) {
+                        case OPTION_SAVE_TO_FOLDER:
                         case OPTION_SAVE_TO_GALLERY:
                         case OPTION_SAVE_TO_GALLERY2:
                         case OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC:
@@ -33447,6 +33458,13 @@ public class ChatActivity extends BaseFragment implements
         }
         boolean preserveDim = false;
         switch (option) {
+            case OPTION_SAVE_TO_FOLDER: {
+                java.util.ArrayList<MessageObject> exports = new java.util.ArrayList<>();
+                if (selectedObjectGroup != null) exports.addAll(selectedObjectGroup.messages);
+                else exports.add(selectedObject);
+                mediaExport().start(currentAccount, exports);
+                break;
+            }
             case OPTION_RETRY: {
                 final MessageObject object = selectedObject;
                 final MessageObject.GroupedMessages group = selectedObjectGroup;
@@ -46462,6 +46480,11 @@ public class ChatActivity extends BaseFragment implements
             items.add(LocaleController.getString("TenseiViewEdits", R.string.TenseiViewEdits));
             options.add(OPTION_VIEW_EDITS);
             icons.add(R.drawable.msg_edit);
+        }
+        if (org.telegram.ui.Components.OneGramMediaExport.canOffer(currentAccount, selectedObject)) {
+            items.add("Save To Folder");
+            options.add(OPTION_SAVE_TO_FOLDER);
+            icons.add(R.drawable.msg_download);
         }
         if (com.exteragram.messenger.plugins.PluginMenus.has("message_context_menu")) {
             items.add("Plugin actions");

@@ -11253,7 +11253,7 @@
     <string name="TenseiEnableScreenshot">Enable Screenshot</string>
     <string name="TenseiEnableScreenshotInfo">Take screenshots anywhere, even in restricted chats</string>
     <string name="TenseiEnableForward">Enable Forward</string>
-    <string name="TenseiEnableForwardInfo">Forward anything from any group, channel or bot</string>
+    <string name="TenseiEnableForwardInfo">Allow forwarding and Save To Folder in accessible private chats, groups and channels. Download full media before saving.</string>
     <string name="TenseiStickerLimit">Recent Stickers Limit</string>
     <string name="TenseiTelegramDefault">Telegram default</string>
     <string name="TenseiPrivacy">Privacy</string>
