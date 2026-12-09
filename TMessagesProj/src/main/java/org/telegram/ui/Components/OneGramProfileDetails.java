@@ -43,7 +43,7 @@ public final class OneGramProfileDetails {
     public static void showChannelInspector(Context context, int account, TLRPC.Chat chat) {
         if (context == null || chat == null) return;
         if (!org.telegram.messenger.ChatObject.isChannel(chat)) {
-            show(context, null, chat, null, true, null);
+            showGroupInspector(context, account, chat);
             return;
         }
         InspectorData data = new InspectorData();
@@ -67,10 +67,12 @@ public final class OneGramProfileDetails {
                 data.users = result.users;
                 for (TLRPC.ChannelParticipant participant : result.participants) {
                     if (participant instanceof TLRPC.TL_channelParticipantCreator) {
-                        data.creatorId = participant.peer != null ? participant.peer.user_id : 0;
+                        data.creatorId = participant.peer != null ? participant.peer.user_id : participant.user_id;
                         break;
                     }
                 }
+            } else if (error != null) {
+                data.participantError = readableError(error);
             }
             complete.run();
         }, ConnectionsManager.RequestFlagFailOnServerErrorsExceptFloodWait);
@@ -84,9 +86,48 @@ public final class OneGramProfileDetails {
                 if (!data.events.isEmpty()) {
                     data.firstEventDate = data.events.get(data.events.size() - 1).date;
                 }
+            } else if (error != null) {
+                data.adminLogError = readableError(error);
             }
             complete.run();
         }, ConnectionsManager.RequestFlagFailOnServerErrorsExceptFloodWait);
+    }
+
+    private static void showGroupInspector(Context context, int account, TLRPC.Chat chat) {
+        InspectorData data = new InspectorData();
+        data.account = account;
+        TLRPC.TL_messages_getFullChat request = new TLRPC.TL_messages_getFullChat();
+        request.chat_id = chat.id;
+        ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> {
+            if (response instanceof TLRPC.TL_messages_chatFull) {
+                TLRPC.TL_messages_chatFull result = (TLRPC.TL_messages_chatFull) response;
+                data.users = result.users;
+                if (result.full_chat != null) {
+                    data.memberCount = result.full_chat.participants_count;
+                    if (result.full_chat.participants != null) {
+                        for (TLRPC.ChatParticipant participant : result.full_chat.participants.participants) {
+                            if (participant instanceof TLRPC.TL_chatParticipantCreator) {
+                                data.creatorId = participant.user_id;
+                            } else if (participant instanceof TLRPC.TL_chatParticipantAdmin) {
+                                data.groupAdmins.add(participant.user_id);
+                            }
+                        }
+                    }
+                }
+            } else if (error != null) {
+                data.participantError = readableError(error);
+            }
+            AndroidUtilities.runOnUIThread(() -> show(context, null, chat, null, true, data));
+        }, ConnectionsManager.RequestFlagFailOnServerErrorsExceptFloodWait);
+    }
+
+    private static String readableError(TLRPC.TL_error error) {
+        if (error == null || TextUtils.isEmpty(error.text)) return "Request Failed";
+        String value = error.text.replace('_', ' ');
+        if ("CHAT ADMIN REQUIRED".equals(value)) return "Admin Access Required";
+        if ("CHANNEL PRIVATE".equals(value)) return "Private Chat Access Required";
+        if ("CHAT NOT MODIFIED".equals(value)) return "No New Data";
+        return value.substring(0, 1).toUpperCase(Locale.US) + value.substring(1).toLowerCase(Locale.US);
     }
 
     private static void show(Context context, TLRPC.User user, TLRPC.Chat chat, TLRPC.PeerSettings settings, boolean inspector) {
@@ -167,15 +208,20 @@ public final class OneGramProfileDetails {
         if (inspector && chat != null) {
             addRow(table, "Type", kind, primary, secondary);
             int count = inspectorData != null && inspectorData.memberCount > 0 ? inspectorData.memberCount : chat.participants_count;
-            addRow(table, "Members", count > 0 ? Integer.toString(count) : "Unavailable", primary, secondary);
+            String members = count > 0 ? Integer.toString(count)
+                : inspectorData != null && !inspectorData.participantError.isEmpty() ? inspectorData.participantError : "Unavailable";
+            addRow(table, "Members", members, primary, secondary);
             addRow(table, "Public Username", username, primary, secondary);
             addRow(table, "Verified", chat.verified ? "Yes" : "No", primary, secondary);
             addRow(table, "Scam or Fake", chat.scam || chat.fake ? "Yes" : "No", primary, secondary);
             addRow(table, "Admin Access", chat.admin_rights != null || chat.creator ? "Yes" : "No", primary, secondary);
             if (inspectorData != null) {
-                addRow(table, "Creator", inspectorData.creatorName(context), primary, secondary);
+                addRow(table, "Creator", inspectorData.creatorName(), primary, secondary);
                 addRow(table, "Administrators", inspectorData.adminSummary(context), primary, secondary);
-                addRow(table, "Admin Log", inspectorData.events.isEmpty() ? "Unavailable" : inspectorData.events.size() + " Recent Events", primary, secondary);
+                String adminLog = inspectorData.events.isEmpty()
+                    ? (inspectorData.adminLogError.isEmpty() ? "Unavailable" : inspectorData.adminLogError)
+                    : inspectorData.events.size() + " Recent Events";
+                addRow(table, "Admin Log", adminLog, primary, secondary);
                 if (inspectorData.firstEventDate > 0) {
                     addRow(table, "Earliest Loaded Event", formatTimestamp(inspectorData.firstEventDate), primary, secondary);
                 }
@@ -235,27 +281,42 @@ public final class OneGramProfileDetails {
         long creatorId;
         int firstEventDate;
         ArrayList<TLRPC.ChannelParticipant> admins = new ArrayList<>();
+        ArrayList<Long> groupAdmins = new ArrayList<>();
         ArrayList<TLRPC.User> users = new ArrayList<>();
         ArrayList<TLRPC.TL_channelAdminLogEvent> events = new ArrayList<>();
+        String participantError = "";
+        String adminLogError = "";
 
-        String creatorName(Context context) {
+        private TLRPC.User findUser(long id) {
+            TLRPC.User user = MessagesController.getInstance(account).getUser(id);
+            if (user == null) {
+                for (TLRPC.User candidate : users) if (candidate.id == id) return candidate;
+            }
+            return user;
+        }
+
+        String creatorName() {
             if (creatorId == 0) return "Unavailable";
-            TLRPC.User user = MessagesController.getInstance(account).getUser(creatorId);
+            TLRPC.User user = findUser(creatorId);
             return user == null ? Long.toString(creatorId) : org.telegram.messenger.UserObject.getUserName(user);
         }
 
         String adminSummary(Context context) {
-            if (admins.isEmpty()) return "Unavailable";
+            if (admins.isEmpty() && groupAdmins.isEmpty()) {
+                return participantError.isEmpty() ? "Unavailable" : participantError;
+            }
             ArrayList<String> names = new ArrayList<>();
             for (TLRPC.ChannelParticipant participant : admins) {
                 long id = participant.peer == null ? 0 : participant.peer.user_id;
-                TLRPC.User user = MessagesController.getInstance(account).getUser(id);
-                if (user == null) {
-                    for (TLRPC.User candidate : users) if (candidate.id == id) { user = candidate; break; }
-                }
+                TLRPC.User user = findUser(id);
                 if (user != null) names.add(org.telegram.messenger.UserObject.getUserName(user));
             }
-            return names.isEmpty() ? Integer.toString(admins.size()) : TextUtils.join(", ", names);
+            for (Long id : groupAdmins) {
+                TLRPC.User user = findUser(id);
+                if (user != null) names.add(org.telegram.messenger.UserObject.getUserName(user));
+            }
+            int count = admins.size() + groupAdmins.size();
+            return names.isEmpty() ? Integer.toString(count) : TextUtils.join(", ", names);
         }
     }
 
