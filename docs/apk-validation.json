@@ -1,15 +1,16 @@
 {
-  "run": 48253729628,
-  "source": "ec036d9b4fc6d87982b0a47f7dbd23a5369d887c",
-  "sha256": "5ab06f676ed14d64c392256f37bc14402e2c7b19321a737e98cb1ba38da0ed67",
-  "size_bytes": 123047378,
-  "version_code": 73015,
+  "run": 48258178517,
+  "source": "32f40ee070cd7b791cf8fa4e52c9681f8890639d",
+  "sha256": "d679865337c69bb07856972edeeb1733b5dd44c57b02da84bcecfaaeedd27309",
+  "size_bytes": 123047552,
+  "version_code": 73025,
   "label": "OneGram",
   "signature_matches_previous": true,
   "all_localized_app_labels_match": true,
   "original_native_libraries_unchanged": true,
-  "compact_splash_and_both_branded_headers_present": true,
-  "local_tests": 19,
-  "runner_seconds": 657,
-  "device_status": "Ready for phone acceptance of compact splash and both branded chat header states."
+  "native_folder_export_present": true,
+  "previous_history_scheduler_branding_preserved": true,
+  "local_tests": 21,
+  "runner_seconds": 675,
+  "device_status": "Ready for phone acceptance of native folder saving across accessible chats, groups and channels."
 }

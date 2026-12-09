@@ -3,7 +3,7 @@
 Private experimental fork of https://github.com/Koustubh12345/TenseiGram.
 Prepared using Termux; compilation runs on GitHub Actions.
 
-Current stage: full splash/header and persistent plugin-choice repairs compiled, signed and verified in hosted run 48253729628 (source f300216c6e957d5b76b050c8842bc2b0e39649f7). All 19 regression tests pass. OneGram.apk version code 73015 updates the existing installation with its package/signing key unchanged. Ready for phone checks of full wording/repeated spin, icon-and-wordmark chat header, emoji spacing and persistence after immediate closure/reboot. See docs/ONEGRAM_BRANDING.md, docs/STORY_SCHEDULER.md and docs/DELETED_RETENTION.md.
+Current stage: native Save To Folder compiled, signed and verified in hosted run 48258178517 (source 32f40ee070cd7b791cf8fa4e52c9681f8890639d). All 21 regression tests pass. OneGram.apk version code 73025 updates the existing installation with its package/signing key unchanged. It exports downloaded photos, videos and files from accessible chats/groups/channels using a remembered Android folder grant; protected sources use the existing Enable Forward switch. Cancel and incomplete-output cleanup are included; pause/resume is not. Physical-device acceptance is pending. Splash/header, persistent plugin choices, edit/deleted history and the story scheduler remain in this APK. See docs/MEDIA_EXPORT.md and docs/APK_VALIDATION.md.
 See docs/PLUGIN_PORT.md for the integration work and acceptance requirements.
 
 ## Phone workflow

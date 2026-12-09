@@ -1,10 +1,12 @@
 # OneGram APK Validation
 
-Delivered file: /storage/emulated/0/Download/OneGram.apk. Package com.tensei.pluginlab; version code 73015; ARM64; 117.3 MiB.
+Delivered file: /storage/emulated/0/Download/OneGram.apk. Package com.tensei.pluginlab; version code 73025; ARM64; 117.3 MiB.
 
-Hosted run 48253729628, source ec036d9b4fc6d87982b0a47f7dbd23a5369d887c. SHA256: `5ab06f676ed14d64c392256f37bc14402e2c7b19321a737e98cb1ba38da0ed67`.
+Hosted run 48258178517, source 32f40ee070cd7b791cf8fa4e52c9681f8890639d. SHA256: `d679865337c69bb07856972edeeb1733b5dd44c57b02da84bcecfaaeedd27309`.
 
-All 19 local and hosted regression tests passed, followed by Android compilation, packaging, signing and hosted native-runtime verification. Downloaded APK ZIP integrity and signature checks pass; its certificate matches the preceding OneGram APK. Original libtensei.so and libtmessages.49.so match byte for byte. All localized launcher labels remain OneGram.
+All 21 local and hosted regression tests passed, followed by Android compilation, packaging, signing and hosted native-runtime verification. Downloaded APK ZIP integrity and signature checks pass; its certificate matches the preceding OneGram APK. Original libtensei.so and libtmessages.49.so match byte for byte. All localized launcher labels remain OneGram.
+
+This release adds native Save To Folder for downloaded photos, videos and documents, including albums, from accessible private chats and public/private groups, supergroups/forum topics and channels. Protected sources require the existing Mods > Enable Forward setting. The Android picker can remember a granted destination; later saves offer Save Here or Choose Another Folder. Existing native forwarding remains independent of the plugin engine. Copy uses a 64 KiB buffer with no full-file staging copy, handles collisions without intentionally overwriting existing files, checks account identity/source length, reports actual saved counts and cleans failed output. A durable URI record supports cleanup after process interruption. Cancel is supported; pause/resume is not. View-once/self-destructing media, hidden sensitive previews and paid media are excluded. See docs/MEDIA_EXPORT.md for usage, storage scope and device acceptance. Phone verification of folder exports and existing forwarding is pending.
 
 Repairs address the screenshots showing only the native splash icon, a custom emoji over the header name, and cleared engine startup choices. Launch eligibility is captured before the consumed intent is cleared; Android 12+ shows the full portrait at platform splash exit, including cold restored launcher activities. The portrait artwork is capped to 232 dp width (approximately 96 dp visible icon) and 80 percent of the viewport, centered with its original proportions. The symbol repeats at 800 ms per turn while the ONEGRAM wording remains static during the 2.4-second overlay. The compiled native animator also repeats at 800 ms. Rotation/activity recreation in an already-running process does not replay the overlay; notification/deep-link starts skip it. Disabled animations remain respected.
 
@@ -18,4 +20,4 @@ Phone acceptance: install as an update, then turn Plugin Engine on once (the old
 
 The prior APK was replaced atomically only after the candidate passed verification. Temporary download/archive/candidate/scripts are removed after release; no local Gradle/SDK/NDK/dependency download occurred.
 
-Build usage: 657 seconds = 0.1825 observed runner hours. Approximate recorded project total: 3.1692 hours. This is not account-wide billing or remaining quota.
+Build usage: 675 seconds = 0.1875 observed runner hours. Approximate recorded project total: 3.3567 hours. This is not account-wide billing or remaining quota.
