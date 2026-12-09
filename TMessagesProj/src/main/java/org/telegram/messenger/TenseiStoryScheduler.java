@@ -100,36 +100,59 @@ public final class TenseiStoryScheduler {
             && (e.stickers == null || e.stickers.isEmpty());
     }
     public static void offer(Activity activity, int account, StoryEntry entry, CharSequence caption,
-                             boolean single, Runnable postNow, Runnable saved) {
-        new AlertDialog.Builder(activity).setTitle("Story Publication")
-            .setMessage("Post now or schedule on this phone? Android may delay background jobs. Start with a single photo or video without stickers, filters, music, or reposts.")
+                             boolean single, Runnable postNow, Runnable saved, Runnable closed) {
+        TenseiStoryPromptFlow flow = new TenseiStoryPromptFlow(closed);
+        AlertDialog prompt = new AlertDialog.Builder(activity).setTitle("Story Publication")
+            .setMessage("Post now or choose a publication date and time on this phone. Android may delay background jobs.")
             .setPositiveButton("Schedule Publication", (d, w) -> {
                 if (!single || !supports(entry)) {
-                    alert(activity, "This first version supports one plain photo or video with its caption and privacy settings. Keep this editor open and remove unsupported additions, or choose Post Now.");
+                    flow.show(new AlertDialog.Builder(activity).setTitle("Story Cannot Be Scheduled")
+                        .setMessage("Choose one plain photo or video, up to 60 seconds. Remove drawings, stickers, filters, music, collages, and reposts before scheduling. Your story remains in the editor.")
+                        .setPositiveButton("Back to Story", null).create());
                     return;
                 }
-                Calendar c = Calendar.getInstance();
-                DatePickerDialog date = new DatePickerDialog(activity, (picker, y, m, day) -> {
-                    c.set(y, m, day);
-                    new TimePickerDialog(activity, (time, h, min) -> {
-                        c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, min); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
-                        long when = c.getTimeInMillis();
-                        long delay = when - System.currentTimeMillis();
-                        if (!TenseiStoryQueuePolicy.validTime(when, System.currentTimeMillis())) { alert(activity, "Choose a time between one minute and seven days from now."); return; }
-                        String peer = entry.peer == null ? "Your Profile" : "the selected story profile or channel";
-                        new AlertDialog.Builder(activity).setTitle("Confirm Scheduled Story")
-                            .setMessage("Publish to " + peer + " at " + DateFormat.getDateTimeInstance().format(new Date(when)) + " using the privacy settings selected in the editor? A private copy will be kept until you remove it or publication succeeds. Network and battery restrictions can delay publication.")
-                            .setPositiveButton("Schedule", (confirm, which) -> enqueue(activity, account, entry, caption, when, saved))
-                            .setNegativeButton("Cancel", null).show();
-                    }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(activity)).show();
-                }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
-                date.getDatePicker().setMinDate(System.currentTimeMillis());
-                date.getDatePicker().setMaxDate(System.currentTimeMillis() + MAX_DELAY);
-                date.show();
-            }).setNeutralButton("Post Now", (d, w) -> postNow.run()).setNegativeButton("Cancel", null).show();
+                chooseDate(activity, account, entry, caption, saved, flow);
+            }).setNeutralButton("Post Now", (d, w) -> { flow.finish(); postNow.run(); })
+            .setNegativeButton("Cancel", null).create();
+        flow.show(prompt);
+    }
+    private static void chooseDate(Activity activity, int account, StoryEntry entry, CharSequence caption,
+                                   Runnable saved, TenseiStoryPromptFlow flow) {
+        Calendar c = Calendar.getInstance();
+        c.add(Calendar.MINUTE, 5);
+        DatePickerDialog date = new DatePickerDialog(activity, (picker, y, m, day) -> {
+            c.set(y, m, day);
+            TimePickerDialog time = new TimePickerDialog(activity, (pickerTime, h, min) -> {
+                c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, min);
+                c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
+                long when = c.getTimeInMillis();
+                if (!TenseiStoryQueuePolicy.validTime(when, System.currentTimeMillis())) {
+                    flow.show(new AlertDialog.Builder(activity).setTitle("Choose a Future Time")
+                        .setMessage("Choose a time between one minute and seven days from now.")
+                        .setPositiveButton("Choose Another Time", (invalid, which) -> chooseDate(activity, account, entry, caption, saved, flow))
+                        .setNegativeButton("Cancel", null).create());
+                    return;
+                }
+                String peer = entry.peer == null ? "Your Profile" : "the selected story profile or channel";
+                flow.show(new AlertDialog.Builder(activity).setTitle("Confirm Scheduled Story")
+                    .setMessage("Publish to " + peer + " at " + DateFormat.getDateTimeInstance().format(new Date(when)) + " using the privacy settings selected in the editor? A private copy will be kept until you remove it or publication succeeds. Network and battery restrictions can delay publication.")
+                    .setPositiveButton("Schedule", (confirm, which) -> enqueue(activity, account, entry, caption, when, saved))
+                    .setNegativeButton("Cancel", null).create());
+            }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(activity));
+            time.setTitle("Choose Publication Time");
+            flow.show(time);
+        }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
+        date.setTitle("Choose Publication Date");
+        date.getDatePicker().setMinDate(System.currentTimeMillis());
+        date.getDatePicker().setMaxDate(System.currentTimeMillis() + MAX_DELAY);
+        flow.show(date);
     }
     private static void alert(Activity a, String text) {
-        if (!a.isFinishing()) new AlertDialog.Builder(a).setTitle("Story Scheduler").setMessage(text).setPositiveButton("OK", null).show();
+        if (!a.isFinishing()) {
+            AlertDialog dialog = new AlertDialog.Builder(a).setTitle("Story Scheduler").setMessage(text).setPositiveButton("OK", null).create();
+            dialog.getWindow().setType(android.view.WindowManager.LayoutParams.LAST_APPLICATION_WINDOW);
+            dialog.show();
+        }
     }
     private static void enqueue(Activity a, int account, StoryEntry original, CharSequence caption, long when, Runnable saved) {
         // Freeze serializable fields on UI thread without StoryEntry.copy(), which can copy a large file synchronously.
@@ -142,7 +165,9 @@ public final class TenseiStoryScheduler {
         boolean screenshots = original.allowScreenshots, pinned = original.pinned;
         String albums = original.albums == null ? "" : TextUtils.join(",", original.albums);
         AlertDialog progress = new AlertDialog(a, AlertDialog.ALERT_TYPE_SPINNER);
-        progress.setCanCancel(false); progress.show();
+        progress.setCanCancel(false);
+        progress.getWindow().setType(android.view.WindowManager.LayoutParams.LAST_APPLICATION_WINDOW);
+        progress.show();
         Utilities.globalQueue.postRunnable(() -> {
             int id = 0;
             try {

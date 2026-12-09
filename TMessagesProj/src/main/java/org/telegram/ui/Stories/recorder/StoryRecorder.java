@@ -3505,9 +3505,21 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
         return draftSavedHint;
     }
 
+    private boolean tenseiPostNow;
+    private boolean tenseiSchedulePromptOpen;
     private boolean preparingUpload = false;
     private void upload(boolean asStory) {
         if (preparingUpload) {
+            return;
+        }
+        if (asStory && !tenseiPostNow && outputEntry != null && org.telegram.messenger.TenseiStoryScheduler.enabled) {
+            if (tenseiSchedulePromptOpen) return;
+            tenseiSchedulePromptOpen = true;
+            // Inspect before applyPaintInBackground creates even an empty drawing layer.
+            org.telegram.messenger.TenseiStoryScheduler.offer(activity, currentAccount, outputEntry,
+                captionEdit.getText(), entries == null && outputEntry.duration <= 60000,
+                () -> { tenseiPostNow = true; try { upload(true); } finally { tenseiPostNow = false; } },
+                () -> close(true), () -> tenseiSchedulePromptOpen = false);
             return;
         }
         preparingUpload = true;
@@ -3556,15 +3568,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
 //        }, 120);
     }
 
-    private boolean tenseiPostNow;
     private void uploadInternal(boolean asStory) {
-        if (asStory && !tenseiPostNow && outputEntry != null && org.telegram.messenger.TenseiStoryScheduler.enabled) {
-            org.telegram.messenger.TenseiStoryScheduler.offer(activity, currentAccount, outputEntry,
-                captionEdit.getText(), entries == null && outputEntry.duration <= 60000,
-                () -> { tenseiPostNow = true; try { uploadInternal(true); } finally { tenseiPostNow = false; } },
-                () -> close(true));
-            return;
-        }
         if (outputEntry == null) {
             close(true);
             return;
