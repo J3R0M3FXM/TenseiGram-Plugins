@@ -17,7 +17,7 @@ public final class OneGramSplash extends View {
     private final Bitmap bitmap;
     private final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint background=new Paint();
-    private final Rect iconSource=new Rect(275,545,665,970);
+    private final Rect iconSource=new Rect(68,14,252,207);
     private final RectF full=new RectF(), icon=new RectF();
     private static boolean shown;
     private ValueAnimator spin;
@@ -27,7 +27,7 @@ public final class OneGramSplash extends View {
     };
     private OneGramSplash(Activity activity) {
         super(activity);
-        bitmap=BitmapFactory.decodeResource(getResources(),R.drawable.onegram_splash);
+        bitmap=BitmapFactory.decodeResource(getResources(),R.drawable.onegram_splash_lockup);
         ink.setColorFilter(OneGramBrandDrawable.inkFilter());
         background.setColor(TenseiTheme.isDark(activity) ? 0xff111827 : Color.WHITE);
         setBackgroundColor(background.getColor());
@@ -63,7 +63,7 @@ public final class OneGramSplash extends View {
     }
     @Override protected void onDraw(Canvas canvas) {
         if (bitmap==null) return;
-        // Keep the supplied portrait canvas compact: its visible icon is about 96 dp.
+        // Keep the lockup compact and animate only the icon, leaving the wordmark steady.
         float scale=Math.min(AndroidUtilities.dp(232)/(float)bitmap.getWidth(),
                 Math.min(getWidth()*0.8f/bitmap.getWidth(),getHeight()*0.8f/bitmap.getHeight()));
         float left=(getWidth()-bitmap.getWidth()*scale)/2, top=(getHeight()-bitmap.getHeight()*scale)/2;
