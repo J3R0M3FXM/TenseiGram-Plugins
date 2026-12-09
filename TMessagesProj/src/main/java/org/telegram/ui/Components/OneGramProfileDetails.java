@@ -9,6 +9,7 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.view.Window;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.tgnet.TLRPC;
@@ -38,11 +39,11 @@ public final class OneGramProfileDetails {
         if (context == null || (user == null && chat == null)) return;
         String key = user != null ? "user_" + user.id : "chat_" + chat.id;
         String name;
-        String username = "Not available";
+        String username = "Unavailable";
         String phone = "Unavailable";
         String id;
         String kind;
-        String photo = "Not available";
+        String photo = "Unavailable";
         if (user != null) {
             name = org.telegram.messenger.UserObject.getUserName(user);
             id = Long.toString(user.id);
@@ -100,6 +101,11 @@ public final class OneGramProfileDetails {
         }
         addRow(table, "Account Created", created, primary, secondary);
         addRow(table, "Profile Photo ID", photo, primary, secondary);
+        if (user != null && settings != null) {
+            addRow(table, "Phone Country", TextUtils.isEmpty(settings.phone_country) ? "Unavailable" : settings.phone_country, primary, secondary);
+            addRow(table, "Name Changed", formatTimestamp(settings.name_change_date), primary, secondary);
+            addRow(table, "Photo Changed", formatTimestamp(settings.photo_change_date), primary, secondary);
+        }
         if (inspector && chat != null) {
             addRow(table, "Type", kind, primary, secondary);
             addRow(table, "Members", chat.participants_count > 0 ? Integer.toString(chat.participants_count) : "Unavailable", primary, secondary);
@@ -130,7 +136,14 @@ public final class OneGramProfileDetails {
         scroll.setFillViewport(true);
         scroll.addView(root, new ScrollView.LayoutParams(-1, -2));
         String inspectorTitle = chat != null && org.telegram.messenger.ChatObject.isChannel(chat) ? "Channel Inspector" : "Group Inspector";
-        new AlertDialog.Builder(context).setTitle(inspector ? inspectorTitle : "Profile Details").setView(scroll).setPositiveButton("Close", null).show();
+        AlertDialog dialog = new AlertDialog.Builder(context).setTitle(inspector ? inspectorTitle : "Profile Details").setView(scroll).setPositiveButton("Close", null).create();
+        dialog.setOnShowListener(ignored -> {
+            Window window = dialog.getWindow();
+            if (window != null) {
+                window.setLayout(Math.min(AndroidUtilities.dp(430), (int) (AndroidUtilities.displaySize.x * 0.92f)), -2);
+            }
+        });
+        dialog.show();
     }
 
     private static String formatRegistrationMonth(String value) {
@@ -143,6 +156,10 @@ public final class OneGramProfileDetails {
             }
         } catch (Exception ignored) { }
         return value;
+    }
+
+    private static String formatTimestamp(int timestamp) {
+        return timestamp > 0 ? DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()).format(new Date(timestamp * 1000L)) : "Unavailable";
     }
 
     private static TextView label(Context context, String text, int color, float size) {

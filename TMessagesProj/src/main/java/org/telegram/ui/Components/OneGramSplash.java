@@ -17,7 +17,7 @@ public final class OneGramSplash extends View {
     private final Bitmap bitmap;
     private final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint background=new Paint();
-    private final Rect iconSource=new Rect(68,14,252,207);
+    private final Rect iconSource=new Rect(18,23,302,202);
     private final RectF full=new RectF(), icon=new RectF();
     private static boolean shown;
     private ValueAnimator spin;
@@ -28,7 +28,6 @@ public final class OneGramSplash extends View {
     private OneGramSplash(Activity activity) {
         super(activity);
         bitmap=BitmapFactory.decodeResource(getResources(),R.drawable.onegram_splash_lockup);
-        ink.setColorFilter(OneGramBrandDrawable.inkFilter());
         background.setColor(TenseiTheme.isDark(activity) ? 0xff111827 : Color.WHITE);
         setBackgroundColor(background.getColor());
         setClickable(true); setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -63,15 +62,18 @@ public final class OneGramSplash extends View {
     }
     @Override protected void onDraw(Canvas canvas) {
         if (bitmap==null) return;
-        // Keep the lockup compact and animate only the icon, leaving the wordmark steady.
-        float scale=Math.min(AndroidUtilities.dp(232)/(float)bitmap.getWidth(),
-                Math.min(getWidth()*0.8f/bitmap.getWidth(),getHeight()*0.8f/bitmap.getHeight()));
+        // The supplied lockup is transparent. Size it in physical pixels so Android
+        // density cannot turn the 320px artwork into an oversized panel.
+        float target=Math.min(getWidth()*0.42f,getHeight()*0.42f);
+        float scale=target/bitmap.getWidth();
         float left=(getWidth()-bitmap.getWidth()*scale)/2, top=(getHeight()-bitmap.getHeight()*scale)/2;
         full.set(left,top,left+bitmap.getWidth()*scale,top+bitmap.getHeight()*scale);
         canvas.drawBitmap(bitmap,null,full,ink);
         icon.set(left+iconSource.left*scale,top+iconSource.top*scale,left+iconSource.right*scale,top+iconSource.bottom*scale);
+        int save=canvas.save();
+        canvas.clipRect(icon);
         canvas.drawRect(icon,background);
-        int save=canvas.save(); canvas.rotate(angle,icon.centerX(),icon.centerY());
+        canvas.rotate(angle,icon.centerX(),icon.centerY());
         canvas.drawBitmap(bitmap,iconSource,icon,ink); canvas.restoreToCount(save);
     }
     @Override protected void onDetachedFromWindow() {
