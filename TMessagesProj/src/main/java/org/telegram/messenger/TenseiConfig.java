@@ -28,6 +28,8 @@ public class TenseiConfig {
     public static boolean pingEnabled = true;
     public static boolean aiModeEnabled = true;
     public static boolean ytdlEnabled = true;
+    public static boolean storySchedulerEnabled = true;
+    public static boolean foregroundKeepAlive = false;
 
     public static boolean expConfirmStickers = false;
 
@@ -43,7 +45,6 @@ public class TenseiConfig {
     public static boolean allowForward = false;
     public static boolean disableAds = true;
     public static int recentStickersLimit = 0;
-    public static boolean localPremium = true;
 
     private static SharedPreferences getPrefs() {
         return ApplicationLoader.applicationContext.getSharedPreferences("tensei_mods", 0);
@@ -75,6 +76,8 @@ public class TenseiConfig {
         pingEnabled = prefs.getBoolean("pingEnabled", true);
         aiModeEnabled = prefs.getBoolean("aiModeEnabled", true);
         ytdlEnabled = prefs.getBoolean("ytdlEnabled", true);
+        storySchedulerEnabled = prefs.getBoolean("storySchedulerEnabled", true);
+        foregroundKeepAlive = prefs.getBoolean("foregroundKeepAlive", false);
 
         expConfirmStickers = prefs.getBoolean("expConfirmStickers", false);
         autoGrammarCorrect = prefs.getBoolean("autoGrammarCorrect", false);
@@ -88,7 +91,6 @@ public class TenseiConfig {
         allowForward = prefs.getBoolean("allowForward", false);
         disableAds = prefs.getBoolean("disableAds", true);
         recentStickersLimit = prefs.getInt("recentStickersLimit", 0);
-        localPremium = prefs.getBoolean("localPremium", true);
     }
 
     public static void save() {
@@ -111,6 +113,8 @@ public class TenseiConfig {
                 .putBoolean("pingEnabled", pingEnabled)
                 .putBoolean("aiModeEnabled", aiModeEnabled)
                 .putBoolean("ytdlEnabled", ytdlEnabled)
+                .putBoolean("storySchedulerEnabled", storySchedulerEnabled)
+                .putBoolean("foregroundKeepAlive", foregroundKeepAlive)
                 .putBoolean("expConfirmStickers", expConfirmStickers)
                 .putBoolean("autoGrammarCorrect", autoGrammarCorrect)
                 .putBoolean("highSpeedNetworking", highSpeedNetworking)
@@ -123,7 +127,6 @@ public class TenseiConfig {
                 .putBoolean("allowForward", allowForward)
                 .putBoolean("disableAds", disableAds)
                 .putInt("recentStickersLimit", recentStickersLimit)
-                .putBoolean("localPremium", localPremium)
                 .apply();
     }
 

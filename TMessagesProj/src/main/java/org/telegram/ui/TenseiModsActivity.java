@@ -20,6 +20,8 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.TenseiConfig;
+import org.telegram.messenger.TenseiKeepAliveService;
+import org.telegram.messenger.TenseiStoryScheduler;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -38,6 +40,7 @@ public class TenseiModsActivity extends BaseFragment implements NotificationCent
     public boolean onFragmentCreate() {
         super.onFragmentCreate();
         TenseiConfig.load();
+        TenseiStoryScheduler.setEnabled(TenseiConfig.storySchedulerEnabled);
         hasOwnBackground = true;
         NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didSetNewTheme);
         return true;
@@ -101,6 +104,9 @@ public class TenseiModsActivity extends BaseFragment implements NotificationCent
 
     @Override
     public View createView(Context context) {
+        if (TenseiConfig.foregroundKeepAlive) {
+            TenseiKeepAliveService.start(context);
+        }
         if (actionBar != null) {
             actionBar.setAddToContainer(false);
             actionBar.setVisibility(View.GONE);
@@ -233,6 +239,44 @@ public class TenseiModsActivity extends BaseFragment implements NotificationCent
 
         subContainer.addView(makeDivider(context, colorDivider));
 
+        View rowScheduler = makeListToggleRow(context, R.drawable.msg_calendar,
+                "Story Scheduler", "Keep scheduled plain stories in a durable local queue.", TenseiConfig.storySchedulerEnabled,
+                colorIconBg, colorIconTint, colorTitle, colorSub,
+                checked -> {
+                    TenseiConfig.storySchedulerEnabled = checked;
+                    TenseiConfig.save();
+                    TenseiStoryScheduler.setEnabled(checked);
+                });
+        subContainer.addView(rowScheduler, LayoutHelper.createLinear(
+                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        subContainer.addView(makeDivider(context, colorDivider));
+
+        View rowScheduled = makeListClickRow(context, R.drawable.msg_calendar,
+                "Scheduled Stories", "Review queued publications and history",
+                colorIconBg, colorIconTint, colorTitle, colorSub, colorChevron,
+                v -> {
+                    if (getParentActivity() != null) TenseiStoryScheduler.showQueue(getParentActivity());
+                });
+        subContainer.addView(rowScheduled, LayoutHelper.createLinear(
+                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        subContainer.addView(makeDivider(context, colorDivider));
+
+        View rowKeepAlive = makeListToggleRow(context, R.drawable.ic_tensei_wifi,
+                "Foreground keep-alive", "Optional visible service for devices that stop background work.", TenseiConfig.foregroundKeepAlive,
+                colorIconBg, colorIconTint, colorTitle, colorSub,
+                checked -> {
+                    TenseiConfig.foregroundKeepAlive = checked;
+                    TenseiConfig.save();
+                    if (checked) TenseiKeepAliveService.start(context);
+                    else TenseiKeepAliveService.stop(context);
+                });
+        subContainer.addView(rowKeepAlive, LayoutHelper.createLinear(
+                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        subContainer.addView(makeDivider(context, colorDivider));
+
         View rowBot = makeListClickRow(context, R.drawable.ic_tensei_bot,
                 LocaleController.getString("TenseiRunBotLocally", R.string.TenseiRunBotLocally),
                 LocaleController.getString("TenseiRunBotLocallyInfo", R.string.TenseiRunBotLocallyInfo),
@@ -279,6 +323,24 @@ public class TenseiModsActivity extends BaseFragment implements NotificationCent
         LinearLayout.LayoutParams pluginLp = LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT);
         pluginLp.topMargin = AndroidUtilities.dp(10);
         content.addView(pluginsRow, pluginLp);
+
+        View serverStatusRow = makeNavCard(context, R.drawable.ic_tensei_wifi,
+                "Server Status", "Check Telegram, media, and web endpoints",
+                colorCard, colorIconBg, colorIconTint, colorTitle, colorSub, colorChevron, dark,
+                v -> presentFragment(new ServerStatusActivity()));
+        LinearLayout.LayoutParams serverStatusLp = LayoutHelper.createLinear(
+                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT);
+        serverStatusLp.topMargin = AndroidUtilities.dp(10);
+        content.addView(serverStatusRow, serverStatusLp);
+
+        View fingerprintRow = makeNavCard(context, R.drawable.menu_devices,
+                "Device Fingerprint", "Edit local metadata used on the next connection",
+                colorCard, colorIconBg, colorIconTint, colorTitle, colorSub, colorChevron, dark,
+                v -> presentFragment(new DeviceFingerprintActivity()));
+        LinearLayout.LayoutParams fingerprintLp = LayoutHelper.createLinear(
+                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT);
+        fingerprintLp.topMargin = AndroidUtilities.dp(10);
+        content.addView(fingerprintRow, fingerprintLp);
 
         View settingsRow = makeNavCard(context, R.drawable.ic_tensei_gear,
                 LocaleController.getString("TenseiSettings", R.string.TenseiSettings), LocaleController.getString("TenseiConfigureSettings", R.string.TenseiConfigureSettings),

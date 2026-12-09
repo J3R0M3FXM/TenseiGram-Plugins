@@ -16,6 +16,8 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.TenseiConfig;
+import org.telegram.messenger.TenseiKeepAliveService;
+import org.telegram.messenger.TenseiStoryScheduler;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -618,6 +620,10 @@ public class TenseiSettingsActivity extends BaseFragment implements Notification
             TenseiConfig.recentStickersLimit = 0;
             TenseiConfig.hidePhoneFromBots = true;
             TenseiConfig.hideOnline = false;
+            TenseiConfig.storySchedulerEnabled = true;
+            TenseiConfig.foregroundKeepAlive = false;
+            TenseiStoryScheduler.setEnabled(true);
+            TenseiKeepAliveService.stop(ctx);
             TenseiConfig.save();
             refreshSwitches();
             try {

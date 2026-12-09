@@ -315,6 +315,7 @@ public class ApplicationLoader extends Application {
         super.onCreate();
 
         TenseiConfig.load();
+        TenseiStoryScheduler.setEnabled(TenseiConfig.storySchedulerEnabled);
         try {
             TenseiStats.onAppStart();
         } catch (Throwable ignore) {

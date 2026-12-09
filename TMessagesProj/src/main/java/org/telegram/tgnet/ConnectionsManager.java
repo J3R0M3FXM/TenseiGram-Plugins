@@ -43,6 +43,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.PushListenerController;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.StatsController;
+import org.telegram.messenger.TenseiDeviceFingerprint;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.utils.proxy.WebProxyConnectionTester;
@@ -248,6 +249,14 @@ public class ConnectionsManager extends BaseController {
         }
         if (systemVersion.trim().length() == 0) {
             systemVersion = "SDK Unknown";
+        }
+        try {
+            TenseiDeviceFingerprint.Profile profile = TenseiDeviceFingerprint.getProfile();
+            deviceModel = profile.deviceModel;
+            systemVersion = profile.systemVersion;
+            appVersion = profile.appVersion;
+        } catch (Throwable ignore) {
+            // Keep Telegram's real metadata if the optional local profile is unavailable.
         }
         getUserConfig().loadConfig();
         String pushString = getRegId();
