@@ -2426,6 +2426,8 @@ public class StoriesController {
                             updateStory.story.firstFramePath = firstFramePath;
                             updateStory.story.justUploaded = !edit;
                             storyId = updateStory.story.id;
+                            entry.tenseiScheduleStoryId = updateStory.story.id;
+                            entry.tenseiSchedulePostedAt = updateStory.story.date > 0 ? updateStory.story.date * 1000L : 0;
                             if (storyItem == null) {
                                 storyItem = updateStory.story;
                             } else {
@@ -2434,6 +2436,7 @@ public class StoriesController {
                         }
                         if (updates.updates.get(i) instanceof TL_update.TL_updateStoryID) {
                             TL_update.TL_updateStoryID updateStory = (TL_update.TL_updateStoryID) updates.updates.get(i);
+                            entry.tenseiScheduleStoryId = updateStory.id;
                             if (storyItem == null) {
                                 storyItem = new TL_stories.TL_storyItem();
                                 storyItem.date = ConnectionsManager.getInstance(currentAccount).getCurrentTime();

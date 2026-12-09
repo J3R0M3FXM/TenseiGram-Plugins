@@ -49,6 +49,7 @@ public final class PluginsController {
     private volatile boolean enabled;
     private volatile String lastError = "";
     private boolean sdkStarted;
+    private int startupGeneration;
     private static final int MAX_FILE = 2 * 1024 * 1024;
     private static final int MAX_TOTAL = 32 * 1024 * 1024;
     public interface Result { void complete(String error); }
@@ -76,12 +77,31 @@ public final class PluginsController {
     }
     private PluginsController() {
         pluginsDir.mkdirs();
-        // Engines start explicitly each process: a crashing native plugin cannot create a launch loop.
+        // An unfinished startup pauses automatic loading on the next process launch.
+        if (preferences.getBoolean("engine_starting", false)) {
+            preferences.edit().putBoolean("auto_start", false).remove("engine_starting").commit();
+            lastError="Automatic startup paused after an interrupted engine start. Review your plugins before enabling it again.";
+        }
         String interrupted = preferences.getString("loading_plugin", "");
         if (!interrupted.isEmpty()) {
             preferences.edit().putBoolean("enabled_"+interrupted,false).remove("loading_plugin").apply();
             lastError="Disabled a plugin whose previous initialization did not finish.";
         }
+    }
+    public boolean isAutoStartEnabled() { return preferences.getBoolean("auto_start", false); }
+    public void setAutoStartEnabled(boolean value) {
+        preferences.edit().putBoolean("auto_start",value).commit();
+    }
+    public void startAutomatically() {
+        if (!isAutoStartEnabled()) return;
+        preferences.edit().putBoolean("engine_starting",true).commit();
+        refresh(error -> {
+            if (error != null) {
+                setAutoStartEnabled(false);
+                preferences.edit().remove("engine_starting").commit();
+            } else if (isAutoStartEnabled()) setEngineEnabled(true,null);
+            else preferences.edit().remove("engine_starting").commit();
+        });
     }
     public File getPluginsDir() { return pluginsDir; }
     public boolean isEnabled() { return enabled; }
@@ -129,6 +149,8 @@ public final class PluginsController {
         runOnPluginsQueue(() -> {
             try {
                 if (!value) {
+                    setAutoStartEnabled(false);
+                    preferences.edit().remove("engine_starting").commit();
                     try {
                         if (sdkStarted) runtime().callAttr("app_event", "app_stop");
                     } finally {
@@ -141,6 +163,8 @@ public final class PluginsController {
                         }
                     }
                 } else if (!enabled) {
+                    final int generation=++startupGeneration;
+                    preferences.edit().putBoolean("engine_starting",true).commit();
                     HiddenApiBypass.addHiddenApiExemptions("");
                     if (!ExteraHook.initialize()) throw new IllegalStateException("Java hook engine failed to initialize");
                     runtime().callAttr("start",pluginsDir.getAbsolutePath());
@@ -149,10 +173,16 @@ public final class PluginsController {
                         if (preferences.getBoolean("enabled_"+plugin.id,false)) enable(plugin.id,true);
                     }
                     runtime().callAttr("app_event", "app_start");
+                    // Keep the durable marker through the initial crash-prone period.
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (enabled && generation == startupGeneration) preferences.edit().remove("engine_starting").commit();
+                    }, 30000);
                 }
                 reply(done,null);
             } catch(Throwable t) {
                 enabled=false; lastError=error(t);
+                setAutoStartEnabled(false);
+                preferences.edit().remove("engine_starting").commit();
                 for (String id:new ArrayList<>(plugins.keySet())) cleanupPlugin(id);
                 reply(done,lastError);
             }

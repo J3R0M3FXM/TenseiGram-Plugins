@@ -29,6 +29,8 @@ import org.telegram.ui.Components.TenseiPillSwitch;
 public class TenseiModsActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
 
     private ValueAnimator subContainerAnimator;
+    private View[] pluginEngineRows;
+    private boolean engineBusy;
     private boolean lastIsDark;
     private boolean isThemeInitialized;
 
@@ -58,6 +60,7 @@ public class TenseiModsActivity extends BaseFragment implements NotificationCent
     public void onResume() {
         super.onResume();
         checkThemeUpdate();
+        if (pluginEngineRows != null) syncEngineRows(pluginEngineRows, com.exteragram.messenger.plugins.PluginsController.getInstance());
     }
 
     private void checkThemeUpdate() {
@@ -242,6 +245,33 @@ public class TenseiModsActivity extends BaseFragment implements NotificationCent
         groupCard.addView(subContainer, LayoutHelper.createLinear(
                 LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
+        com.exteragram.messenger.plugins.PluginsController engine = com.exteragram.messenger.plugins.PluginsController.getInstance();
+        LinearLayout engineCard = new LinearLayout(context);
+        engineCard.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable engineBg = new GradientDrawable();
+        engineBg.setColor(colorCard); engineBg.setCornerRadius(AndroidUtilities.dp(22));
+        engineCard.setBackground(engineBg);
+        content.addView(engineCard, LayoutHelper.createLinear(-1, -2, 0, 10, 0, 0));
+        final View[] engineRows = pluginEngineRows = new View[2];
+        engineRows[0] = makeListToggleRow(context, R.drawable.ic_tensei_gear,
+                "Plugin Engine", "Python plugins and Java hooks", engine.isEnabled(),
+                colorIconBg, colorIconTint, colorTitle, colorSub, checked -> {
+                    if (engineBusy) { syncEngineRows(engineRows,engine); return; }
+                    engineBusy=true;
+                    engine.setEngineEnabled(checked, error -> {
+                        engineBusy=false;
+                        syncEngineRows(engineRows, engine);
+                        if (error != null && getParentActivity() != null)
+                            showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                                .setTitle("Plugin Engine").setMessage(error).setPositiveButton("OK", null).create());
+                    });
+                });
+        engineRows[1] = makeListToggleRow(context, R.drawable.ic_tensei_gear,
+                "Start Automatically", "Restore enabled plugins when the app starts. Pauses after an interrupted startup.", engine.isAutoStartEnabled(),
+                colorIconBg, colorIconTint, colorTitle, colorSub, engine::setAutoStartEnabled);
+        engineCard.addView(engineRows[0]); engineCard.addView(engineRows[1]);
+        engine.refresh(error -> syncEngineRows(engineRows, engine));
+
         View pluginsRow = makeNavCard(context, R.drawable.ic_tensei_gear,
                 "Plugins", "Install and manage Python plugins",
                 colorCard, colorIconBg, colorIconTint, colorTitle, colorSub, colorChevron, dark,
@@ -364,6 +394,15 @@ public class TenseiModsActivity extends BaseFragment implements NotificationCent
                     scrollView.smoothScrollBy(0, -initialH / 3);
                 });
             }
+        }
+    }
+
+    private void syncEngineRows(View[] rows, com.exteragram.messenger.plugins.PluginsController engine) {
+        boolean[] states = {engine.isEnabled(), engine.isAutoStartEnabled()};
+        for (int i=0; i<rows.length; i++) {
+            LinearLayout row=(LinearLayout)rows[i];
+            TenseiPillSwitch toggle=(TenseiPillSwitch)row.getChildAt(row.getChildCount()-1);
+            toggle.setChecked(states[i], false);
         }
     }
 

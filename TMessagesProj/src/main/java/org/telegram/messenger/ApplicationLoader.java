@@ -296,6 +296,7 @@ public class ApplicationLoader extends Application {
             DownloadController.getInstance(a);
         }
         BillingController.getInstance().startConnection();
+        AndroidUtilities.runOnUIThread(() -> com.exteragram.messenger.plugins.PluginsController.getInstance().startAutomatically(), 1500);
     }
 
     public ApplicationLoader() {

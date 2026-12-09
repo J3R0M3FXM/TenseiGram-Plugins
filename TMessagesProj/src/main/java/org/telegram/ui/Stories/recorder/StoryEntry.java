@@ -72,6 +72,8 @@ public class StoryEntry {
     public long tenseiScheduleRandomId;
     public long tenseiScheduleOwner;
     public boolean tenseiScheduleSucceeded;
+    public long tenseiSchedulePostedAt;
+    public int tenseiScheduleStoryId;
     public boolean isDraft;
     public long draftDate;
 

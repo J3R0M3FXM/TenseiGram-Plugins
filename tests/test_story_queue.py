@@ -12,10 +12,10 @@ class QueuePolicyTests(unittest.TestCase):
 static void check(boolean b){if(!b)throw new AssertionError();}
 public static void main(String[]args){
 long m=1024*1024, now=1000000000L;
-check(TenseiStoryQueuePolicy.hasRoom(2,60*m,30*m,400*m));
-check(!TenseiStoryQueuePolicy.hasRoom(3,1,1,500*m));
-check(!TenseiStoryQueuePolicy.hasRoom(1,80*m,30*m,500*m));
-check(!TenseiStoryQueuePolicy.hasRoom(1,1,30*m,280*m));
+check(TenseiStoryQueuePolicy.hasRoom(14,480*m,30*m,600*m));
+check(!TenseiStoryQueuePolicy.hasRoom(15,1,1,600*m));
+check(!TenseiStoryQueuePolicy.hasRoom(1,500*m,30*m,600*m));
+check(!TenseiStoryQueuePolicy.hasRoom(1,1,30*m,540*m));
 check(!TenseiStoryQueuePolicy.hasRoom(1,1,Long.MAX_VALUE,Long.MAX_VALUE));
 check(TenseiStoryQueuePolicy.validTime(now+60000,now));
 check(!TenseiStoryQueuePolicy.validTime(now-1,now));

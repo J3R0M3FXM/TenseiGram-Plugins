@@ -12,6 +12,13 @@ public final class TenseiStoryJobService extends JobService {
         int id = params.getExtras().getInt("queue_id", 0);
         if (id == 0) return false;
         running.add(id);
+        if (TenseiStoryScheduler.isBusy()) {
+            // Retry through Android instead of starting fifteen conversions at once.
+            AndroidUtilities.runOnUIThread(() -> {
+                if (running.remove(id)) jobFinished(params, true);
+            }, 1);
+            return true;
+        }
         TenseiStoryScheduler.start(id, () -> {
             if (running.remove(id)) jobFinished(params, false);
         });
@@ -20,6 +27,7 @@ public final class TenseiStoryJobService extends JobService {
     @Override public boolean onStopJob(JobParameters params) {
         int id = params.getExtras().getInt("queue_id", 0);
         running.remove(id);
+        if (!TenseiStoryScheduler.isRunning(id)) return true;
         TenseiStoryScheduler.stop(id);
         return false; // An interrupted publication needs review, never blind retry.
     }

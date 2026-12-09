@@ -11,6 +11,9 @@ import android.os.PersistableBundle;
 import android.text.TextUtils;
 import android.widget.Toast;
 import org.telegram.tgnet.SerializedData;
+import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.tl.TL_stories;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.Stories.recorder.DraftsController;
 import org.telegram.ui.Stories.recorder.StoryEntry;
@@ -31,6 +34,20 @@ public final class TenseiStoryScheduler {
     private static File root() {
         return new File(ApplicationLoader.applicationContext.getFilesDir(), "pluginlab_story_queue");
     }
+    private static File historyFile() {
+        return new File(ApplicationLoader.applicationContext.getFilesDir(), "pluginlab_story_history");
+    }
+    private static long number(Properties p, String key) { return Long.parseLong(p.getProperty(key,"0")); }
+    private static void log(Properties p) throws IOException {
+        TenseiStoryHistory.Record r = new TenseiStoryHistory.Record();
+        r.key=number(p,"random"); r.owner=number(p,"owner"); r.target=number(p,"target");
+        r.scheduled=number(p,"when"); r.started=number(p,"started"); r.posted=number(p,"posted");
+        r.confirmed=number(p,"confirmed"); r.storyId=(int)number(p,"story_id");
+        r.updated=System.currentTimeMillis(); r.status=p.getProperty("state", "Unknown");
+        r.detail=p.getProperty("detail", ""); TenseiStoryHistory.upsert(historyFile(), r);
+    }
+    public static boolean isBusy() { return !running.isEmpty(); }
+    public static boolean isRunning(int id) { return running.contains(id); }
     static File folder(int id) { return new File(root(), Integer.toString(id)); }
     static Properties read(int id) throws IOException {
         Properties p = new Properties();
@@ -78,6 +95,9 @@ public final class TenseiStoryScheduler {
             if (!new File(dir, "job").isFile()) { remove(dir); continue; }
             try {
                 int id = Integer.parseInt(dir.getName()); Properties p = read(id);
+                if ("Published".equals(p.getProperty("state")) || "Cancelled".equals(p.getProperty("state"))) {
+                    log(p); scheduler().cancel(id); remove(dir); continue;
+                }
                 if ("Pending".equals(p.getProperty("state")) && !pending.contains(id))
                     schedule(id, Long.parseLong(p.getProperty("when")));
                 else if ("Uploading".equals(p.getProperty("state")) && !pending.contains(id))
@@ -161,6 +181,7 @@ public final class TenseiStoryScheduler {
         DraftsController.StoryDraft draft = new DraftsController.StoryDraft(original);
         original.caption = old;
         long owner = UserConfig.getInstance(account).getClientUserId();
+        long target = original.peer == null || original.peer instanceof TLRPC.TL_inputPeerSelf ? owner : DialogObject.getPeerDialogId(original.peer);
         if (owner == 0) { alert(a, "Sign in before scheduling."); return; }
         boolean screenshots = original.allowScreenshots, pinned = original.pinned;
         String albums = original.albums == null ? "" : TextUtils.join(",", original.albums);
@@ -174,12 +195,12 @@ public final class TenseiStoryScheduler {
                 root().mkdirs();
                 recoverQueue();
                 File[] jobs = root().listFiles(File::isDirectory);
-                if (jobs != null && jobs.length >= MAX_JOBS) throw new IOException("Queue limit: three stories. Remove a queued story first.");
+                if (jobs != null && jobs.length >= MAX_JOBS) throw new IOException("Queue limit: 15 stories. Remove a queued story first.");
                 long size = bytes(root());
                 long needed = original.file.length() + (original.uploadThumbFile == null ? 0 : original.uploadThumbFile.length())
                     + (original.draftThumbFile == null ? 0 : original.draftThumbFile.length()) + 1024 * 1024;
                 if (!TenseiStoryQueuePolicy.hasRoom(jobs == null ? 0 : jobs.length, size, needed, root().getUsableSpace()))
-                    throw new IOException("Queue limit: 96 MiB, with at least 256 MiB free storage reserved.");
+                    throw new IOException("Queue limit: 512 MiB, with at least 512 MiB free storage reserved.");
                 do { id = 0x510000 + Utilities.random.nextInt(0x100000); } while (folder(id).exists());
                 File dir = folder(id); if (!dir.mkdirs()) throw new IOException("Cannot create queue directory");
                 File main = copy(original.file, new File(dir, original.isVideo ? "source.mp4" : "source.jpg"));
@@ -191,14 +212,15 @@ public final class TenseiStoryScheduler {
                 SerializedData stream = new SerializedData(); draft.toStream(stream);
                 try (FileOutputStream out = new FileOutputStream(new File(dir, "draft"))) { out.write(stream.toByteArray()); out.getFD().sync(); }
                 stream.cleanup();
-                if (bytes(root()) > MAX_BYTES) throw new IOException("Queue exceeds 96 MiB");
+                if (bytes(root()) > MAX_BYTES) throw new IOException("Queue exceeds 512 MiB");
                 Properties p = new Properties();
                 p.setProperty("owner", Long.toString(owner)); p.setProperty("when", Long.toString(when));
                 long random; do { random = Utilities.random.nextLong(); } while (random == 0);
+                p.setProperty("target", Long.toString(target));
                 p.setProperty("random", Long.toString(random)); p.setProperty("state", "Pending");
                 p.setProperty("albums", albums);
                 p.setProperty("screenshots", Boolean.toString(screenshots)); p.setProperty("pinned", Boolean.toString(pinned));
-                write(id, p); schedule(id, when);
+                write(id, p); schedule(id, when); log(p);
                 AndroidUtilities.runOnUIThread(() -> { progress.dismiss(); saved.run(); Toast.makeText(a, "Story Scheduled", Toast.LENGTH_LONG).show(); });
             } catch (Exception ex) {
                 if (id != 0) { scheduler().cancel(id); remove(folder(id)); }
@@ -213,12 +235,14 @@ public final class TenseiStoryScheduler {
     private static void schedule(int id, long when) throws IOException {
         PersistableBundle extra = new PersistableBundle(); extra.putInt("queue_id", id);
         JobInfo job = new JobInfo.Builder(id, new ComponentName(ApplicationLoader.applicationContext, TenseiStoryJobService.class))
+            .setBackoffCriteria(30000, JobInfo.BACKOFF_POLICY_LINEAR)
             .setExtras(extra).setPersisted(true).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setMinimumLatency(Math.max(0, when - System.currentTimeMillis())).build();
         if (scheduler().schedule(job) != JobScheduler.RESULT_SUCCESS) throw new IOException("Android rejected the background job");
     }
-    static void start(int id, Runnable done) {
+    static void start(int id, Runnable callback) {
         running.add(id);
+        Runnable done = () -> { running.remove(id); callback.run(); };
         Utilities.globalQueue.postRunnable(() -> {
             try {
                 Properties p = read(id);
@@ -255,13 +279,16 @@ public final class TenseiStoryScheduler {
                 entry.uploadThumbFile = copy(entry.uploadThumbFile, StoryEntry.makeCacheFile(account, false));
                 entry.draftThumbFile = copy(entry.draftThumbFile, StoryEntry.makeCacheFile(account, false));
                 entry.tenseiScheduleId = id; entry.tenseiScheduleOwner = owner; entry.tenseiScheduleRandomId = Long.parseLong(p.getProperty("random"));
-                p.setProperty("state", "Uploading"); write(id, p);
+                p.setProperty("state", "Uploading");
+                p.setProperty("started", Long.toString(System.currentTimeMillis()));
+                p.setProperty("target", Long.toString(entry.peer == null || entry.peer instanceof TLRPC.TL_inputPeerSelf ? owner : DialogObject.getPeerDialogId(entry.peer)));
+                write(id, p); log(p);
                 final int selected = account;
                 AndroidUtilities.runOnUIThread(() -> {
                     if (!running.contains(id)) {
                         entry.file.delete();
                         Utilities.globalQueue.postRunnable(() -> state(id, "Needs Review: Background Job Interrupted"));
-                        return;
+                        done.run(); return;
                     }
                     if (UserConfig.getInstance(selected).getClientUserId() != owner) {
                         entry.destroy(false);
@@ -289,17 +316,72 @@ public final class TenseiStoryScheduler {
         }
     }
     private static void state(int id, String value) {
-        try { Properties p = read(id); p.setProperty("state", value); write(id, p); } catch (Exception ignore) {}
+        try {
+            Properties p = read(id);
+            if ("Published".equals(p.getProperty("state")) || "Cancelled".equals(p.getProperty("state"))) return;
+            p.setProperty("state", value); write(id, p); log(p);
+        } catch (Exception ignore) {}
     }
     public static void complete(StoryEntry entry, boolean success) {
         if (entry.tenseiScheduleId == 0) return;
         int id = entry.tenseiScheduleId; entry.tenseiScheduleId = 0;
         active.remove(id);
-        running.remove(id);
+        // Keep the conversion slot occupied until the result is durably recorded.
         Runnable done = completions.remove(id);
+        int account = entry.currentAccount;
+        long confirmed = ConnectionsManager.getInstance(account).getCurrentTime() * 1000L;
+        String failure = entry.error == null ? "" : entry.error.text;
+        long posted = entry.tenseiSchedulePostedAt;
+        int storyId = entry.tenseiScheduleStoryId;
         Utilities.globalQueue.postRunnable(() -> {
-            if (success) remove(folder(id)); else state(id, "Needs Review: Check Your Stories Before Retrying");
-            if (done != null) AndroidUtilities.runOnUIThread(done);
+            try {
+                if (success) {
+                    Properties p=read(id);
+                    p.setProperty("state","Published");
+                    p.setProperty("posted",Long.toString(posted));
+                    p.setProperty("confirmed",Long.toString(confirmed));
+                    p.setProperty("story_id",Integer.toString(storyId));
+                    // Commit terminal state before deleting media. Recovery never reposts it.
+                    write(id,p); log(p); remove(folder(id));
+                    if (posted == 0 && storyId > 0) AndroidUtilities.runOnUIThread(() -> refreshPostedTime(account,p));
+                } else {
+                    Properties p=read(id);
+                    if (!"Published".equals(p.getProperty("state")) && !"Cancelled".equals(p.getProperty("state"))) {
+                        p.setProperty("state","Needs Review: Check Your Stories Before Retrying");
+                        p.setProperty("detail",failure == null ? "" : failure.substring(0,Math.min(100,failure.length())));
+                        write(id,p); log(p);
+                    }
+                }
+            } catch (Exception ex) { FileLog.e(ex); }
+            AndroidUtilities.runOnUIThread(() -> { running.remove(id); if (done != null) done.run(); });
+        });
+    }
+    private static void refreshPostedTime(int account, Properties p) {
+        long owner=number(p,"owner"), target=number(p,"target");
+        if (owner == 0 || UserConfig.getInstance(account).getClientUserId() != owner || target == 0) return;
+        TL_stories.TL_stories_getStoriesByID request=new TL_stories.TL_stories_getStoriesByID();
+        request.peer=MessagesController.getInstance(account).getInputPeer(target);
+        request.id.add((int)number(p,"story_id"));
+        if (request.peer == null) return;
+        ConnectionsManager.getInstance(account).resumeNetworkMaybe();
+        ConnectionsManager.getInstance(account).sendRequest(request,(response,error) -> {
+            if (!(response instanceof TL_stories.TL_stories_stories)) return;
+            for (TL_stories.StoryItem story:((TL_stories.TL_stories_stories)response).stories) {
+                if (story.id == number(p,"story_id") && story.date > 0) {
+                    long actual=story.date*1000L;
+                    Utilities.globalQueue.postRunnable(() -> {
+                        try {
+                            // History may have been cleared while the read-only request ran.
+                            for (TenseiStoryHistory.Record r:TenseiStoryHistory.read(historyFile()))
+                                if (r.owner==owner && r.key==number(p,"random") && "Published".equals(r.status)) {
+                                    r.posted=actual; r.updated=System.currentTimeMillis();
+                                    TenseiStoryHistory.upsert(historyFile(),r); break;
+                                }
+                        } catch (Exception ex) { FileLog.e(ex); }
+                    });
+                    break;
+                }
+            }
         });
     }
     static void stop(int id) {
@@ -310,6 +392,7 @@ public final class TenseiStoryScheduler {
         Utilities.globalQueue.postRunnable(() -> state(id, "Needs Review: Background Job Interrupted"));
     }
     public static void showQueue(Activity activity) {
+        final long selectedOwner=UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
         Utilities.globalQueue.postRunnable(() -> {
             recoverQueue();
             ArrayList<Integer> ids = new ArrayList<>(); ArrayList<CharSequence> labels = new ArrayList<>();
@@ -319,24 +402,73 @@ public final class TenseiStoryScheduler {
                     int id = Integer.parseInt(dir.getName()); Properties p = read(id);
                     long owner = Long.parseLong(p.getProperty("owner"));
                     // Show only the selected account's private queue.
-                    if (owner != UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId()) continue;
+                    if (owner != selectedOwner) continue;
                     ids.add(id);
                     labels.add(DateFormat.getDateTimeInstance().format(new Date(Long.parseLong(p.getProperty("when")))) + "\n" + p.getProperty("state"));
                 } catch (Exception ignore) {}
             }
             AndroidUtilities.runOnUIThread(() -> {
-                if (ids.isEmpty()) { alert(activity, "No Scheduled Stories for This Account. Queue limit: three stories and 96 MiB across all accounts. Force-stopping the app blocks background work until it is opened again."); return; }
+
+                if (activity.isFinishing() || selectedOwner==0 || selectedOwner!=UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId()) return;
                 new AlertDialog.Builder(activity).setTitle("Scheduled Stories")
+                    .setMessage(ids.isEmpty() ? "No Scheduled Stories for This Account. Queue limit: 15 stories and 512 MiB across all accounts. Force-stopping blocks background work until the app is opened again." : "Up to 15 queued stories, 512 MiB total. Telegram account limits still apply.")
+                    .setNeutralButton("Publication History", (dialog, which) -> showHistory(activity))
                     .setItems(labels.toArray(new CharSequence[0]), (d, index) -> {
                         int id = ids.get(index);
                         new AlertDialog.Builder(activity).setTitle("Remove Scheduled Story?")
                             .setMessage("This removes the private queue copy. If uploading already started, check your published stories too.")
                             .setPositiveButton("Remove", (confirm, which) -> {
                                 scheduler().cancel(id); stop(id);
-                                Utilities.globalQueue.postRunnable(() -> remove(folder(id)));
+                                Utilities.globalQueue.postRunnable(() -> {
+                                    try {
+                                        Properties p=read(id);
+                                        if (!"Published".equals(p.getProperty("state"))) {
+                                            p.setProperty("state","Cancelled");
+                                            p.setProperty("detail","If upload had started, check your published stories.");
+                                            write(id,p); log(p);
+                                        }
+                                        remove(folder(id));
+                                    } catch (Exception ex) { FileLog.e(ex); }
+                                });
                             }).setNegativeButton("Keep", null).show();
                     }).setNegativeButton("Close", null).show();
             });
         });
     }
+    private static String time(long value) {
+        return value <= 0 ? "Unavailable" : new java.text.SimpleDateFormat("MMM d, yyyy · HH:mm:ss z", Locale.getDefault()).format(new Date(value));
+    }
+    public static void showHistory(Activity activity) {
+        final long owner=UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
+        Utilities.globalQueue.postRunnable(() -> {
+            ArrayList<TenseiStoryHistory.Record> records=new ArrayList<>();
+            try {
+                for (TenseiStoryHistory.Record r:TenseiStoryHistory.read(historyFile())) if (r.owner==owner) records.add(r);
+            } catch (Exception ex) { AndroidUtilities.runOnUIThread(() -> alert(activity,"Could Not Read Publication History")); return; }
+            AndroidUtilities.runOnUIThread(() -> {
+                if (activity.isFinishing() || owner==0 || owner!=UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId()) return;
+                CharSequence[] labels=new CharSequence[records.size()];
+                for (int i=0;i<labels.length;i++) labels[i]=records.get(i).status+"\n"+time(records.get(i).scheduled);
+                new AlertDialog.Builder(activity).setTitle("Publication History")
+                    .setMessage(records.isEmpty() ? "No History for This Account. Logging starts with this update. Completed older schedules cannot be reconstructed." : "Latest 300 records across accounts. Posting time comes from Telegram; confirmation time alone does not prove punctual publication.")
+                    .setItems(labels,(dialog,index) -> {
+                        TenseiStoryHistory.Record r=records.get(index);
+                        if (owner!=UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId()) return;
+                        String difference=r.posted>0 ? TenseiStoryHistory.differenceSeconds(r)+" Seconds" : "Unavailable";
+                        new AlertDialog.Builder(activity).setTitle("Publication Details")
+                            .setMessage("Status: "+r.status+"\nScheduled For: "+time(r.scheduled)+"\nUpload Started: "+time(r.started)
+                                +"\nPosted At (Telegram): "+time(r.posted)+"\nConfirmed At: "+time(r.confirmed)
+                                +"\nTiming Difference: "+difference+"\nStory ID: "+(r.storyId>0?r.storyId:"Unavailable")
+                                +(r.detail.isEmpty()?"":"\n"+r.detail))
+                            .setPositiveButton("OK",null).show();
+                    }).setNegativeButton("Close",null)
+                    .setNeutralButton("Clear History",(dialog,which) -> new AlertDialog.Builder(activity).setTitle("Clear Publication History?")
+                        .setMessage("Remove this account's history only. Queued stories remain scheduled.")
+                        .setPositiveButton("Clear",(confirm,w) -> Utilities.globalQueue.postRunnable(() -> {
+                            try { TenseiStoryHistory.clear(historyFile(),owner); } catch(Exception ex) { FileLog.e(ex); }
+                        })).setNegativeButton("Cancel",null).show()).show();
+            });
+        });
+    }
+
 }

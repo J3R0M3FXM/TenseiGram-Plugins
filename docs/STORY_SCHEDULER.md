@@ -6,7 +6,7 @@ Import `examples/pluginlab_story_scheduler.plugin` (an identical `.py` copy is s
 
 First version supports a single plain photo/video up to 30 MiB per file, captions/entities, trim/crop, selected profile/channel, album assignments, story lifetime, pinning, screenshots and privacy rules. Music, stickers, drawings, filters, collages, bots, reposts and multiple stories are rejected for scheduling. Normal immediate publication remains available.
 
-The private durable queue is limited to three entries and 96 MiB across accounts. Enqueue reserves at least 256 MiB of free storage; temporary upload/conversion output uses Telegram's existing cache separately. Queue copies are removed on confirmed success or explicit Remove, never gallery originals. Failed/paused entries remain within the same queue limits for review/removal. A queue entry with interrupted/uncertain upload is never blindly retried. Check published stories before scheduling again. Pending entries more than 24 hours late pause rather than unexpectedly publish days later.
+The private durable queue is limited to 15 entries and 512 MiB across accounts. Enqueue reserves at least 512 MiB of free storage; temporary upload/conversion output uses Telegram's existing cache separately. Queue copies are removed on confirmed success or explicit Remove, never gallery originals. Failed/paused entries remain within the same queue limits for review/removal. A queue entry with interrupted/uncertain upload is never blindly retried. Check published stories before scheduling again. Pending entries more than 24 hours late pause rather than unexpectedly publish days later.
 
 Jobs use Android JobScheduler with persistence across reboot and network constraints. Pending authorized schedules do not depend on a live Python engine. Android Doze, quotas, OEM battery restrictions and force-stop can delay or block work. Exact-time execution is not promised. Disabling the plugin prevents new scheduling; it does not cancel previously confirmed posts. Use Scheduled Stories in the drawer/plugin settings to remove those.
 
@@ -34,3 +34,14 @@ These are user-operated tests; development automation never publishes a story.
 Prompt repair: the scheduling choice is now offered before media preparation. Previously, normal story preparation could create an empty drawing file and cause the plain-media check to reject the story. Live drawing/blur changes are still rejected so the queue cannot silently lose edits. The date/time dialogs share the story recorder's application-window type, each successor survives its predecessor's dismissal, and duplicate taps are guarded. Post Now still runs normal media preparation. Invalid times offer an explicit Choose Another Time action; unsupported media offers Back to Story.
 
 A host test executes the actual recorder upload method with Android fakes and the actual prompt-flow helper to cover unedited/edited paint state, prompt transitions, cancellation, repeated taps, window type and Post Now preparation. Real picker visibility requires device retesting.
+
+
+## Publication History (Plugin 0.2.0)
+
+Scheduled Stories > Publication History, or the plugin settings action, lists the latest 300 metadata records across accounts (256 KiB maximum). Only the selected account is shown; Clear History removes that account's records without cancelling jobs. Media, captions and credentials are not stored in this log. The log starts with this update; old completed entries were already removed and cannot be reconstructed.
+
+Each record preserves scheduled time, upload start, status, server publication time when available, acknowledgement time and story ID. Server publication time is taken from TL_updateStory's story.date, or a read-only stories.getStoriesByID lookup after an ID-only success. The acknowledgement clock is displayed separately; a missing server timestamp is Unavailable, never proof of timely posting. Timing Difference is signed seconds (positive means after the scheduled time). Failure details retain at most 100 characters of the Telegram error. Terminal status is committed before media removal so recovery cannot repost completed stories.
+
+Uploads are serialized to avoid fifteen concurrent conversion/attempt copies; deferred jobs retry using Android's backoff. The 15-entry queue does not override Telegram's daily, weekly or monthly account quotas. Space schedules appropriately. The 512 MiB cap applies to durable queue files, while ordinary Telegram media/conversion caches remain separate. Successful publication or explicit removal releases queue media.
+
+Reference: https://core.telegram.org/method/stories.getStoriesByID and https://core.telegram.org/constructor/storyItem.

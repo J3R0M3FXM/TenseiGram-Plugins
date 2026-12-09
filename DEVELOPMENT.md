@@ -29,10 +29,9 @@ installed separately; login and device behavior need testing after a build succe
 ## First plugin test
 
 After a plugin-enabled build passes, install it alongside the original app and log in.
-Open TenSei Mods > Plugins, import examples/pluginlab_hello.plugin, start the engine,
+Open TenSei Mods, turn on Plugin Engine, then open Plugins and import examples/pluginlab_hello.plugin,
 and enable the imported plugin. Open Settings and change the test toggle. Disable
-and re-enable the plugin and verify the setting remains. Restart the app, explicitly
-start the engine again, and check that the selected plugin and its setting return.
+and re-enable the plugin and verify the setting remains. Enable Start Automatically in TenSei Mods, restart the app, and check that the selected plugin and its setting return.
 Verify that messages and calls still work before trying third-party plugins.
 
 Supported initially: common SDK lifecycle, message/request/update hooks, Java hooks,
@@ -48,3 +47,10 @@ the command should be sent unchanged and its context-menu action should disappea
 
 Run `python scripts/actions_usage.py` to calculate each run's observed runner hours.
 It is read-only and does not start a build or report account-wide billing.
+
+
+## Engine Controls
+
+TenSei Mods now contains matching pill switches for Plugin Engine (Python plus Java hooks) and Start Automatically. Automatic startup is opt-in and restores saved enabled plugins after application initialization. Turning Plugin Engine off also turns automatic startup off. Per-plugin switches and import remain in Plugins.
+
+A durable startup marker remains set until the engine has loaded and survived 30 seconds. If the process ends during this period, the next launch pauses automatic startup; an interrupted plugin initialization also disables that plugin. This can include an OS kill during startup, not just a crash. Installed sources and other enabled choices are retained. Review the error in Plugins, start manually, and re-enable automatic startup when ready. This safeguards startup only, not arbitrary later plugin crashes.

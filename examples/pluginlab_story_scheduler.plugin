@@ -5,9 +5,9 @@ from org.telegram.messenger import TenseiStoryScheduler
 
 __id__ = "pluginlab_story_scheduler"
 __name__ = "Plugin Lab Story Scheduler"
-__description__ = "Device-local story queue. Three stories, 96 MiB maximum. Requires the matching Plugin Lab APK."
+__description__ = "Device-local story queue. 15 stories, 512 MiB maximum, publication history. Requires the matching Plugin Lab APK."
 __author__ = "Plugin Lab"
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 class StorySchedulerPlugin(BasePlugin):
     def on_plugin_load(self):
@@ -27,7 +27,13 @@ class StorySchedulerPlugin(BasePlugin):
         if fragment is not None and fragment.getParentActivity() is not None:
             TenseiStoryScheduler.showQueue(fragment.getParentActivity())
 
+    def show_history(self):
+        fragment = get_last_fragment()
+        if fragment is not None and fragment.getParentActivity() is not None:
+            TenseiStoryScheduler.showHistory(fragment.getParentActivity())
+
     def create_settings(self):
         return [Header("Story Scheduler"),
                 Text("Scheduled Stories", on_click=lambda view: self.show_queue()),
+                Text("Publication History", on_click=lambda view: self.show_history()),
                 Divider("Prepare one plain photo or video, then choose Schedule Publication on the final publish step. Android may delay background work. Disabling this plugin stops new scheduling; remove existing queued posts from Scheduled Stories to cancel them.")]

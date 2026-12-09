@@ -37,7 +37,7 @@ public final class TenseiPluginsActivity extends BaseFragment {
     public TenseiPluginsActivity(String settingsId){this.settingsId=settingsId;}
     @Override public View createView(Context context){
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        actionBar.setTitle(settingsId==null?"Plugins":"Plugin settings");
+        actionBar.setTitle(settingsId==null?"Plugins":"Plugin Settings");
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick(){
             @Override public void onItemClick(int id){if(id==-1)finishFragment();}
         });
@@ -71,12 +71,7 @@ public final class TenseiPluginsActivity extends BaseFragment {
     private void complete(String error){busy=false;if(content==null||getParentActivity()==null)return;if(settingsId==null)render();if(error!=null)message(error);}
     private void render(){
         if(content==null||getParentActivity()==null)return;content.removeAllViews();
-        label("Start the engine each time you open the app. Installed files and plugin preferences are retained.",14);
-        Switch engine=new Switch(getContext());engine.setText("Plugin engine • this session");
-        engine.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        engine.setChecked(controller.isEnabled());engine.setPadding(dp(12),dp(12),dp(12),dp(12));
-        engine.setOnCheckedChangeListener((v,on)->{if(busy)return;busy=true;controller.setEngineEnabled(on,this::complete);});
-        content.addView(engine,LayoutHelper.createLinear(-1,-2));
+        label("Engine controls are in TenSei Mods. Enabled plugin choices are retained for automatic startup.",14);
         button("Import .plugin or .py file",v->{
             Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.setType("*/*");intent.addCategory(Intent.CATEGORY_OPENABLE);
             try{startActivityForResult(intent,IMPORT_PLUGIN);}catch(Exception e){message("No document picker is available.");}
