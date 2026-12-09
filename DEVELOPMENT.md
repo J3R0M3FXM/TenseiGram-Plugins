@@ -3,7 +3,7 @@
 Private experimental fork of https://github.com/Koustubh12345/TenseiGram.
 Prepared using Termux; compilation runs on GitHub Actions.
 
-Current stage: scheduler prompt repair compiled, signed and verified in hosted run 48209354154 (source 10c320a3e53ea2bc325292618da89c31935c19a1). Fifteen tests pass. The prior APK returned to the editor without date selection; the new picker flow awaits phone retest. Background story publication and deleted-message retention remain subject to device acceptance. See docs/STORY_SCHEDULER.md and docs/DELETED_RETENTION.md.
+Current stage: publication history, 15-story queue and guarded automatic plugin startup compiled, signed and verified in hosted run 48220291488 (source 1e4dbf481146124f3242c6ba402fc272261c7ab8). All 17 tests pass. APK version code 72985 is delivered for phone acceptance. Background publication timing, automatic startup and deleted-message retention require device verification. See docs/STORY_SCHEDULER.md and docs/DELETED_RETENTION.md.
 See docs/PLUGIN_PORT.md for the integration work and acceptance requirements.
 
 ## Phone workflow

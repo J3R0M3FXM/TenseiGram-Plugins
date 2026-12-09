@@ -1,12 +1,13 @@
 {
-  "run": 48209354154,
-  "source": "10c320a3e53ea2bc325292618da89c31935c19a1",
-  "sha256": "33c6f9bd701c6dc2abff623a3544ca17b94f1002aa8762b8b17fc59c771b9513",
-  "size_bytes": 123253722,
-  "version_code": 72975,
+  "run": 48220291488,
+  "source": "1e4dbf481146124f3242c6ba402fc272261c7ab8",
+  "sha256": "1b86a584308204420846c7c1225b5e92b1d762f4b5934c28de633eea670021dc",
+  "size_bytes": 123270166,
+  "version_code": 72985,
   "signature_matches_previous": true,
   "original_native_libraries_unchanged": true,
-  "scheduler_prompt_flow_and_picker_labels_present": true,
-  "local_tests": 15,
-  "device_status": "Previous scheduler returned to editor without date selection. Prompt fix awaits device retest; background publication remains unverified."
+  "history_and_auto_start_markers_present": true,
+  "local_tests": 17,
+  "runner_seconds": 661,
+  "device_status": "Ready for device acceptance: publication timing, 15-story queue, Mods switches and guarded automatic startup."
 }

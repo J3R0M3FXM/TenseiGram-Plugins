@@ -25,7 +25,7 @@ a successful build as compatibility with every exteraGram plugin.
 
 - Embedded Python 3.11 and vendored SDK 1.4.6.5, with a host-specific initializer.
 - Original ClassProxy, hook filters, and Xposed wrappers, plus native hook libraries and the pinned patched Chaquopy 17.0.2 artifacts.
-- Explicit session engine start, per-plugin lifecycle, disable/unhook, and import/remove.
+- TenSei Mods pill switches for Plugin Engine and opt-in Start Automatically, startup recovery, per-plugin lifecycle, disable/unhook, and import/remove.
 - Static metadata inspection before execution; 2 MiB source limit per plugin, 32 MiB total.
 - Request/response, individual/container updates, outgoing message, and app event hooks.
 - Message, chat, profile, and main-menu plugin actions with real account/context data.
@@ -89,5 +89,5 @@ The original Telegram and TenSei native libraries remain unchanged. Device retes
 - Both plugins enable; Saved Messages command returns `Plugin Lab: outgoing hook works.` (user confirmed).
 - Message-context menu registers; clicking exposed a Java EntrySet/Python iteration mismatch.
   The bridge now uses an explicit Java iterator; regression test preserves message/fragment references, account zero and null values.
-- Engine startup remains manual per process. Saved plugin choices reactivate when the engine is started; an off engine after restart is expected.
+- The new APK adds opt-in automatic startup in TenSei Mods with a 30-second interrupted-start recovery guard. Saved plugin choices restore after engine startup; this new flow awaits phone acceptance.
 - Updated menu callback still requires phone retest.
