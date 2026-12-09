@@ -135,6 +135,7 @@ public final class OneGramMediaExport {
                 OneGramDownloads.markComplete(account, missing);
                 downloading = false; downloadOwner = null; downloadProgress.dismiss(); save(tree); return;
             }
+            recoverStoppedDownload(account, missing);
             long[] progress = ImageLoader.getInstance().getFileProgressSizes(OneGramDownloads.fileName(missing));
             String status = OneGramDownloads.loading(account, missing) ? "Downloading" : "Paused Or Stopped — Open Downloads To Resume";
             if (progress != null && progress[1] > 0) status += " · " + Math.min(100, progress[0] * 100 / progress[1]) + "%";
@@ -142,6 +143,13 @@ public final class OneGramMediaExport {
             AndroidUtilities.runOnUIThread(this, 500);
         }};
         AndroidUtilities.runOnUIThread(downloadPoll, 500);
+    }
+    private static void recoverStoppedDownload(int account, MessageObject missing) {
+        if (!OneGramDownloads.pending(account, missing) && !OneGramDownloads.loading(account, missing)) {
+            // Restore the paused inventory record after a native failure; no automatic network retry.
+            OneGramDownloads.track(account, missing);
+            OneGramDownloads.pause(account, missing);
+        }
     }
     private void stopDownload(boolean cancel) {
         downloading = false; if (downloadOwner == this) downloadOwner = null;

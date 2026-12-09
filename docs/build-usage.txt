@@ -26,5 +26,6 @@
 48247567675: 0.1728 hours (success)
 48253729628: 0.1825 hours (success)
 48258178517: 0.1875 hours (success)
-Total observed runner time: approximately 3.3567 hours
+48264445631: 0.0942 hours (cancelled after successful compile; stopped to add failed-download recovery)
+Total observed runner time: approximately 3.4509 hours
 Running durations are provisional. This is project runner time, not account-wide billable usage.
