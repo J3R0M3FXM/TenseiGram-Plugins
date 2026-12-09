@@ -2,7 +2,7 @@
 
 Private experimental fork with an exteraGram SDK plugin host. Installs separately as `com.tensei.pluginlab`. Hosted ARM64 APK build passed; device and third-party plugin compatibility still require testing.
 
-See [development and installation](DEVELOPMENT.md) and [supported plugin features](docs/PLUGIN_PORT.md). See [local edit history and test steps](docs/EDIT_HISTORY.md) for the repaired native feature. The upstream project information below is preserved for attribution; its downloads are for the original app.
+See [development and installation](DEVELOPMENT.md) and [supported plugin features](docs/PLUGIN_PORT.md). See [local edit history and test steps](docs/EDIT_HISTORY.md) for the repaired native feature. See [deleted message retention](docs/DELETED_RETENTION.md) and the [local story scheduler prototype](docs/STORY_SCHEDULER.md) for new code and device test requirements. The upstream project information below is preserved for attribution; its downloads are for the original app.
 
 ---
 

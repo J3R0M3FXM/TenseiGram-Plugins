@@ -24,3 +24,5 @@ Hosted build 48089429295 and APK signature/content verification passed. Delivere
 Phone capture/viewing passed: the screenshot shows the original and current message with distinct timestamps. This UI update uses **MESSAGE EDIT HISTORY** as the page title with an accessible info action. It moves the feature explanation and storage limits into that dialog, uses Title Case for revision/status labels, and retains the concise missing-history state. Stored content and dates are unchanged.
 
 UI build 48093747070 passed and was delivered as version code 72955. Heading, labels and info dialog await phone visual acceptance.
+
+Local deletion now clears the corresponding saved edit-history rows. Incoming messages retained after remote deletion keep their saved revisions.

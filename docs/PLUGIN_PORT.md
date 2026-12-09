@@ -2,7 +2,7 @@
 
 This is an independent experimental fork. The first engine port is implemented
 and passed hosted compilation and signing verification in run 48060441253.
-Physical-device acceptance remains pending. Do not interpret
+Login, engine, sample hooks and edit-history viewing have passed phone tests. The new retention fixes and scheduler still require device acceptance. Do not interpret
 a successful build as compatibility with every exteraGram plugin.
 
 ## Pinned sources

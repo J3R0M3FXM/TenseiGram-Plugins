@@ -3,13 +3,13 @@
 Private experimental fork of https://github.com/Koustubh12345/TenseiGram.
 Prepared using Termux; compilation runs on GitHub Actions.
 
-Current stage: UI polish APK compiled and signed in hosted run 48093747070 (source 85b3a5557aa9535024b8e951a7a24e3b90202ea5). Plugin smoke tests and original/current message edit viewing passed on the phone; new Title Case labels/info dialog await phone acceptance.
+Current stage: retention fixes and the local story scheduler prototype compiled, signed and verified in hosted run 48110810144 (source 9a218cdc872d4bee4f8a7053f61b1e1033471b94). Plugin smoke tests and message edit history including the labels/info dialog passed on the phone. Deleted-message retention and scheduled background publication await device acceptance. See docs/DELETED_RETENTION.md and docs/STORY_SCHEDULER.md.
 See docs/PLUGIN_PORT.md for the integration work and acceptance requirements.
 
 ## Phone workflow
 
 Run `python scripts/check_project.py` for local source/storage checks.
-Builds are manual only; pushing commits does not consume Actions minutes.
+Builds are manual only; pushing commits does not start an Actions build.
 Run Plugin Lab ARM64 manually after source checks and review.
 Do not run Gradle on this phone for this project.
 

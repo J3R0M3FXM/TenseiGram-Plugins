@@ -1,3 +1,7 @@
+48110810144: 0.1892 hours (success; retention fixes and local story scheduler prototype)
+48109531443: 0.1056 hours (cancelled after compilation passed; superseded by send-time owner guard)
+48108671559: 0.0539 hours (failure; missing UserConfig qualification in draft restore)
+48107809509: 0.0581 hours (failure; immutable StoryEntry account restored with constructor fix)
 48093747070: 0.1650 hours (success)
 48089429295: 0.1556 hours (success)
 48089248916: 0.0125 hours (cancelled; superseded caption correction)
@@ -15,5 +19,5 @@
 48053193834: 0.0022 hours (cancelled)
 48051894143: 0.0111 hours (failure)
 48051870099: 0.0028 hours (cancelled)
-Total observed runner time: approximately 1.9233 hours
+Total observed runner time: approximately 2.3300 hours
 Running durations are provisional. This is project runner time, not account-wide billable usage.

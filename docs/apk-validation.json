@@ -1,12 +1,12 @@
 {
-  "run": 48093747070,
-  "source": "85b3a5557aa9535024b8e951a7a24e3b90202ea5",
-  "sha256": "def956954ad85c1a5b3a68c674b79b21973aca9343116f629580efbd905a1df8",
-  "size_bytes": 123236988,
-  "version_code": 72955,
+  "run": 48110810144,
+  "source": "9a218cdc872d4bee4f8a7053f61b1e1033471b94",
+  "sha256": "15b95178c299928f6236f072491a833cb18e8b8ccc0d098477fff308a77ed098",
+  "size_bytes": 123253456,
+  "version_code": 72965,
   "signature_matches_previous": true,
   "original_native_libraries_unchanged": true,
-  "title_case_and_info_labels_present": true,
-  "local_tests": 11,
-  "device_status": "Edit capture/viewing passed on prior APK; new labels/info dialog await phone acceptance"
+  "retention_scheduler_dex_and_service_present": true,
+  "local_tests": 14,
+  "device_status": "Edit history accepted on prior APK; deletion retention and scheduled background publication await phone acceptance"
 }
