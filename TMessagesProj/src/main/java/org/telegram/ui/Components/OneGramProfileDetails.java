@@ -13,6 +13,7 @@ import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
@@ -133,15 +134,37 @@ public final class OneGramProfileDetails {
                         render();
                     }
                 };
-                if (user != null) {
-                    requestUserInspector(account, user, callback);
-                } else {
-                    requestInspector(account, chat, callback);
+                try {
+                    if (user != null) {
+                        requestUserInspector(account, user, callback);
+                    } else {
+                        requestInspector(account, chat, callback);
+                    }
+                } catch (Throwable error) {
+                    FileLog.e(error);
                 }
             }
         }
 
         private void render() {
+            try {
+                renderInternal();
+            } catch (Throwable error) {
+                FileLog.e(error);
+                renderFailure();
+            }
+        }
+
+        private void renderFailure() {
+            removeAllViews();
+            TextView title = rowLabel(getContext(), "Profile Details", Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), 17);
+            title.setTypeface(null, android.graphics.Typeface.BOLD);
+            addView(title, new LinearLayout.LayoutParams(-1, AndroidUtilities.dp(42)));
+            addView(label(getContext(), "Details unavailable", Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), 14),
+                    new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        private void renderInternal() {
             removeAllViews();
             if (user == null && chat == null) return;
             int primary = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
@@ -283,14 +306,20 @@ public final class OneGramProfileDetails {
         TLRPC.TL_users_getFullUser request = new TLRPC.TL_users_getFullUser();
         request.id = input;
         ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> {
-            if (response instanceof TLRPC.TL_users_userFull) {
-                TLRPC.TL_users_userFull result = (TLRPC.TL_users_userFull) response;
-                if (result.users != null) data.mergeUsers(result.users);
-                applyFullUser(result.full_user, data);
-            } else if (error != null) {
-                data.put("Profile Request", readableError(error));
+            try {
+                if (response instanceof TLRPC.TL_users_userFull) {
+                    TLRPC.TL_users_userFull result = (TLRPC.TL_users_userFull) response;
+                    if (result.users != null) data.mergeUsers(result.users);
+                    applyFullUser(result.full_user, data);
+                } else if (error != null) {
+                    data.put("Profile Request", readableError(error));
+                }
+            } catch (Throwable callbackError) {
+                FileLog.e(callbackError);
+                data.put("Profile Request", "Unavailable");
+            } finally {
+                complete.run();
             }
-            complete.run();
         }, ConnectionsManager.RequestFlagFailOnServerErrorsExceptFloodWait);
     }
 
@@ -335,6 +364,9 @@ public final class OneGramProfileDetails {
                 } else if (error != null) {
                     data.put("Profile Photo Count", readableError(error));
                 }
+            } catch (Throwable callbackError) {
+                FileLog.e(callbackError);
+                data.put("Profile Photo Count", "Unavailable");
             } finally {
                 complete.run();
             }
@@ -358,6 +390,9 @@ public final class OneGramProfileDetails {
                     int count = result.count > 0 ? result.count : result.chats == null ? 0 : result.chats.size();
                     data.put("Common Chats", count);
                 }
+            } catch (Throwable callbackError) {
+                FileLog.e(callbackError);
+                data.put("Common Chats", "Unavailable");
             } finally {
                 complete.run();
             }
@@ -397,27 +432,39 @@ public final class OneGramProfileDetails {
             TLRPC.TL_channels_getFullChannel request = new TLRPC.TL_channels_getFullChannel();
             request.channel = MessagesController.getInputChannel(chat);
             ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> {
-                if (response instanceof TLRPC.TL_messages_chatFull) {
-                    TLRPC.TL_messages_chatFull result = (TLRPC.TL_messages_chatFull) response;
-                    if (result.users != null) data.mergeUsers(result.users);
-                    applyFullChat(chat, result.full_chat, data);
-                } else if (error != null) {
-                    data.participantError = readableError(error);
+                try {
+                    if (response instanceof TLRPC.TL_messages_chatFull) {
+                        TLRPC.TL_messages_chatFull result = (TLRPC.TL_messages_chatFull) response;
+                        if (result.users != null) data.mergeUsers(result.users);
+                        applyFullChat(chat, result.full_chat, data);
+                    } else if (error != null) {
+                        data.participantError = readableError(error);
+                    }
+                } catch (Throwable callbackError) {
+                    FileLog.e(callbackError);
+                    data.participantError = "Unavailable";
+                } finally {
+                    complete.run();
                 }
-                complete.run();
             }, ConnectionsManager.RequestFlagFailOnServerErrorsExceptFloodWait);
         } else {
             TLRPC.TL_messages_getFullChat request = new TLRPC.TL_messages_getFullChat();
             request.chat_id = chat.id;
             ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> {
-                if (response instanceof TLRPC.TL_messages_chatFull) {
-                    TLRPC.TL_messages_chatFull result = (TLRPC.TL_messages_chatFull) response;
-                    if (result.users != null) data.mergeUsers(result.users);
-                    applyFullChat(chat, result.full_chat, data);
-                } else if (error != null) {
-                    data.participantError = readableError(error);
+                try {
+                    if (response instanceof TLRPC.TL_messages_chatFull) {
+                        TLRPC.TL_messages_chatFull result = (TLRPC.TL_messages_chatFull) response;
+                        if (result.users != null) data.mergeUsers(result.users);
+                        applyFullChat(chat, result.full_chat, data);
+                    } else if (error != null) {
+                        data.participantError = readableError(error);
+                    }
+                } catch (Throwable callbackError) {
+                    FileLog.e(callbackError);
+                    data.participantError = "Unavailable";
+                } finally {
+                    complete.run();
                 }
-                complete.run();
             }, ConnectionsManager.RequestFlagFailOnServerErrorsExceptFloodWait);
         }
     }
@@ -510,49 +557,55 @@ public final class OneGramProfileDetails {
         request.limit = admins ? 100 : 200;
         request.hash = 0;
         ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> {
-            if (response instanceof TLRPC.TL_channels_channelParticipants) {
-                TLRPC.TL_channels_channelParticipants result = (TLRPC.TL_channels_channelParticipants) response;
-                if (result.users != null) data.mergeUsers(result.users);
-                if (admins) {
-                    data.admins = new ArrayList<>();
-                    if (result.participants != null) {
+            try {
+                if (response instanceof TLRPC.TL_channels_channelParticipants) {
+                    TLRPC.TL_channels_channelParticipants result = (TLRPC.TL_channels_channelParticipants) response;
+                    if (result.users != null) data.mergeUsers(result.users);
+                    if (admins) {
+                        data.admins = new ArrayList<>();
+                        if (result.participants != null) {
+                            for (TLRPC.ChannelParticipant participant : result.participants) {
+                                if (participant != null) data.admins.add(participant);
+                            }
+                        }
+                        ArrayList<String> adminList = new ArrayList<>();
+                        for (TLRPC.ChannelParticipant participant : data.admins) {
+                            long participantId = participant.peer != null ? participant.peer.user_id : participant.user_id;
+                            TLRPC.User participantUser = data.findUser(participantId);
+                            String participantName = participantUser == null ? Long.toString(participantId) : UserObject.getUserName(participantUser);
+                            String role = participant instanceof TLRPC.TL_channelParticipantCreator ? "Creator" : "Admin";
+                            if (!TextUtils.isEmpty(participant.rank)) role += " · " + participant.rank;
+                            adminList.add(participantName + " · " + role);
+                            if (participant instanceof TLRPC.TL_channelParticipantCreator) {
+                                data.creatorId = participantId;
+                            }
+                        }
+                        data.put("Admin List", TextUtils.join("\n", adminList));
+                        if (data.creatorId == 0 && chat.creator) {
+                            data.creatorId = UserConfig.getInstance(account).getClientUserId();
+                        }
+                    } else if (result.participants != null) {
+                        ArrayList<String> recent = new ArrayList<>();
                         for (TLRPC.ChannelParticipant participant : result.participants) {
-                            if (participant != null) data.admins.add(participant);
+                            if (participant == null) continue;
+                            if (recent.size() >= 20) break;
+                            long id = participant.peer != null ? participant.peer.user_id : participant.user_id;
+                            TLRPC.User user = data.findUser(id);
+                            String name = user == null ? Long.toString(id) : UserObject.getUserName(user);
+                            recent.add(name + (participant.date > 0 ? " · " + formatTimestamp(participant.date) : ""));
                         }
+                        data.put("Recent Joiners", TextUtils.join("\n", recent));
+                        data.put("Visible Members", result.count);
                     }
-                    ArrayList<String> adminList = new ArrayList<>();
-                    for (TLRPC.ChannelParticipant participant : data.admins) {
-                        long participantId = participant.peer != null ? participant.peer.user_id : participant.user_id;
-                        TLRPC.User participantUser = data.findUser(participantId);
-                        String participantName = participantUser == null ? Long.toString(participantId) : UserObject.getUserName(participantUser);
-                        String role = participant instanceof TLRPC.TL_channelParticipantCreator ? "Creator" : "Admin";
-                        if (!TextUtils.isEmpty(participant.rank)) role += " · " + participant.rank;
-                        adminList.add(participantName + " · " + role);
-                        if (participant instanceof TLRPC.TL_channelParticipantCreator) {
-                            data.creatorId = participantId;
-                        }
-                    }
-                    data.put("Admin List", TextUtils.join("\n", adminList));
-                    if (data.creatorId == 0 && chat.creator) {
-                        data.creatorId = UserConfig.getInstance(account).getClientUserId();
-                    }
-                } else if (result.participants != null) {
-                    ArrayList<String> recent = new ArrayList<>();
-                    for (TLRPC.ChannelParticipant participant : result.participants) {
-                        if (participant == null) continue;
-                        if (recent.size() >= 20) break;
-                        long id = participant.peer != null ? participant.peer.user_id : participant.user_id;
-                        TLRPC.User user = data.findUser(id);
-                        String name = user == null ? Long.toString(id) : UserObject.getUserName(user);
-                        recent.add(name + (participant.date > 0 ? " · " + formatTimestamp(participant.date) : ""));
-                    }
-                    data.put("Recent Joiners", TextUtils.join("\n", recent));
-                    data.put("Visible Members", result.count);
+                } else if (error != null && data.participantError.isEmpty()) {
+                    data.participantError = readableError(error);
                 }
-            } else if (error != null && data.participantError.isEmpty()) {
-                data.participantError = readableError(error);
+            } catch (Throwable callbackError) {
+                FileLog.e(callbackError);
+                if (data.participantError.isEmpty()) data.participantError = "Unavailable";
+            } finally {
+                complete.run();
             }
-            complete.run();
         }, ConnectionsManager.RequestFlagFailOnServerErrorsExceptFloodWait);
     }
 
@@ -562,30 +615,36 @@ public final class OneGramProfileDetails {
         log.q = "";
         log.limit = 100;
         ConnectionsManager.getInstance(account).sendRequest(log, (response, error) -> {
-            if (response instanceof TLRPC.TL_channels_adminLogResults) {
-                TLRPC.TL_channels_adminLogResults result = (TLRPC.TL_channels_adminLogResults) response;
-                if (result.users != null) data.mergeUsers(result.users);
-                if (result.events != null) {
-                    data.events = new ArrayList<>();
-                    for (TLRPC.TL_channelAdminLogEvent event : result.events) {
-                        if (event != null) data.events.add(event);
+            try {
+                if (response instanceof TLRPC.TL_channels_adminLogResults) {
+                    TLRPC.TL_channels_adminLogResults result = (TLRPC.TL_channels_adminLogResults) response;
+                    if (result.users != null) data.mergeUsers(result.users);
+                    if (result.events != null) {
+                        data.events = new ArrayList<>();
+                        for (TLRPC.TL_channelAdminLogEvent event : result.events) {
+                            if (event != null) data.events.add(event);
+                        }
+                        if (!data.events.isEmpty()) data.firstEventDate = data.events.get(data.events.size() - 1).date;
+                        ArrayList<String> details = new ArrayList<>();
+                        for (TLRPC.TL_channelAdminLogEvent event : data.events) {
+                            if (details.size() >= 12) break;
+                            TLRPC.User actor = data.findUser(event.user_id);
+                            String actorName = actor == null ? Long.toString(event.user_id) : UserObject.getUserName(actor);
+                            String action = event.action == null ? "Event" : event.action.getClass().getSimpleName()
+                                    .replace("TL_channelAdminLogEventAction", "");
+                            details.add(action + " · " + actorName + (event.date > 0 ? " · " + formatTimestamp(event.date) : ""));
+                        }
+                        data.put("Recent Admin Events", TextUtils.join("\n", details));
                     }
-                    if (!data.events.isEmpty()) data.firstEventDate = data.events.get(data.events.size() - 1).date;
-                    ArrayList<String> details = new ArrayList<>();
-                    for (TLRPC.TL_channelAdminLogEvent event : data.events) {
-                        if (details.size() >= 12) break;
-                        TLRPC.User actor = data.findUser(event.user_id);
-                        String actorName = actor == null ? Long.toString(event.user_id) : UserObject.getUserName(actor);
-                        String action = event.action == null ? "Event" : event.action.getClass().getSimpleName()
-                                .replace("TL_channelAdminLogEventAction", "");
-                        details.add(action + " · " + actorName + (event.date > 0 ? " · " + formatTimestamp(event.date) : ""));
-                    }
-                    data.put("Recent Admin Events", TextUtils.join("\n", details));
+                } else if (error != null) {
+                    data.adminLogError = readableError(error);
                 }
-            } else if (error != null) {
-                data.adminLogError = readableError(error);
+            } catch (Throwable callbackError) {
+                FileLog.e(callbackError);
+                data.adminLogError = "Unavailable";
+            } finally {
+                complete.run();
             }
-            complete.run();
         }, ConnectionsManager.RequestFlagFailOnServerErrorsExceptFloodWait);
     }
 
@@ -604,45 +663,57 @@ public final class OneGramProfileDetails {
         newest.min_id = 0;
         newest.hash = 0;
         ConnectionsManager.getInstance(account).sendRequest(newest, (response, error) -> {
-            if (response instanceof TLRPC.messages_Messages) {
-                TLRPC.messages_Messages result = (TLRPC.messages_Messages) response;
-                int messageCount = result.count > 0 ? result.count : result.messages == null ? 0 : result.messages.size();
-                data.put("Message Count", messageCount);
-                if (result.messages != null && !result.messages.isEmpty()) {
+            boolean waitingForOldest = false;
+            try {
+                if (response instanceof TLRPC.messages_Messages) {
+                    TLRPC.messages_Messages result = (TLRPC.messages_Messages) response;
+                    int messageCount = result.count > 0 ? result.count : result.messages == null ? 0 : result.messages.size();
+                    data.put("Message Count", messageCount);
+                    if (result.messages != null && !result.messages.isEmpty()) {
                         TLRPC.Message message = result.messages.get(0);
                         if (message != null) {
                             data.lastMessageId = message.id;
                             data.lastMessageDate = message.date;
                             data.put("Last Message", "ID " + message.id + (message.date > 0 ? " · " + formatTimestamp(message.date) : ""));
                         }
-                }
-                if (data.lastMessageId > 0) {
-                    TLRPC.TL_messages_getHistory oldest = new TLRPC.TL_messages_getHistory();
-                    oldest.peer = inputPeer(chat);
-                    oldest.offset_id = 1;
-                    oldest.add_offset = -1;
-                    oldest.limit = 1;
-                    oldest.max_id = 0;
-                    oldest.min_id = 0;
-                    oldest.hash = 0;
-                    ConnectionsManager.getInstance(account).sendRequest(oldest, (response2, error2) -> {
-                        if (response2 instanceof TLRPC.messages_Messages) {
-                            TLRPC.messages_Messages result2 = (TLRPC.messages_Messages) response2;
-                            if (result2.messages != null && !result2.messages.isEmpty()) {
-                                TLRPC.Message message = result2.messages.get(0);
-                                if (message != null) {
-                                    data.firstMessageId = message.id;
-                                    data.firstMessageDate = message.date;
-                                    data.put("First Message", "ID " + message.id + (message.date > 0 ? " · " + formatTimestamp(message.date) : ""));
+                    }
+                    if (data.lastMessageId > 0) {
+                        TLRPC.TL_messages_getHistory oldest = new TLRPC.TL_messages_getHistory();
+                        oldest.peer = inputPeer(chat);
+                        oldest.offset_id = 1;
+                        oldest.add_offset = -1;
+                        oldest.limit = 1;
+                        oldest.max_id = 0;
+                        oldest.min_id = 0;
+                        oldest.hash = 0;
+                        waitingForOldest = true;
+                        ConnectionsManager.getInstance(account).sendRequest(oldest, (response2, error2) -> {
+                            try {
+                                if (response2 instanceof TLRPC.messages_Messages) {
+                                    TLRPC.messages_Messages result2 = (TLRPC.messages_Messages) response2;
+                                    if (result2.messages != null && !result2.messages.isEmpty()) {
+                                        TLRPC.Message message = result2.messages.get(0);
+                                        if (message != null) {
+                                            data.firstMessageId = message.id;
+                                            data.firstMessageDate = message.date;
+                                            data.put("First Message", "ID " + message.id + (message.date > 0 ? " · " + formatTimestamp(message.date) : ""));
+                                        }
+                                    }
                                 }
+                            } catch (Throwable callbackError) {
+                                FileLog.e(callbackError);
+                            } finally {
+                                complete.run();
                             }
-                        }
-                        complete.run();
-                    }, ConnectionsManager.RequestFlagFailOnServerErrorsExceptFloodWait);
-                    return;
+                        }, ConnectionsManager.RequestFlagFailOnServerErrorsExceptFloodWait);
+                    }
                 }
+            } catch (Throwable callbackError) {
+                FileLog.e(callbackError);
+                data.put("Message Count", "Unavailable");
+            } finally {
+                if (!waitingForOldest) complete.run();
             }
-            complete.run();
         }, ConnectionsManager.RequestFlagFailOnServerErrorsExceptFloodWait);
     }
 
@@ -664,23 +735,29 @@ public final class OneGramProfileDetails {
         request.filters.add(new TLRPC.TL_inputMessagesFilterRoundVoice());
         request.filters.add(new TLRPC.TL_inputMessagesFilterUrl());
         ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> {
-            if (response instanceof Vector) {
-                ArrayList<String> values = new ArrayList<>();
-                Vector<?> vector = (Vector<?>) response;
-                if (vector.objects != null) {
-                    for (Object object : vector.objects) {
-                        if (object instanceof TLRPC.TL_messages_searchCounter) {
-                            TLRPC.TL_messages_searchCounter counter = (TLRPC.TL_messages_searchCounter) object;
-                            String type = counterLabel(counter.filter);
-                            values.add(type + " " + (counter.inexact ? "≥" : "") + counter.count);
+            try {
+                if (response instanceof Vector) {
+                    ArrayList<String> values = new ArrayList<>();
+                    Vector<?> vector = (Vector<?>) response;
+                    if (vector.objects != null) {
+                        for (Object object : vector.objects) {
+                            if (object instanceof TLRPC.TL_messages_searchCounter) {
+                                TLRPC.TL_messages_searchCounter counter = (TLRPC.TL_messages_searchCounter) object;
+                                String type = counterLabel(counter.filter);
+                                values.add(type + " " + (counter.inexact ? "≥" : "") + counter.count);
+                            }
                         }
                     }
+                    if (!values.isEmpty()) data.put("Message And Media Counts", TextUtils.join(" · ", values));
+                } else if (error != null) {
+                    data.put("Message And Media Counts", readableError(error));
                 }
-                if (!values.isEmpty()) data.put("Message And Media Counts", TextUtils.join(" · ", values));
-            } else if (error != null) {
-                data.put("Message And Media Counts", readableError(error));
+            } catch (Throwable callbackError) {
+                FileLog.e(callbackError);
+                data.put("Message And Media Counts", "Unavailable");
+            } finally {
+                complete.run();
             }
-            complete.run();
         }, ConnectionsManager.RequestFlagFailOnServerErrorsExceptFloodWait);
     }
 
@@ -716,14 +793,20 @@ public final class OneGramProfileDetails {
         request.max_date = 0;
         request.hash = 0;
         ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> {
-            if (response instanceof TLRPC.messages_Messages) {
-                TLRPC.messages_Messages result = (TLRPC.messages_Messages) response;
-                int count = result.count > 0 ? result.count : result.messages == null ? 0 : result.messages.size();
-                data.put("Chat Photo Changes", count);
-            } else if (error != null) {
-                data.put("Chat Photo Changes", readableError(error));
+            try {
+                if (response instanceof TLRPC.messages_Messages) {
+                    TLRPC.messages_Messages result = (TLRPC.messages_Messages) response;
+                    int count = result.count > 0 ? result.count : result.messages == null ? 0 : result.messages.size();
+                    data.put("Chat Photo Changes", count);
+                } else if (error != null) {
+                    data.put("Chat Photo Changes", readableError(error));
+                }
+            } catch (Throwable callbackError) {
+                FileLog.e(callbackError);
+                data.put("Chat Photo Changes", "Unavailable");
+            } finally {
+                complete.run();
             }
-            complete.run();
         }, ConnectionsManager.RequestFlagFailOnServerErrorsExceptFloodWait);
     }
 
