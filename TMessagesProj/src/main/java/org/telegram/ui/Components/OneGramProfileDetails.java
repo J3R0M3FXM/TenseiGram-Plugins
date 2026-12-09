@@ -11,11 +11,16 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.view.Window;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ConnectionsManager;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.tgnet.TLRPC;
+import java.util.ArrayList;
 import java.text.DateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Displays Telegram-exposed identity data and a local, account-scoped change history. */
 public final class OneGramProfileDetails {
@@ -32,10 +37,63 @@ public final class OneGramProfileDetails {
     }
 
     public static void showChannelInspector(Context context, TLRPC.Chat chat) {
-        show(context, null, chat, null, true);
+        showChannelInspector(context, UserConfig.selectedAccount, chat);
+    }
+
+    public static void showChannelInspector(Context context, int account, TLRPC.Chat chat) {
+        if (context == null || chat == null) return;
+        if (!org.telegram.messenger.ChatObject.isChannel(chat)) {
+            show(context, null, chat, null, true, null);
+            return;
+        }
+        InspectorData data = new InspectorData();
+        data.account = account;
+        AtomicInteger pending = new AtomicInteger(2);
+        Runnable complete = () -> {
+            if (pending.decrementAndGet() == 0) {
+                AndroidUtilities.runOnUIThread(() -> show(context, null, chat, null, true, data));
+            }
+        };
+        TLRPC.TL_channels_getParticipants participants = new TLRPC.TL_channels_getParticipants();
+        participants.channel = MessagesController.getInputChannel(chat);
+        participants.filter = new TLRPC.TL_channelParticipantsAdmins();
+        participants.offset = 0;
+        participants.limit = 100;
+        ConnectionsManager.getInstance(account).sendRequest(participants, (response, error) -> {
+            if (response instanceof TLRPC.TL_channels_channelParticipants) {
+                TLRPC.TL_channels_channelParticipants result = (TLRPC.TL_channels_channelParticipants) response;
+                data.memberCount = result.count;
+                data.admins = result.participants;
+                data.users = result.users;
+                for (TLRPC.ChannelParticipant participant : result.participants) {
+                    if (participant instanceof TLRPC.TL_channelParticipantCreator) {
+                        data.creatorId = participant.peer != null ? participant.peer.user_id : 0;
+                        break;
+                    }
+                }
+            }
+            complete.run();
+        }, ConnectionsManager.RequestFlagFailOnServerErrorsExceptFloodWait);
+        TLRPC.TL_channels_getAdminLog log = new TLRPC.TL_channels_getAdminLog();
+        log.channel = MessagesController.getInputChannel(chat);
+        log.q = "";
+        log.limit = 100;
+        ConnectionsManager.getInstance(account).sendRequest(log, (response, error) -> {
+            if (response instanceof TLRPC.TL_channels_adminLogResults) {
+                data.events = ((TLRPC.TL_channels_adminLogResults) response).events;
+                if (!data.events.isEmpty()) {
+                    data.firstEventDate = data.events.get(data.events.size() - 1).date;
+                }
+            }
+            complete.run();
+        }, ConnectionsManager.RequestFlagFailOnServerErrorsExceptFloodWait);
     }
 
     private static void show(Context context, TLRPC.User user, TLRPC.Chat chat, TLRPC.PeerSettings settings, boolean inspector) {
+        show(context, user, chat, settings, inspector, null);
+    }
+
+    private static void show(Context context, TLRPC.User user, TLRPC.Chat chat, TLRPC.PeerSettings settings, boolean inspector, InspectorData inspectorData) {
         if (context == null || (user == null && chat == null)) return;
         String key = user != null ? "user_" + user.id : "chat_" + chat.id;
         String name;
@@ -108,11 +166,20 @@ public final class OneGramProfileDetails {
         }
         if (inspector && chat != null) {
             addRow(table, "Type", kind, primary, secondary);
-            addRow(table, "Members", chat.participants_count > 0 ? Integer.toString(chat.participants_count) : "Unavailable", primary, secondary);
+            int count = inspectorData != null && inspectorData.memberCount > 0 ? inspectorData.memberCount : chat.participants_count;
+            addRow(table, "Members", count > 0 ? Integer.toString(count) : "Unavailable", primary, secondary);
             addRow(table, "Public Username", username, primary, secondary);
             addRow(table, "Verified", chat.verified ? "Yes" : "No", primary, secondary);
             addRow(table, "Scam or Fake", chat.scam || chat.fake ? "Yes" : "No", primary, secondary);
             addRow(table, "Admin Access", chat.admin_rights != null || chat.creator ? "Yes" : "No", primary, secondary);
+            if (inspectorData != null) {
+                addRow(table, "Creator", inspectorData.creatorName(context), primary, secondary);
+                addRow(table, "Administrators", inspectorData.adminSummary(context), primary, secondary);
+                addRow(table, "Admin Log", inspectorData.events.isEmpty() ? "Unavailable" : inspectorData.events.size() + " Recent Events", primary, secondary);
+                if (inspectorData.firstEventDate > 0) {
+                    addRow(table, "Earliest Loaded Event", formatTimestamp(inspectorData.firstEventDate), primary, secondary);
+                }
+            }
         }
         root.addView(table, new LinearLayout.LayoutParams(-1, -2));
 
@@ -160,6 +227,36 @@ public final class OneGramProfileDetails {
 
     private static String formatTimestamp(int timestamp) {
         return timestamp > 0 ? DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()).format(new Date(timestamp * 1000L)) : "Unavailable";
+    }
+
+    private static final class InspectorData {
+        int account;
+        int memberCount;
+        long creatorId;
+        int firstEventDate;
+        ArrayList<TLRPC.ChannelParticipant> admins = new ArrayList<>();
+        ArrayList<TLRPC.User> users = new ArrayList<>();
+        ArrayList<TLRPC.TL_channelAdminLogEvent> events = new ArrayList<>();
+
+        String creatorName(Context context) {
+            if (creatorId == 0) return "Unavailable";
+            TLRPC.User user = MessagesController.getInstance(account).getUser(creatorId);
+            return user == null ? Long.toString(creatorId) : org.telegram.messenger.UserObject.getUserName(user);
+        }
+
+        String adminSummary(Context context) {
+            if (admins.isEmpty()) return "Unavailable";
+            ArrayList<String> names = new ArrayList<>();
+            for (TLRPC.ChannelParticipant participant : admins) {
+                long id = participant.peer == null ? 0 : participant.peer.user_id;
+                TLRPC.User user = MessagesController.getInstance(account).getUser(id);
+                if (user == null) {
+                    for (TLRPC.User candidate : users) if (candidate.id == id) { user = candidate; break; }
+                }
+                if (user != null) names.add(org.telegram.messenger.UserObject.getUserName(user));
+            }
+            return names.isEmpty() ? Integer.toString(admins.size()) : TextUtils.join(", ", names);
+        }
     }
 
     private static TextView label(Context context, String text, int color, float size) {

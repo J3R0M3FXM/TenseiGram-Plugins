@@ -603,6 +603,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int disable_no_forwards = 47;
     private final static int profile_details = 48;
     private final static int channel_inspector = 49;
+    private final static int export_chat_history = 50;
 
     private Rect rect = new Rect();
 
@@ -2567,8 +2568,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (id == channel_inspector) {
                     TLRPC.Chat inspectorChat = chatId != 0 ? getMessagesController().getChat(chatId) : null;
                     if (inspectorChat != null) {
-                        org.telegram.ui.Components.OneGramProfileDetails.showChannelInspector(getParentActivity(), inspectorChat);
+                        org.telegram.ui.Components.OneGramProfileDetails.showChannelInspector(getParentActivity(), currentAccount, inspectorChat);
                     }
+                    return;
+                }
+                if (id == export_chat_history) {
+                    long dialogId = chatId != 0 ? -chatId : userId;
+                    org.telegram.ui.Components.OneGramChatExport.launch(getParentActivity(), currentAccount, dialogId);
                     return;
                 }
                 if (getParentActivity() == null) {
@@ -4073,6 +4079,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         otherItem = menu.addItem(10, R.drawable.ic_ab_other, resourcesProvider);
         otherItem.lazilyAddSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID, R.drawable.ic_tensei_gear, "Plugin actions");
         otherItem.lazilyAddSubItem(profile_details, R.drawable.msg_info, "Profile Details");
+        otherItem.lazilyAddSubItem(export_chat_history, R.drawable.msg_download, "Export Chat History");
         if (currentChat != null) {
             otherItem.lazilyAddSubItem(channel_inspector, R.drawable.msg_info, ChatObject.isChannel(currentChat) ? "Channel Inspector" : "Group Inspector");
         }
@@ -4084,6 +4091,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (com.exteragram.messenger.plugins.PluginMenus.has("profile_action_menu")) otherItem.showSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
                 else otherItem.hideSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
                 otherItem.showSubItem(profile_details);
+                otherItem.showSubItem(export_chat_history);
                 if (currentChat != null) otherItem.showSubItem(channel_inspector);
                 updateScrimSourceBitmap();
             }
@@ -13029,6 +13037,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (imageUpdater != null) {
             imageUpdater.onActivityResult(requestCode, resultCode, data);
         }
+        org.telegram.ui.Components.OneGramChatExport.onActivityResult(getParentActivity(), requestCode, resultCode, data);
     }
 
     @Override
