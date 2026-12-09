@@ -18,6 +18,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.Vector;
 import org.telegram.ui.ActionBar.Theme;
 
 import java.text.DateFormat;
@@ -433,7 +434,9 @@ public final class OneGramProfileDetails {
         data.put("Pinned Message ID", full.pinned_msg_id > 0 ? full.pinned_msg_id : null);
         data.put("Migrated From Chat ID", full.migrated_from_chat_id != 0 ? full.migrated_from_chat_id : null);
         data.put("Auto Delete Period", full.ttl_period > 0 ? full.ttl_period + " Seconds" : null);
-        if (full.location != null) data.put("Location", full.location.address);
+        if (full.location instanceof TLRPC.TL_channelLocation) {
+            data.put("Location", ((TLRPC.TL_channelLocation) full.location).address);
+        }
         if (full.participants != null && full.participants.participants != null) {
             appendGroupParticipants(full.participants.participants, data);
         }
@@ -640,9 +643,9 @@ public final class OneGramProfileDetails {
         request.filters.add(new TLRPC.TL_inputMessagesFilterRoundVoice());
         request.filters.add(new TLRPC.TL_inputMessagesFilterUrl());
         ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> {
-            if (response instanceof TLRPC.Vector) {
+            if (response instanceof Vector) {
                 ArrayList<String> values = new ArrayList<>();
-                TLRPC.Vector vector = (TLRPC.Vector) response;
+                Vector<?> vector = (Vector<?>) response;
                 for (Object object : vector.objects) {
                     if (object instanceof TLRPC.TL_messages_searchCounter) {
                         TLRPC.TL_messages_searchCounter counter = (TLRPC.TL_messages_searchCounter) object;
@@ -762,6 +765,10 @@ public final class OneGramProfileDetails {
         int memberCount;
         long creatorId;
         int firstEventDate;
+        int lastMessageId;
+        int lastMessageDate;
+        int firstMessageId;
+        int firstMessageDate;
         String accountCreated = "";
         ArrayList<TLRPC.ChannelParticipant> admins = new ArrayList<>();
         ArrayList<Long> groupAdmins = new ArrayList<>();
