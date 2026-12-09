@@ -3,7 +3,7 @@
 Private experimental fork of https://github.com/Koustubh12345/TenseiGram.
 Prepared using Termux; compilation runs on GitHub Actions.
 
-Current stage: OneGram branding, themed artwork and spinning splash compiled, signed and verified in hosted run 48241424906 (source 1e00ea3bc28e1aedeb4a7273350b63b621fcc1be). All 17 regression tests pass. OneGram.apk version code 72995 updates the existing installation with the same package/signing key. Phone acceptance remains for branding in both themes and feature regression. The user reports prior-build story publication and plugin restoration working. See docs/ONEGRAM_BRANDING.md, docs/STORY_SCHEDULER.md and docs/DELETED_RETENTION.md.
+Current stage: full splash/header and persistent plugin-choice repairs compiled, signed and verified in hosted run 48247567675 (source f300216c6e957d5b76b050c8842bc2b0e39649f7). All 19 regression tests pass. OneGram.apk version code 73005 updates the existing installation with its package/signing key unchanged. Ready for phone checks of full wording/repeated spin, icon-and-wordmark chat header, emoji spacing and persistence after immediate closure/reboot. See docs/ONEGRAM_BRANDING.md, docs/STORY_SCHEDULER.md and docs/DELETED_RETENTION.md.
 See docs/PLUGIN_PORT.md for the integration work and acceptance requirements.
 
 ## Phone workflow
