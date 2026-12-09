@@ -13,3 +13,5 @@ App names in all 18 bundled locales, Mods/settings headings, onboarding, contact
 About links distinguish OneGram's maintainer/repository from upstream code and donations. Existing donation functionality and upstream copyright/license material are retained; no new OneGram channel, group or payment recipient is invented.
 
 Device acceptance: install as an update; confirm the existing account, engine/plugin restoration, queued posts and edit/deletion features remain. Check launcher icon/name, OneGram Mods, About and a cold launch in both app light and dark mode. Confirm only the symbol spins, no animation is shown during notification/deep-link opens, and Android's animation-off preference is respected. Hosted compilation and packaging do not prove the physical splash appearance.
+
+Platform reference: https://developer.android.com/develop/ui/views/launch/splash-screen.

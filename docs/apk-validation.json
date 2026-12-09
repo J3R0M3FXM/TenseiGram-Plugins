@@ -1,13 +1,17 @@
 {
-  "run": 48220291488,
-  "source": "1e4dbf481146124f3242c6ba402fc272261c7ab8",
-  "sha256": "1b86a584308204420846c7c1225b5e92b1d762f4b5934c28de633eea670021dc",
-  "size_bytes": 123270166,
-  "version_code": 72985,
+  "run": 48241424906,
+  "source": "1e00ea3bc28e1aedeb4a7273350b63b621fcc1be",
+  "sha256": "c550a12a48311272b772a454d2e29ec99de5a8b97b30203e78b8622b64eb055d",
+  "size_bytes": 123039151,
+  "version_code": 72995,
+  "label": "OneGram",
+  "all_localized_app_labels_match": true,
   "signature_matches_previous": true,
   "original_native_libraries_unchanged": true,
-  "history_and_auto_start_markers_present": true,
+  "original_brand_artwork_preserved": true,
+  "branding_and_retained_feature_markers_present": true,
   "local_tests": 17,
-  "runner_seconds": 661,
-  "device_status": "Ready for device acceptance: publication timing, 15-story queue, Mods switches and guarded automatic startup."
+  "runner_seconds": 504,
+  "device_status": "Ready for phone acceptance: OneGram launcher, app text, light/dark artwork and spinning splash. User reports preceding build publication and plugin restoration working.",
+  "native_splash_rotation_900ms_verified": true
 }
