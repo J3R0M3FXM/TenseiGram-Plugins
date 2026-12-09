@@ -73,6 +73,10 @@ public class TenseiForwardCopy {
             p = SendMessagesHelper.SendMessageParams.of(text, options.peer, null, options.replyToTopMsg, web, web != null,
                     mo.messageOwner.entities, null, null, options.notify, options.scheduleDate, options.scheduleRepeatPeriod, null, false);
         } else return false;
+        if (media instanceof TLRPC.TL_messageMediaDocument) {
+            p.params = new java.util.HashMap<>();
+            p.params.put("onegram_keep_source", "1");
+        }
         applyOptions(p, options);
         SendMessagesHelper.getInstance(account).sendMessage(p);
         return true;

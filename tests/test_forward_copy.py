@@ -19,14 +19,14 @@ static class MessageObject{static int TYPE_PAID_MEDIA=99;int type;boolean secret
 static class OneGramDownloads{static boolean complete=true;static boolean complete(int a,MessageObject m){return complete;}static File file(int a,MessageObject m){return new File("/private/cache/video.mp4");}}
 static class SendMessagesHelper{
  static SendMessageParams sent;static SendMessagesHelper getInstance(int a){return new SendMessagesHelper();}void sendMessage(SendMessageParams p){sent=p;}
- static class SendMessageParams{long peer,payStars,monoForumPeer;boolean notify;int scheduleDate,scheduleRepeatPeriod;Object replyToTopMsg,suggestionParams;TLRPC.TL_document doc;String path,caption;Object parent;
+ static class SendMessageParams{long peer,payStars,monoForumPeer;boolean notify;int scheduleDate,scheduleRepeatPeriod;Object replyToTopMsg,suggestionParams;TLRPC.TL_document doc;String path,caption;Object parent;HashMap<String,String>params;
  static SendMessageParams of(Object...a){SendMessageParams p=new SendMessageParams();if(a[0] instanceof TLRPC.TL_document){p.doc=(TLRPC.TL_document)a[0];p.path=(String)a[2];p.caption=(String)a[6];p.parent=a[14];}return p;}}
 }
 private static void applyOptions('''+methods+'''
 public static void main(String[]a)throws Exception{
  MessageObject m=new MessageObject();m.messageOwner.media=new TLRPC.TL_messageMediaDocument();TLRPC.TL_document original=new TLRPC.TL_document();m.messageOwner.media.document=original;
  SendMessagesHelper.SendMessageParams opts=new SendMessagesHelper.SendMessageParams();opts.peer=999;opts.notify=true;opts.replyToTopMsg=new Object();opts.scheduleRepeatPeriod=5;opts.payStars=10;opts.monoForumPeer=11;opts.suggestionParams=new Object();
- check(copyOne(1,m,opts,false));SendMessagesHelper.SendMessageParams sent=SendMessagesHelper.sent;check(sent.doc!=original&&sent.doc.access_hash==0&&sent.doc.id==0&&sent.doc.dc_id==0&&sent.doc.file_reference.length==0);check(original.id==42&&original.access_hash==123&&original.file_reference.length==2);check(sent.path.endsWith("video.mp4")&&sent.parent==m&&sent.caption.equals("caption"));check(sent.replyToTopMsg==opts.replyToTopMsg&&sent.payStars==10&&sent.monoForumPeer==11&&sent.scheduleRepeatPeriod==5&&sent.suggestionParams==opts.suggestionParams);
+ check(copyOne(1,m,opts,false));SendMessagesHelper.SendMessageParams sent=SendMessagesHelper.sent;check(sent.doc!=original&&sent.doc.access_hash==0&&sent.doc.id==0&&sent.doc.dc_id==0&&sent.doc.file_reference.length==0);check(original.id==42&&original.access_hash==123&&original.file_reference.length==2);check(sent.path.endsWith("video.mp4")&&sent.parent==m&&sent.caption.equals("caption"));check("1".equals(sent.params.get("onegram_keep_source")));check(sent.replyToTopMsg==opts.replyToTopMsg&&sent.payStars==10&&sent.monoForumPeer==11&&sent.scheduleRepeatPeriod==5&&sent.suggestionParams==opts.suggestionParams);
  check(copyOne(1,m,opts,true)&&SendMessagesHelper.sent.caption==null);OneGramDownloads.complete=false;SendMessagesHelper.sent=null;check(!copyOne(1,m,opts,false)&&SendMessagesHelper.sent==null);OneGramDownloads.complete=true;m.secret=true;check(!copyOne(1,m,opts,false));m.secret=false;m.type=99;check(!copyOne(1,m,opts,false));
 }}
 '''

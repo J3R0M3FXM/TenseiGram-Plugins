@@ -8909,7 +8909,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
 
             final String newAttachPath = newEMedia != null ? newEMedia.attachPath : newMsg.attachPath;
 
-            if (newAttachPath != null && newAttachPath.startsWith(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE).getAbsolutePath()) && !MessageObject.isGifDocument(sentMedia.document)) {
+            // A protected copy uploads an existing incoming file, not a disposable recording.
+            // Keep both messages pointing to that cache file without moving or duplicating it.
+            if (newAttachPath != null && newAttachPath.startsWith(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE).getAbsolutePath()) && !MessageObject.isGifDocument(sentMedia.document)
+                    && !(params != null && "1".equals(params.get("onegram_keep_source")))) {
                 File cacheFile = new File(newAttachPath);
                 File cacheFile2 = FileLoader.getInstance(currentAccount).getPathToAttach(sentMedia.document, sentMedia.ttl_seconds != 0);
                 if (!cacheFile.renameTo(cacheFile2)) {
