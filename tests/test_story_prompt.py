@@ -26,12 +26,13 @@ public Window getWindow(){return window;}public void setOnDismissListener(Listen
 public void show(){shown=true;}public void dismiss(){shown=false;if(listener!=null)listener.dismissed(this);}}
 ''',
           'org/telegram/messenger/TenseiStoryScheduler.java': '''package org.telegram.messenger; public class TenseiStoryScheduler {
-public static boolean enabled=true;public static int offers;public static Runnable post,closed;
-public static void offer(Object a,int account,Object entry,Object caption,boolean single,Runnable now,Runnable saved,Runnable end){offers++;post=now;closed=end;}}
+public static boolean enabled=true,supported;public static int offers;public static Runnable post,closed;
+public static void offer(Object a,int account,Object entry,Object caption,boolean single,Runnable now,Runnable saved,Runnable end){offers++;supported=single;post=now;closed=end;}}
 ''',
           'RecorderTest.java': '''import org.telegram.messenger.*;import android.app.Dialog;
 public class RecorderTest {
 boolean tenseiPostNow,tenseiSchedulePromptOpen,preparingUpload;Object activity,entries;int currentAccount,prepared,published;
+static class PaintView {boolean changed,blur;boolean hasChanges(){return changed;}boolean hasBlur(){return blur;}}PaintView paintView;
 static class Entry{long duration;}Entry outputEntry=new Entry();static class Caption{Object getText(){return null;}}Caption captionEdit=new Caption();
 void applyPaintInBackground(Runnable next){prepared++;next.run();}void applyPaintMessage(){}void uploadInternal(boolean asStory){published++;}void close(boolean b){}
 '''+upload+'''
@@ -50,6 +51,10 @@ check(TenseiStoryScheduler.offers==1 && recorder.prepared==0 && recorder.publish
 recorder.upload(true);check(TenseiStoryScheduler.offers==1);
 TenseiStoryScheduler.closed.run();TenseiStoryScheduler.post.run();
 check(recorder.prepared==1 && recorder.published==1 && TenseiStoryScheduler.offers==1);
+RecorderTest drawing=new RecorderTest();drawing.paintView=new PaintView();drawing.paintView.changed=true;drawing.upload(true);check(!TenseiStoryScheduler.supported && drawing.prepared==0);
+TenseiStoryScheduler.closed.run();
+RecorderTest plain=new RecorderTest();plain.paintView=new PaintView();plain.upload(true);check(TenseiStoryScheduler.supported && plain.prepared==0);
+TenseiStoryScheduler.closed.run();
 RecorderTest message=new RecorderTest();message.upload(false);check(message.prepared==1 && message.published==1);
 }}
 '''}
