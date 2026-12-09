@@ -2,7 +2,15 @@ package org.telegram.ui.Components;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.tgnet.TLRPC;
 import java.text.DateFormat;
 import java.util.Date;
@@ -15,11 +23,15 @@ public final class OneGramProfileDetails {
     private OneGramProfileDetails() { }
 
     public static void show(Context context, TLRPC.User user, TLRPC.Chat chat) {
+        show(context, user, chat, null);
+    }
+
+    public static void show(Context context, TLRPC.User user, TLRPC.Chat chat, TLRPC.PeerSettings settings) {
         if (context == null || (user == null && chat == null)) return;
         String key = user != null ? "user_" + user.id : "chat_" + chat.id;
         String name;
         String username = "Not available";
-        String phone = "Not available (hidden or not supplied by Telegram)";
+        String phone = "Unavailable";
         String id;
         String kind;
         String photo = "Not available";
@@ -39,7 +51,7 @@ public final class OneGramProfileDetails {
         }
         String now = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault()).format(new Date());
         String snapshot = now + " - " + name + " | " + username + " | Photo " + photo;
-        if (user != null && !"Not available (hidden or not supplied by Telegram)".equals(phone)) snapshot += " | " + phone;
+        if (user != null && !"Unavailable".equals(phone)) snapshot += " | " + phone;
         android.content.SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String old = prefs.getString(key, "");
         if (!snapshot.equals(old.isEmpty() ? "" : old.substring(0, old.indexOf('\n') < 0 ? old.length() : old.indexOf('\n')))) {
@@ -53,15 +65,100 @@ public final class OneGramProfileDetails {
             prefs.edit().putString(key, bounded.toString()).apply();
             old = bounded.toString();
         }
-        StringBuilder text = new StringBuilder();
-        text.append("Type: ").append(kind).append('\n');
-        text.append("Name: ").append(name).append('\n');
-        text.append("Phone: ").append(phone).append('\n');
-        text.append("Username: ").append(username).append('\n');
-        text.append("User/Chat ID: ").append(id).append('\n');
-        text.append("Created: Unavailable from Telegram API\n");
-        text.append("Created By: Unavailable from Telegram API\n\n");
-        text.append("Observed Change History (this device)\n").append(old.isEmpty() ? "No observations yet" : old);
-        new AlertDialog.Builder(context).setTitle("Profile Details").setMessage(text.toString()).setPositiveButton("Close", null).show();
+        int primary = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
+        int secondary = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText);
+        int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText);
+        int card = Theme.getColor(Theme.key_windowBackgroundWhite);
+        LinearLayout root = new LinearLayout(context);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(4), AndroidUtilities.dp(20), AndroidUtilities.dp(4));
+        LinearLayout stored = card(context, card);
+        TextView storedValue = rowLabel(context, "Profile Data  ›", primary, 16);
+        stored.addView(storedValue, new LinearLayout.LayoutParams(-1, AndroidUtilities.dp(42)));
+        root.addView(stored, new LinearLayout.LayoutParams(-1, AndroidUtilities.dp(62)));
+
+        LinearLayout table = card(context, card);
+        addRow(table, "Name", name, primary, secondary);
+        addRow(table, "Phone Number", phone, primary, secondary);
+        addRow(table, "Username", username, primary, secondary);
+        addRow(table, user != null ? "User ID" : "Chat ID", id, primary, secondary);
+        String created;
+        if (user != null && settings != null && !TextUtils.isEmpty(settings.registration_month)) {
+            created = formatRegistrationMonth(settings.registration_month);
+        } else if (chat != null && chat.date > 0) {
+            created = DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()).format(new Date(chat.date * 1000L));
+        } else {
+            created = "Unavailable";
+        }
+        addRow(table, "Account Created", created, primary, secondary);
+        addRow(table, "Profile Photo ID", photo, primary, secondary);
+        root.addView(table, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView historyTitle = label(context, "Change History", accent, 14);
+        historyTitle.setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(18), 0, AndroidUtilities.dp(7));
+        root.addView(historyTitle, new LinearLayout.LayoutParams(-1, AndroidUtilities.dp(48)));
+        TextView history = label(context, old.isEmpty() ? "No Observations Yet" : old, secondary, 13);
+        history.setGravity(Gravity.TOP);
+        history.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(14), AndroidUtilities.dp(16), AndroidUtilities.dp(14));
+        root.addView(history, new LinearLayout.LayoutParams(-1, -2));
+
+        stored.setOnClickListener(v -> {
+            boolean show = history.getVisibility() != View.VISIBLE;
+            history.setVisibility(show ? View.VISIBLE : View.GONE);
+            historyTitle.setVisibility(show ? View.VISIBLE : View.GONE);
+            storedValue.setText(show ? "Profile Data  ⌃" : "Profile Data  ›");
+        });
+        history.setVisibility(View.GONE);
+        historyTitle.setVisibility(View.GONE);
+        ScrollView scroll = new ScrollView(context);
+        scroll.setFillViewport(true);
+        scroll.addView(root, new ScrollView.LayoutParams(-1, -2));
+        new AlertDialog.Builder(context).setTitle("Profile Details").setView(scroll).setPositiveButton("Close", null).show();
+    }
+
+    private static String formatRegistrationMonth(String value) {
+        try {
+            String[] parts = value.split("-");
+            if (parts.length == 2) {
+                int month = Integer.parseInt(parts[1]);
+                String[] names = {"", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
+                if (month > 0 && month < names.length) return names[month] + " " + parts[0];
+            }
+        } catch (Exception ignored) { }
+        return value;
+    }
+
+    private static TextView label(Context context, String text, int color, float size) {
+        TextView view = new TextView(context);
+        view.setText(text); view.setTextColor(color); view.setTextSize(size);
+        view.setFontFeatureSettings("kern");
+        return view;
+    }
+    private static TextView rowLabel(Context context, String text, int color, float size) {
+        TextView view = label(context, text, color, size);
+        view.setGravity(Gravity.CENTER_VERTICAL);
+        return view;
+    }
+    private static LinearLayout card(Context context, int color) {
+        LinearLayout view = new LinearLayout(context);
+        view.setOrientation(LinearLayout.VERTICAL);
+        view.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(10), AndroidUtilities.dp(16), AndroidUtilities.dp(10));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(color); background.setCornerRadius(AndroidUtilities.dp(18));
+        view.setBackground(background);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = AndroidUtilities.dp(7);
+        view.setLayoutParams(params);
+        return view;
+    }
+    private static void addRow(LinearLayout table, String key, String value, int primary, int secondary) {
+        LinearLayout row = new LinearLayout(table.getContext());
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView left = label(table.getContext(), key, secondary, 14);
+        TextView right = label(table.getContext(), value, primary, 15);
+        right.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        row.addView(left, new LinearLayout.LayoutParams(0, AndroidUtilities.dp(46), 1));
+        row.addView(right, new LinearLayout.LayoutParams(0, AndroidUtilities.dp(46), 1));
+        table.addView(row);
     }
 }

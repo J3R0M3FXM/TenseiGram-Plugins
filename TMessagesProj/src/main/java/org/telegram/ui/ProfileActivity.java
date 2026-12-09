@@ -2555,7 +2555,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     return;
                 }
                 if (id == profile_details) {
-                    org.telegram.ui.Components.OneGramProfileDetails.show(getParentActivity(), userId != 0 ? getMessagesController().getUser(userId) : null, chatId != 0 ? getMessagesController().getChat(chatId) : null);
+                    TLRPC.User detailsUser = userId != 0 ? getMessagesController().getUser(userId) : null;
+                    TLRPC.Chat detailsChat = chatId != 0 ? getMessagesController().getChat(chatId) : null;
+                    if (detailsUser != null || detailsChat != null) {
+                        getMessagesController().loadPeerSettings(detailsUser, detailsChat, true);
+                    }
+                    org.telegram.ui.Components.OneGramProfileDetails.show(getParentActivity(), detailsUser, detailsChat, detailsUser != null ? getMessagesController().getPeerSettings(userId) : null);
                     return;
                 }
                 if (getParentActivity() == null) {
