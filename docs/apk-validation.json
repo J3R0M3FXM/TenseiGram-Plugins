@@ -1,12 +1,12 @@
 {
-  "run": 48110810144,
-  "source": "9a218cdc872d4bee4f8a7053f61b1e1033471b94",
-  "sha256": "15b95178c299928f6236f072491a833cb18e8b8ccc0d098477fff308a77ed098",
-  "size_bytes": 123253456,
-  "version_code": 72965,
+  "run": 48209354154,
+  "source": "10c320a3e53ea2bc325292618da89c31935c19a1",
+  "sha256": "33c6f9bd701c6dc2abff623a3544ca17b94f1002aa8762b8b17fc59c771b9513",
+  "size_bytes": 123253722,
+  "version_code": 72975,
   "signature_matches_previous": true,
   "original_native_libraries_unchanged": true,
-  "retention_scheduler_dex_and_service_present": true,
-  "local_tests": 14,
-  "device_status": "Edit history accepted on prior APK; deletion retention and scheduled background publication await phone acceptance"
+  "scheduler_prompt_flow_and_picker_labels_present": true,
+  "local_tests": 15,
+  "device_status": "Previous scheduler returned to editor without date selection. Prompt fix awaits device retest; background publication remains unverified."
 }

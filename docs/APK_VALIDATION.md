@@ -1,15 +1,15 @@
-Latest ARM64 update: hosted run 48110810144, source 9a218cdc872d4bee4f8a7053f61b1e1033471b94.
+Latest ARM64 update: hosted run 48209354154, source 10c320a3e53ea2bc325292618da89c31935c19a1.
 
-SHA256: `15b95178c299928f6236f072491a833cb18e8b8ccc0d098477fff308a77ed098`
+SHA256: `33c6f9bd701c6dc2abff623a3544ca17b94f1002aa8762b8b17fc59c771b9513`
 
-Package com.tensei.pluginlab; version code 72965; ARM64 only; 117.5 MiB APK.
+Package com.tensei.pluginlab; version code 72975; ARM64 only; 117.5 MiB APK.
 
-Fourteen tests, hosted compilation, packaging, signing and native-runtime verification passed. The downloaded APK passes ZIP integrity and signature verification, and its certificate matches the preceding APK. Original Telegram/TenSei native libraries match the previous APK byte for byte. Retention/scheduler classes, send-time owner field, edit-history heading and permission-protected JobService are present in the APK.
+Fifteen tests, Android compilation, packaging, signing and hosted native-runtime verification passed. The downloaded APK passes ZIP integrity/signature checks, and its signing certificate matches the preceding APK. Original Telegram/TenSei native libraries match byte for byte. The new prompt-flow class, date/time titles, unsupported-media return action, scheduled-owner field and edit-history heading are present in DEX.
 
-Phone acceptance: plugin smoke hooks and edit-history viewing/labels were accepted on prior APKs. New account-scoped retention and scheduled background publication remain unverified on the device. No story was posted by development automation.
+Repair: offer scheduling before normal media preparation creates empty drawing layers; inspect live drawing/blur changes before accepting a story; keep dialogs above the recorder; retain each successor while its predecessor dismisses; guard duplicate prompts; preserve normal Post Now preparation. Host regression tests execute the real upload method and prompt helper with Android fakes. This does not prove visibility on the device.
 
-The APK in Download was replaced only after verification. Importable scheduler copies are in Download/PluginLabSamples. The queue is limited to three stories and 96 MiB; normal Telegram upload/conversion cache is separate. Android may delay jobs; exact-time publication is not promised.
+Device acceptance: previous scheduler returned to the editor without reaching date selection. New flow awaits retest. Use a fresh plain photo after updating; start the engine again and keep the existing scheduler plugin imported. Expected flow: Story Publication, Schedule Publication, Choose Publication Date, Choose Publication Time, Confirm Scheduled Story.
 
-Runner time for this successful build: 681 seconds = 0.1892 hours. Total observed project runner time, including failed and cancelled runs: approximately 2.3300 hours. This is not account-wide billing or quota balance.
+The APK in Download was replaced only after verification. The plugin source is unchanged. Temporary artifact/archive/extraction/verifier files are removed after delivery; no phone Gradle/SDK/NDK build was performed.
 
-Temporary artifact archives, extracted APK and delivery verifier are removed after delivery. No phone Gradle/SDK/NDK build was performed.
+Successful run: 517 seconds = 0.1436 runner hours. Superseded setup run: 60 seconds = 0.0167 hours. Approximate recorded total: 2.4903 hours, not account-wide billing or quota balance.

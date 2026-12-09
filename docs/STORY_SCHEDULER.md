@@ -29,3 +29,8 @@ Phone acceptance sequence:
 7. A blocked/interrupted upload is not a successful timing test. Review the queue and published stories before scheduling again.
 
 These are user-operated tests; development automation never publishes a story.
+
+
+Prompt repair: the scheduling choice is now offered before media preparation. Previously, normal story preparation could create an empty drawing file and cause the plain-media check to reject the story. Live drawing/blur changes are still rejected so the queue cannot silently lose edits. The date/time dialogs share the story recorder's application-window type, each successor survives its predecessor's dismissal, and duplicate taps are guarded. Post Now still runs normal media preparation. Invalid times offer an explicit Choose Another Time action; unsupported media offers Back to Story.
+
+A host test executes the actual recorder upload method with Android fakes and the actual prompt-flow helper to cover unedited/edited paint state, prompt transitions, cancellation, repeated taps, window type and Post Now preparation. Real picker visibility requires device retesting.
