@@ -601,8 +601,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int delete_group = 45;
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
-    private final static int profile_details = 48;
-    private final static int channel_inspector = 49;
     private final static int export_chat_history = 50;
 
     private Rect rect = new Rect();
@@ -610,6 +608,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private TextCell setAvatarCell;
 
     private int rowCount;
+
+    private int profileDetailsRow;
 
     private int setAvatarRow;
     private int setAvatarSectionRow;
@@ -2556,22 +2556,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     com.exteragram.messenger.plugins.PluginMenus.show(ProfileActivity.this, "profile_action_menu", pluginContext);
                     return;
                 }
-                if (id == profile_details) {
-                    TLRPC.User detailsUser = userId != 0 ? getMessagesController().getUser(userId) : null;
-                    TLRPC.Chat detailsChat = chatId != 0 ? getMessagesController().getChat(chatId) : null;
-                    if (detailsUser != null || detailsChat != null) {
-                        getMessagesController().loadPeerSettings(detailsUser, detailsChat, true);
-                    }
-                    org.telegram.ui.Components.OneGramProfileDetails.show(getParentActivity(), detailsUser, detailsChat, detailsUser != null ? getMessagesController().getPeerSettings(userId) : null);
-                    return;
-                }
-                if (id == channel_inspector) {
-                    TLRPC.Chat inspectorChat = chatId != 0 ? getMessagesController().getChat(chatId) : null;
-                    if (inspectorChat != null) {
-                        org.telegram.ui.Components.OneGramProfileDetails.showChannelInspector(getParentActivity(), currentAccount, inspectorChat);
-                    }
-                    return;
-                }
                 if (id == export_chat_history) {
                     long dialogId = chatId != 0 ? -chatId : userId;
                     org.telegram.ui.Components.OneGramChatExport.launch(getParentActivity(), currentAccount, dialogId);
@@ -4078,11 +4062,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         otherItem = menu.addItem(10, R.drawable.ic_ab_other, resourcesProvider);
         otherItem.lazilyAddSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID, R.drawable.ic_tensei_gear, "Plugin actions");
-        otherItem.lazilyAddSubItem(profile_details, R.drawable.msg_info, "Profile Details");
         otherItem.lazilyAddSubItem(export_chat_history, R.drawable.msg_download, "Export Chat History");
-        if (currentChat != null) {
-            otherItem.lazilyAddSubItem(channel_inspector, R.drawable.msg_info, ChatObject.isChannel(currentChat) ? "Channel Inspector" : "Group Inspector");
-        }
         otherItem.hideSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
 
         otherItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
@@ -4090,9 +4070,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             public void onShowSubMenu() {
                 if (com.exteragram.messenger.plugins.PluginMenus.has("profile_action_menu")) otherItem.showSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
                 else otherItem.hideSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
-                otherItem.showSubItem(profile_details);
                 otherItem.showSubItem(export_chat_history);
-                if (currentChat != null) otherItem.showSubItem(channel_inspector);
                 updateScrimSourceBitmap();
             }
 
@@ -10621,6 +10599,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         membersSectionRow = -1;
         channelBalanceSectionRow = -1;
         sharedMediaRow = -1;
+        profileDetailsRow = -1;
         notificationsSimpleRow = -1;
         settingsRow = -1;
         botStarsBalanceRow = -1;
@@ -10822,6 +10801,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 infoEndRow = rowCount - 1;
                 infoSectionRow = rowCount++;
+                profileDetailsRow = rowCount++;
 
                 if (user != null && user.linked_community_id != 0) {
                     linkedCommunityRow = rowCount++;
@@ -10976,6 +10956,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             if (rowCount > 0) {
                 infoSectionRow = rowCount++;
+                profileDetailsRow = rowCount++;
             }
 
             if (currentChat != null && currentChat.linked_community_id != 0) {
@@ -13203,7 +13184,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 VIEW_TYPE_TEXT_DETAIL_MULTILINE_2 = 30,
                 VIEW_TYPE_EMPTY2 = 31,
                 VIEW_TYPE_TEXT2 = 32,
-                VIEW_TYPE_LINKED_COMMUNITY = 33
+                VIEW_TYPE_LINKED_COMMUNITY = 33,
+                VIEW_TYPE_PROFILE_DETAILS = 34
                         ;
 
         private Context mContext;
@@ -13234,6 +13216,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     break;
                 case VIEW_TYPE_LINKED_COMMUNITY:
                     view = new CommunityLinkView(mContext, resourcesProvider);
+                    break;
+                case VIEW_TYPE_PROFILE_DETAILS:
+                    view = new org.telegram.ui.Components.OneGramProfileDetails.ProfileCardView(mContext);
                     break;
                 case VIEW_TYPE_TEXT2:
                     final TextView textView = new TextView2(mContext);
@@ -13462,7 +13447,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     break;
             }
             if (viewType != VIEW_TYPE_SHARED_MEDIA) {
-                view.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
+                RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT);
+                if (viewType == VIEW_TYPE_PROFILE_DETAILS) {
+                    params.leftMargin = AndroidUtilities.dp(12);
+                    params.rightMargin = AndroidUtilities.dp(12);
+                    params.topMargin = AndroidUtilities.dp(8);
+                    params.bottomMargin = AndroidUtilities.dp(8);
+                }
+                view.setLayoutParams(params);
             }
             return new RecyclerListView.Holder(view);
         }
@@ -13517,6 +13509,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
             switch (holder.getItemViewType()) {
+                case VIEW_TYPE_PROFILE_DETAILS:
+                    ((org.telegram.ui.Components.OneGramProfileDetails.ProfileCardView) holder.itemView).bind(
+                            currentAccount,
+                            userId != 0 ? getMessagesController().getUser(userId) : null,
+                            chatId != 0 ? getMessagesController().getChat(chatId) : null,
+                            userId != 0 ? getMessagesController().getPeerSettings(userId) : null
+                    );
+                    break;
                 case VIEW_TYPE_HEADER:
                     HeaderCell headerCell = (HeaderCell) holder.itemView;
                     if (position == infoHeaderRow) {
@@ -14387,7 +14387,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         position == clearLogsRow || position == switchBackendRow || position == setAvatarRow ||
                         position == addToGroupButtonRow || position == premiumRow || position == premiumGiftingRow ||
                         position == businessRow || position == liteModeRow || position == birthdayRow || position == channelRow ||
-                        position == starsRow || position == tonRow || position == linkedCommunityRow;
+                        position == starsRow || position == tonRow || position == linkedCommunityRow || position == profileDetailsRow;
             }
             if (holder.itemView instanceof UserCell) {
                 UserCell userCell = (UserCell) holder.itemView;
@@ -14415,6 +14415,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (position == infoHeaderRow || position == membersHeaderRow || position == settingsSectionRow2 || position == tenseiModsHeaderRow ||
                     position == numberSectionRow || position == helpHeaderRow || position == debugHeaderRow || position == botPermissionsHeader) {
                 return VIEW_TYPE_HEADER;
+            } else if (position == profileDetailsRow) {
+                return VIEW_TYPE_PROFILE_DETAILS;
             } else if (position == phoneRow || position == locationRow || position == numberRow || position == birthdayRow) {
                 return VIEW_TYPE_TEXT_DETAIL;
             } else if (position == usernameRow || position == setUsernameRow || position == userIdRow) {

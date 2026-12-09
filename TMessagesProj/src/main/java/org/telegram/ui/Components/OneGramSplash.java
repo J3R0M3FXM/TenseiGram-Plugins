@@ -18,7 +18,8 @@ public final class OneGramSplash extends View {
     private final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint background=new Paint();
     private final Rect iconSource=new Rect(18,23,302,202);
-    private final RectF full=new RectF(), icon=new RectF();
+    private final Rect wordSource=new Rect(18,220,302,296);
+    private final RectF icon=new RectF(), word=new RectF();
     private static boolean shown;
     private ValueAnimator spin;
     private float angle;
@@ -62,19 +63,25 @@ public final class OneGramSplash extends View {
     }
     @Override protected void onDraw(Canvas canvas) {
         if (bitmap==null) return;
-        // The supplied lockup is transparent. Size it in physical pixels so Android
-        // density cannot turn the 320px artwork into an oversized panel.
-        float target=Math.min(getWidth()*0.42f,getHeight()*0.42f);
-        float scale=target/bitmap.getWidth();
-        float left=(getWidth()-bitmap.getWidth()*scale)/2, top=(getHeight()-bitmap.getHeight()*scale)/2;
-        full.set(left,top,left+bitmap.getWidth()*scale,top+bitmap.getHeight()*scale);
-        canvas.drawBitmap(bitmap,null,full,ink);
-        icon.set(left+iconSource.left*scale,top+iconSource.top*scale,left+iconSource.right*scale,top+iconSource.bottom*scale);
+        // Draw the two source regions independently. The old full-square draw could
+        // place the wordmark below the decor view's measured bottom and clip it.
+        final float gap=AndroidUtilities.dp(12);
+        final float groupWidth=Math.min(getWidth()*0.72f, AndroidUtilities.dp(280));
+        final float scale=groupWidth/(float) iconSource.width();
+        final float iconHeight=iconSource.height()*scale;
+        final float wordHeight=wordSource.height()*scale;
+        final float groupHeight=iconHeight+gap+wordHeight;
+        final float left=(getWidth()-groupWidth)/2f;
+        final float top=Math.max(AndroidUtilities.dp(24), (getHeight()-groupHeight)/2f);
+        icon.set(left, top, left+groupWidth, top+iconHeight);
+        word.set(left, top+iconHeight+gap, left+groupWidth, top+iconHeight+gap+wordHeight);
+        canvas.drawBitmap(bitmap, wordSource, word, ink);
         int save=canvas.save();
         canvas.clipRect(icon);
         canvas.drawRect(icon,background);
         canvas.rotate(angle,icon.centerX(),icon.centerY());
-        canvas.drawBitmap(bitmap,iconSource,icon,ink); canvas.restoreToCount(save);
+        canvas.drawBitmap(bitmap,iconSource,icon,ink);
+        canvas.restoreToCount(save);
     }
     @Override protected void onDetachedFromWindow() {
         removeCallbacks(dismiss);
