@@ -3,7 +3,7 @@
 Private experimental fork of https://github.com/Koustubh12345/TenseiGram.
 Prepared using Termux; compilation runs on GitHub Actions.
 
-Current stage: native Save To Folder compiled, signed and verified in hosted run 48258178517 (source 32f40ee070cd7b791cf8fa4e52c9681f8890639d). All 21 regression tests pass. OneGram.apk version code 73025 updates the existing installation with its package/signing key unchanged. It exports downloaded photos, videos and files from accessible chats/groups/channels using a remembered Android folder grant; protected sources use the existing Enable Forward switch. Cancel and incomplete-output cleanup are included; pause/resume is not. Physical-device acceptance is pending. Splash/header, persistent plugin choices, edit/deleted history and the story scheduler remain in this APK. See docs/MEDIA_EXPORT.md and docs/APK_VALIDATION.md.
+Current stage: direct media saving, native Downloads controls and protected-video upload repairs compiled, signed and verified in run 48267234768 (source 82d4befd34b436236e30314f29026dda58437c31). All 25 regression checks pass. OneGram.apk version code 73035 updates the existing installation with its package/signing key unchanged. Open media > three-dot menu > Save To Folder; manage individual/bulk network Pause/Resume/Cancel from Mods > Downloads. Final folder copying has Cancel and cleanup. Phone acceptance of navigation, transfers and a fresh forward of the original video is pending. Splash/header, persistent plugin choices, edit/deleted history and story scheduling are preserved. See docs/MEDIA_EXPORT.md and docs/APK_VALIDATION.md.
 See docs/PLUGIN_PORT.md for the integration work and acceptance requirements.
 
 ## Phone workflow

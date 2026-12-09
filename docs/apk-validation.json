@@ -1,16 +1,19 @@
 {
-  "run": 48258178517,
-  "source": "32f40ee070cd7b791cf8fa4e52c9681f8890639d",
-  "sha256": "d679865337c69bb07856972edeeb1733b5dd44c57b02da84bcecfaaeedd27309",
-  "size_bytes": 123047552,
-  "version_code": 73025,
+  "run": 48267234768,
+  "source": "82d4befd34b436236e30314f29026dda58437c31",
+  "sha256": "f96cd741e3048619eb37deed2921c7fb3484beaf3e8d267fd0202ecf84994e17",
+  "size_bytes": 123063975,
+  "version_code": 73035,
   "label": "OneGram",
   "signature_matches_previous": true,
   "all_localized_app_labels_match": true,
   "original_native_libraries_unchanged": true,
-  "native_folder_export_present": true,
+  "direct_media_saving_and_download_controls_present": true,
+  "protected_video_upload_repair_present": true,
   "previous_history_scheduler_branding_preserved": true,
-  "local_tests": 21,
-  "runner_seconds": 675,
-  "device_status": "Ready for phone acceptance of native folder saving across accessible chats, groups and channels."
+  "local_tests": 25,
+  "runner_seconds": 464,
+  "device_status": "Ready for phone acceptance of direct media saving, individual/bulk download pause/resume/cancel and fresh protected-video forwarding.",
+  "runner_hours": 0.1289,
+  "observed_project_hours": 3.7284
 }
