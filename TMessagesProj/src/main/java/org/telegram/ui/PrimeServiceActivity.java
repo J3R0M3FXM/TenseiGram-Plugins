@@ -116,6 +116,7 @@ public class PrimeServiceActivity extends BaseFragment {
     public void onFragmentDestroy() {
         if (active == this) {
             active = null;
+            lastAuthCode = null;
         }
         authInFlight = false;
         serviceLoading = false;
@@ -196,7 +197,6 @@ public class PrimeServiceActivity extends BaseFragment {
         if (TextUtils.isEmpty(pending)) {
             pending = preferences.getString(PENDING_AUTH, "");
         }
-        preferences.edit().remove(PENDING_AUTH).apply();
         if (!TextUtils.isEmpty(pending)) {
             acceptAuthCode(pending);
         } else {
@@ -245,9 +245,6 @@ public class PrimeServiceActivity extends BaseFragment {
             return;
         }
         lastAuthCode = code;
-        if (preferences != null) {
-            preferences.edit().remove(PENDING_AUTH).apply();
-        }
         completeAuth(code);
     }
 
@@ -264,7 +261,7 @@ public class PrimeServiceActivity extends BaseFragment {
                 if (TextUtils.isEmpty(session)) {
                     throw new IllegalStateException("The PRIME sign-in code expired.");
                 }
-                preferences.edit().putString(SESSION, session).apply();
+                preferences.edit().putString(SESSION, session).remove(PENDING_AUTH).apply();
                 AndroidUtilities.runOnUIThread(() -> {
                     authInFlight = false;
                     if (active == this && fragmentView != null) {
@@ -275,6 +272,9 @@ public class PrimeServiceActivity extends BaseFragment {
                 AndroidUtilities.runOnUIThread(() -> {
                     authInFlight = false;
                     lastAuthCode = null;
+                    if (preferences != null) {
+                        preferences.edit().remove(PENDING_AUTH).apply();
+                    }
                     if (active == this && fragmentView != null) {
                         showError("PRIME sign-in failed. Please try again.");
                         actionText.setText("Connect PRIME");
