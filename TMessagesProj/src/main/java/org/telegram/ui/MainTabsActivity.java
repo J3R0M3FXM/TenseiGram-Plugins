@@ -1004,6 +1004,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private void openPrimeService(String startParam, GlassTabView selectedTab) {
+        BaseFragment current = getCurrentVisibleFragment();
+        if (current instanceof PrimeServiceActivity) {
+            return;
+        }
         if (serviceTabs != null) {
             for (GlassTabView tab : serviceTabs) {
                 tab.setSelected(tab == selectedTab, true);

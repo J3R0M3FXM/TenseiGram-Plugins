@@ -35,6 +35,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.NumberFormat;
 import java.util.Locale;
+import java.util.regex.Pattern;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -54,9 +55,12 @@ public class PrimeServiceActivity extends BaseFragment {
     private static final String GATEWAY = "https://prime-admin-gateway.jerome-businessplatform.workers.dev";
     private static final String PREFS = "prime_native_service";
     private static final String SESSION = "admin_session";
+    private static final String PENDING_AUTH = "pending_auth_code";
+    private static final Pattern AUTH_CODE = Pattern.compile("^[a-fA-F0-9]{32}$");
 
     private static PrimeServiceActivity active;
     private static String pendingAuthCode;
+    private static String lastAuthCode;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private SharedPreferences preferences;
@@ -71,6 +75,8 @@ public class PrimeServiceActivity extends BaseFragment {
     private int subtitleColor;
     private int accent;
     private int divider;
+    private boolean authInFlight;
+    private boolean serviceLoading;
 
     public PrimeServiceActivity(Bundle args) {
         super(args);
@@ -91,11 +97,15 @@ public class PrimeServiceActivity extends BaseFragment {
             return false;
         }
         String code = uri.getQueryParameter("code");
-        if (TextUtils.isEmpty(code)) {
+        if (TextUtils.isEmpty(code) || !AUTH_CODE.matcher(code).matches()) {
             return true;
         }
+        code = code.toLowerCase(Locale.US);
+        ApplicationLoader.applicationContext
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(PENDING_AUTH, code).apply();
         if (active != null) {
-            active.completeAuth(code);
+            active.acceptAuthCode(code);
         } else {
             pendingAuthCode = code;
         }
@@ -107,6 +117,8 @@ public class PrimeServiceActivity extends BaseFragment {
         if (active == this) {
             active = null;
         }
+        authInFlight = false;
+        serviceLoading = false;
         executor.shutdownNow();
         super.onFragmentDestroy();
     }
@@ -181,8 +193,12 @@ public class PrimeServiceActivity extends BaseFragment {
 
         String pending = pendingAuthCode;
         pendingAuthCode = null;
+        if (TextUtils.isEmpty(pending)) {
+            pending = preferences.getString(PENDING_AUTH, "");
+        }
+        preferences.edit().remove(PENDING_AUTH).apply();
         if (!TextUtils.isEmpty(pending)) {
-            completeAuth(pending);
+            acceptAuthCode(pending);
         } else {
             loadOrAuthenticate();
         }
@@ -194,8 +210,11 @@ public class PrimeServiceActivity extends BaseFragment {
     private void loadOrAuthenticate() {
         String session = preferences != null ? preferences.getString(SESSION, "") : "";
         if (TextUtils.isEmpty(session)) {
+            if (body != null) body.removeAllViews();
+            if (stateText != null) stateText.setTextColor(subtitleColor);
             showAuthRequired();
         } else {
+            if (stateText != null) stateText.setTextColor(subtitleColor);
             setState("Loading PRIME…", false, null);
             loadService(session);
         }
@@ -209,14 +228,34 @@ public class PrimeServiceActivity extends BaseFragment {
     private void startAuth() {
         try {
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(AUTH_BASE + "/login?native=1"));
-            getParentActivity().startActivity(intent);
+            Context activity = getParentActivity();
+            if (activity == null) throw new IllegalStateException("OneGram activity is unavailable");
+            activity.startActivity(intent);
         } catch (Throwable e) {
             FileLog.e(e);
             showError("Could not open the PRIME sign-in page.");
         }
     }
 
+    private void acceptAuthCode(String code) {
+        if (TextUtils.isEmpty(code) || !AUTH_CODE.matcher(code).matches()) {
+            return;
+        }
+        if (code.equals(lastAuthCode)) {
+            return;
+        }
+        lastAuthCode = code;
+        if (preferences != null) {
+            preferences.edit().remove(PENDING_AUTH).apply();
+        }
+        completeAuth(code);
+    }
+
     private void completeAuth(String code) {
+        if (authInFlight) {
+            return;
+        }
+        authInFlight = true;
         setState("Finishing PRIME sign-in…", false, null);
         executor.execute(() -> {
             try {
@@ -226,19 +265,32 @@ public class PrimeServiceActivity extends BaseFragment {
                     throw new IllegalStateException("The PRIME sign-in code expired.");
                 }
                 preferences.edit().putString(SESSION, session).apply();
-                AndroidUtilities.runOnUIThread(() -> loadService(session));
+                AndroidUtilities.runOnUIThread(() -> {
+                    authInFlight = false;
+                    if (active == this && fragmentView != null) {
+                        loadService(session);
+                    }
+                });
             } catch (Throwable e) {
                 AndroidUtilities.runOnUIThread(() -> {
-                    showError("PRIME sign-in failed. Please try again.");
-                    actionText.setText("Connect PRIME");
-                    actionText.setVisibility(View.VISIBLE);
-                    actionText.setOnClickListener(v -> startAuth());
+                    authInFlight = false;
+                    lastAuthCode = null;
+                    if (active == this && fragmentView != null) {
+                        showError("PRIME sign-in failed. Please try again.");
+                        actionText.setText("Connect PRIME");
+                        actionText.setVisibility(View.VISIBLE);
+                        actionText.setOnClickListener(v -> startAuth());
+                    }
                 });
             }
         });
     }
 
     private void loadService(String session) {
+        if (serviceLoading) {
+            return;
+        }
+        serviceLoading = true;
         executor.execute(() -> {
             try {
                 Object catalog = rpc(session, "getCatalog", new JSONObject());
@@ -250,11 +302,21 @@ public class PrimeServiceActivity extends BaseFragment {
                 queue = rpc(session, "getPublicOrderQueue", new JSONObject());
                 Object finalOrders = orders;
                 Object finalQueue = queue;
-                AndroidUtilities.runOnUIThread(() -> renderService(catalog, finalOrders, finalQueue));
+                AndroidUtilities.runOnUIThread(() -> {
+                    serviceLoading = false;
+                    if (active == this && fragmentView != null) {
+                        renderService(catalog, finalOrders, finalQueue);
+                    }
+                });
             } catch (Throwable e) {
                 AndroidUtilities.runOnUIThread(() -> {
-                    if (String.valueOf(e.getMessage()).contains("401") || String.valueOf(e.getMessage()).contains("expired")) {
+                    serviceLoading = false;
+                    if (active != this || fragmentView == null) {
+                        return;
+                    }
+                    if (isSessionExpired(e)) {
                         preferences.edit().remove(SESSION).apply();
+                        if (body != null) body.removeAllViews();
                         showAuthRequired();
                     } else {
                         showError("PRIME could not load this native workspace.");
@@ -265,6 +327,13 @@ public class PrimeServiceActivity extends BaseFragment {
                 });
             }
         });
+    }
+
+    private static boolean isSessionExpired(Throwable error) {
+        String message = String.valueOf(error != null ? error.getMessage() : "").toLowerCase(Locale.US);
+        return message.contains("http 401") || message.contains("native_auth_required")
+                || message.contains("admin authentication required")
+                || message.contains("invalid or expired");
     }
 
     private void renderService(Object catalog, Object orders, Object queue) {
@@ -380,6 +449,9 @@ public class PrimeServiceActivity extends BaseFragment {
     }
 
     private void reload() {
+        if (authInFlight || serviceLoading) {
+            return;
+        }
         body.removeAllViews();
         if (stateText != null) stateText.setTextColor(subtitleColor);
         loadOrAuthenticate();
