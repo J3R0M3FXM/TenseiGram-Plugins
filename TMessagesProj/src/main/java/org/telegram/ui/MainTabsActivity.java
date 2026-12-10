@@ -84,9 +84,6 @@ import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
 import org.telegram.ui.Components.glass.GlassTabView;
 import org.telegram.ui.Stories.recorder.HintView2;
-import org.telegram.ui.bots.BotWebViewAttachedSheet;
-import org.telegram.ui.bots.BotWebViewSheet;
-import org.telegram.ui.bots.WebViewRequestProps;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -1012,63 +1009,17 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 tab.setSelected(tab == selectedTab, true);
             }
         }
-
-        final BaseFragment fragment = getCurrentVisibleFragment();
-        final android.app.Activity activity = getParentActivity();
-        if (fragment == null || activity == null) {
+        Bundle args = new Bundle();
+        args.putString(PrimeServiceActivity.ARG_MODE,
+                PrimeServiceActivity.MODE_ADMIN.equals(startParam)
+                        ? PrimeServiceActivity.MODE_ADMIN
+                        : PrimeServiceActivity.MODE_SHOP);
+        if (!presentFragment(new PrimeServiceActivity(args))) {
+            BaseFragment fragment = getCurrentVisibleFragment();
             if (fragment != null) {
                 BulletinFactory.of(fragment).createErrorBulletin(getString(R.string.PrimeServiceUnavailable)).show();
             }
-            return;
         }
-
-        MessagesController.getInstance(currentAccount).getUserNameResolver().resolve("primenetworkphbot", botId -> {
-            AndroidUtilities.runOnUIThread(() -> {
-                if (botId == null || botId <= 0) {
-                    BulletinFactory.of(fragment).createErrorBulletin(getString(R.string.PrimeServiceUnavailable)).show();
-                    return;
-                }
-
-                final TLRPC.User bot = MessagesController.getInstance(currentAccount).getUser(botId);
-                if (bot == null) {
-                    BulletinFactory.of(fragment).createErrorBulletin(getString(R.string.PrimeServiceUnavailable)).show();
-                    return;
-                }
-
-                final WebViewRequestProps props = WebViewRequestProps.of(
-                    currentAccount,
-                    botId,
-                    botId,
-                    startParam.equals("admin") ? getString(R.string.MainTabsAdmin) : getString(R.string.MainTabsShopfront),
-                    null,
-                    BotWebViewAttachedSheet.TYPE_SIMPLE_WEB_VIEW_BUTTON,
-                    0,
-                    0L,
-                    false,
-                    null,
-                    false,
-                    startParam,
-                    bot,
-                    BotWebViewSheet.FLAG_FROM_SIDE_MENU,
-                    false,
-                    true
-                );
-
-                final BotWebViewSheet sheet = new BotWebViewSheet(activity, getResourceProvider());
-                sheet.setNeedsContext(false);
-                sheet.setDefaultFullsize(true);
-                sheet.setParentActivity(activity);
-                sheet.requestWebView(fragment, props);
-                sheet.setOnDismissListener(dialog -> {
-                    if (serviceTabs != null) {
-                        for (GlassTabView tab : serviceTabs) {
-                            tab.setSelected(false, true);
-                        }
-                    }
-                });
-                sheet.show();
-            });
-        });
     }
 
     public void setGestureSelectedOverride(float animatedPosition, boolean allow) {
