@@ -10555,6 +10555,9 @@
     <string name="MainTabsChats">Chats</string>
     <string name="MainTabsProfile">Profile</string>
     <string name="MainTabsSettings">Settings</string>
+    <string name="MainTabsShopfront">Shop</string>
+    <string name="MainTabsAdmin">Admin</string>
+    <string name="PrimeServiceUnavailable">PRIME service is unavailable right now.</string>
     <string name="SwitchThemeToDay">Day Mode</string>
     <string name="SwitchThemeToNight">Night Mode</string>
 

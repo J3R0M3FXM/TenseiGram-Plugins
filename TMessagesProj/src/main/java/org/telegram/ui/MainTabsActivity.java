@@ -66,6 +66,7 @@ import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.Bulletin;
+import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.FolderDrawable;
 import org.telegram.ui.Components.HintsController;
@@ -83,6 +84,9 @@ import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
 import org.telegram.ui.Components.glass.GlassTabView;
 import org.telegram.ui.Stories.recorder.HintView2;
+import org.telegram.ui.bots.BotWebViewAttachedSheet;
+import org.telegram.ui.bots.BotWebViewSheet;
+import org.telegram.ui.bots.WebViewRequestProps;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -121,6 +125,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private MainTabsLayout tabsView;
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
+    private GlassTabView[] serviceTabs;
 
     public MainTabsActivity() {
         super();
@@ -352,6 +357,20 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
             tabsView.addView(tabs[index]);
             tabsView.setViewVisible(view, true, false);
+        }
+
+        serviceTabs = new GlassTabView[] {
+            GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.GIFT, R.string.MainTabsShopfront),
+            GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.WALLET, R.string.MainTabsAdmin)
+        };
+        final String[] serviceStartParams = {"shop", "admin"};
+        for (int index = 0; index < serviceTabs.length; index++) {
+            final GlassTabView serviceTab = serviceTabs[index];
+            final String startParam = serviceStartParams[index];
+            tabsView.addTabToIgnoreClick(serviceTab);
+            serviceTab.setOnClickListener(v -> openPrimeService(startParam, serviceTab));
+            tabsView.addView(serviceTab);
+            tabsView.setViewVisible(serviceTab, true, false);
         }
         checkUi_callTabVisible(getUserConfig().showCallsTab, false);
 
@@ -980,6 +999,76 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             GlassTabView tab = tabs[a];
             tab.setSelected(indexToPosition(a) == position, animated);
         }
+        if (serviceTabs != null) {
+            for (GlassTabView tab : serviceTabs) {
+                tab.setSelected(false, animated);
+            }
+        }
+    }
+
+    private void openPrimeService(String startParam, GlassTabView selectedTab) {
+        if (serviceTabs != null) {
+            for (GlassTabView tab : serviceTabs) {
+                tab.setSelected(tab == selectedTab, true);
+            }
+        }
+
+        final BaseFragment fragment = getCurrentVisibleFragment();
+        final android.app.Activity activity = getParentActivity();
+        if (fragment == null || activity == null) {
+            if (fragment != null) {
+                BulletinFactory.of(fragment).createErrorBulletin(getString(R.string.PrimeServiceUnavailable)).show();
+            }
+            return;
+        }
+
+        MessagesController.getInstance(currentAccount).getUserNameResolver().resolve("primenetworkphbot", botId -> {
+            AndroidUtilities.runOnUIThread(() -> {
+                if (botId == null || botId <= 0) {
+                    BulletinFactory.of(fragment).createErrorBulletin(getString(R.string.PrimeServiceUnavailable)).show();
+                    return;
+                }
+
+                final TLRPC.User bot = MessagesController.getInstance(currentAccount).getUser(botId);
+                if (bot == null) {
+                    BulletinFactory.of(fragment).createErrorBulletin(getString(R.string.PrimeServiceUnavailable)).show();
+                    return;
+                }
+
+                final WebViewRequestProps props = WebViewRequestProps.of(
+                    currentAccount,
+                    botId,
+                    botId,
+                    startParam.equals("admin") ? getString(R.string.MainTabsAdmin) : getString(R.string.MainTabsShopfront),
+                    null,
+                    BotWebViewAttachedSheet.TYPE_SIMPLE_WEB_VIEW_BUTTON,
+                    0,
+                    0L,
+                    false,
+                    null,
+                    false,
+                    startParam,
+                    bot,
+                    BotWebViewSheet.FLAG_FROM_SIDE_MENU,
+                    false,
+                    true
+                );
+
+                final BotWebViewSheet sheet = new BotWebViewSheet(activity, getResourceProvider());
+                sheet.setNeedsContext(false);
+                sheet.setDefaultFullsize(true);
+                sheet.setParentActivity(activity);
+                sheet.requestWebView(fragment, props);
+                sheet.setOnDismissListener(dialog -> {
+                    if (serviceTabs != null) {
+                        for (GlassTabView tab : serviceTabs) {
+                            tab.setSelected(false, true);
+                        }
+                    }
+                });
+                sheet.show();
+            });
+        });
     }
 
     public void setGestureSelectedOverride(float animatedPosition, boolean allow) {
