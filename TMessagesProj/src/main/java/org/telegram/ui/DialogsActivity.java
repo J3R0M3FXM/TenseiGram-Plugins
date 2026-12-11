@@ -13784,6 +13784,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private void showItemOptions() {
         ItemOptions io = ItemOptions.makeOptions(this, optionsItem);
+        if (communityId == 0 && !isArchive() && !onlySelect) {
+            io.add(R.drawable.msg_contacts, getString(R.string.Contacts), () -> {
+                Bundle args = new Bundle();
+                args.putBoolean("needPhonebook", true);
+                presentFragment(new ContactsActivity(args));
+            });
+        }
         if (com.exteragram.messenger.plugins.PluginMenus.has("main_menu")) {
             io.add(R.drawable.ic_tensei_gear, "Plugin actions", () -> com.exteragram.messenger.plugins.PluginMenus.show(this, "main_menu", com.exteragram.messenger.plugins.PluginMenus.context(this)));
         }

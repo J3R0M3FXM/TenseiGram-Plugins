@@ -99,7 +99,8 @@ public class PrimeServiceActivity extends BaseFragment {
         web.setDelegate(new PrimeDelegate());
         FrameLayout.LayoutParams body = LayoutHelper.createFrame(-1, -1);
         body.topMargin = AndroidUtilities.statusBarHeight;
-        body.bottomMargin = AndroidUtilities.dp(SERVICE_FOOTER_HEIGHT_DP) + AndroidUtilities.navigationBarHeight;
+        body.bottomMargin = AndroidUtilities.navigationBarHeight
+                + (MODE_ADMIN.equals(mode) ? AndroidUtilities.dp(SERVICE_FOOTER_HEIGHT_DP) : 0);
         root.addView(web, body);
         status = new TextView(context);
         status.setGravity(Gravity.CENTER);
@@ -112,8 +113,10 @@ public class PrimeServiceActivity extends BaseFragment {
         FrameLayout dock = new FrameLayout(context);
         dock.setBackgroundColor(card);
         dock.setPadding(0, 0, 0, AndroidUtilities.navigationBarHeight);
-        dock.addView(buildFooter(context), LayoutHelper.createFrame(-1, SERVICE_FOOTER_HEIGHT_DP, Gravity.TOP));
-        root.addView(dock, LayoutHelper.createFrame(-1, SERVICE_FOOTER_HEIGHT_DP + AndroidUtilities.navigationBarHeight / AndroidUtilities.density, Gravity.BOTTOM));
+        if (MODE_ADMIN.equals(mode)) {
+            dock.addView(buildFooter(context), LayoutHelper.createFrame(-1, SERVICE_FOOTER_HEIGHT_DP, Gravity.TOP));
+            root.addView(dock, LayoutHelper.createFrame(-1, SERVICE_FOOTER_HEIGHT_DP + AndroidUtilities.navigationBarHeight / AndroidUtilities.density, Gravity.BOTTOM));
+        } // Shop owns its six navigation buttons; never stack the OneGram dock below it.
         fragmentView = root;
         connect();
         return root;
@@ -259,16 +262,14 @@ public class PrimeServiceActivity extends BaseFragment {
 
         GlassTabView[] tabs = new GlassTabView[] {
                 GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats),
-                GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts),
                 GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.SETTINGS, R.string.Settings),
                 GlassTabView.createAvatar(context, null, super.getCurrentAccount(), R.string.MainTabsProfile),
-                GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.GIFT, R.string.MainTabsShopfront),
-                GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.WALLET, R.string.MainTabsAdmin)
+                GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.WALLET, R.string.MainTabsAdmin),
+                GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.GIFT, R.string.MainTabsShopfront)
         };
         for (int i = 0; i < tabs.length; i++) {
             final int index = i;
-            tabs[i].setSelected((index == 4 && MODE_SHOP.equals(mode))
-                    || (index == 5 && MODE_ADMIN.equals(mode)), false);
+            tabs[i].setSelected(index == 3, false);
             tabs[i].setOnClickListener(v -> onFooterTabClick(index));
             footer.addView(tabs[i], new LinearLayout.LayoutParams(0, -1, 1f));
         }
@@ -278,9 +279,7 @@ public class PrimeServiceActivity extends BaseFragment {
     private void onFooterTabClick(int index) {
         if (index == 4) {
             switchServiceMode(MODE_SHOP);
-        } else if (index == 5) {
-            switchServiceMode(MODE_ADMIN);
-        } else {
+        } else if (index != 3) {
             returnToMainTab(index);
         }
     }
