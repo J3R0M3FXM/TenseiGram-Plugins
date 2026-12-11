@@ -284,7 +284,7 @@ public class PrimeServiceActivity extends BaseFragment {
         Context parent = getParentActivity();
         if (parent instanceof LaunchActivity) {
             LaunchActivity launch = (LaunchActivity) parent;
-            java.util.ArrayList<BaseFragment> stack = launch.getActionBarLayout().getFragmentStack();
+            java.util.List<BaseFragment> stack = launch.getActionBarLayout().getFragmentStack();
             for (int i = stack.size() - 1; i >= 0; i--) {
                 BaseFragment fragment = stack.get(i);
                 if (fragment instanceof MainTabsActivity) {
