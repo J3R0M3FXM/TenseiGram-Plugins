@@ -209,7 +209,7 @@ public class PrimeServiceActivity extends BaseFragment {
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
         FrameLayout.LayoutParams scrollLp = LayoutHelper.createFrame(-1, -1);
-        scrollLp.bottomMargin = AndroidUtilities.dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS)
+        scrollLp.bottomMargin = AndroidUtilities.dp(SERVICE_FOOTER_HEIGHT_DP)
                 + AndroidUtilities.navigationBarHeight;
         root.addView(scroll, scrollLp);
 
@@ -226,11 +226,11 @@ public class PrimeServiceActivity extends BaseFragment {
         body.setOrientation(LinearLayout.VERTICAL);
         content.addView(body, margin(-1, -2, 0, 0, 0, 0));
 
-        FrameLayout.LayoutParams footerLp = LayoutHelper.createFrame(
-                Math.min(328 + DialogsActivity.MAIN_TABS_MARGIN * 2, AndroidUtilities.displaySize.x / AndroidUtilities.density - 24),
-                SERVICE_FOOTER_HEIGHT_DP, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        footerLp.bottomMargin = AndroidUtilities.navigationBarHeight + AndroidUtilities.dp(DialogsActivity.MAIN_TABS_MARGIN);
-        root.addView(buildFooter(context), footerLp);
+        FrameLayout footerDock = new FrameLayout(context);
+        footerDock.setBackgroundColor(card);
+        footerDock.setPadding(0, 0, 0, AndroidUtilities.navigationBarHeight);
+        footerDock.addView(buildFooter(context), LayoutHelper.createFrame(-1, SERVICE_FOOTER_HEIGHT_DP, Gravity.TOP));
+        root.addView(footerDock, LayoutHelper.createFrame(-1, SERVICE_FOOTER_HEIGHT_DP + AndroidUtilities.navigationBarHeight / AndroidUtilities.density, Gravity.BOTTOM));
 
         String pending = pendingAuthCode;
         pendingAuthCode = null;
@@ -262,8 +262,8 @@ public class PrimeServiceActivity extends BaseFragment {
         footer.setOrientation(LinearLayout.HORIZONTAL);
         footer.setGravity(Gravity.CENTER_VERTICAL);
         footer.setPadding(AndroidUtilities.dp(4), 0, AndroidUtilities.dp(4), 0);
-        footer.setBackground(cardBackground(28));
-        footer.setElevation(AndroidUtilities.dp(6));
+        footer.setBackgroundColor(card);
+        footer.setElevation(0);
 
         GlassTabView[] tabs = new GlassTabView[] {
                 GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats),
