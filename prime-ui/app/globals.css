@@ -3033,3 +3033,11 @@ html, body { background-color: #020617 !important; }
 .prime-store-clock { min-width: 0; flex: 1; text-align: right; }
 /* Fit the clock and ordering status together inside the existing portrait header. */
 #mobile-portrait-viewport .prime-store-clock .prime-live-clock { height: 16px; min-height: 16px; }
+
+/* Fit the full proprietary notice to the available portrait width. */
+#system-wide-proprietary-footer .prime-system-footer__text {
+  font-size:var(--prime-footer-font-size,12px)!important;
+  line-height:1.1!important;letter-spacing:0!important;
+  white-space:nowrap!important;text-overflow:clip!important;
+  padding-inline:6px!important;box-sizing:border-box!important;
+}
