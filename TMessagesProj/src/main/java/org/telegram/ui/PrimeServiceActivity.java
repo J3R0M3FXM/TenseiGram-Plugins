@@ -59,7 +59,7 @@ public class PrimeServiceActivity extends BaseFragment {
         return true;
     }
 
-    @Override protected ActionBar createActionBar(Context context) {
+    @Override public ActionBar createActionBar(Context context) {
         ActionBar bar = super.createActionBar(context);
         bar.setAddToContainer(false);
         bar.setVisibility(View.GONE);
