@@ -13,6 +13,45 @@ public class TL_update {
 
     }
 
+    /**
+     * Messages delivered through a connected business bot are still regular
+     * account updates.  Keep this constructor in the legacy Java decoder even
+     * though the generated model rules do not expose bot-only update types;
+     * otherwise the first such network update aborts the whole update batch
+     * with "can't parse magic 9ddb347c".
+     */
+    public static class TL_updateBotNewBusinessMessage extends TLRPC.Update {
+        public static final int constructor = 0x9ddb347c;
+
+        public int flags;
+        public String connection_id;
+        public TLRPC.Message message;
+        public TLRPC.Message reply_to_message;
+        public int qts;
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            flags = stream.readInt32(exception);
+            connection_id = stream.readString(exception);
+            message = TLRPC.Message.TLdeserialize(stream, stream.readInt32(exception), exception);
+            if (hasFlag(flags, FLAG_0)) {
+                reply_to_message = TLRPC.Message.TLdeserialize(stream, stream.readInt32(exception), exception);
+            }
+            qts = stream.readInt32(exception);
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            flags = setFlag(flags, FLAG_0, reply_to_message != null);
+            stream.writeInt32(flags);
+            stream.writeString(connection_id);
+            message.serializeToStream(stream);
+            if (hasFlag(flags, FLAG_0)) {
+                reply_to_message.serializeToStream(stream);
+            }
+            stream.writeInt32(qts);
+        }
+    }
+
     public static class TL_updateStarsRevenueStatus extends TLRPC.Update {
         public static final int constructor = 0xa584b019;
 

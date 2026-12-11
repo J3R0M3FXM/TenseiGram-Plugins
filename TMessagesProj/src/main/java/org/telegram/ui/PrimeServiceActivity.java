@@ -11,6 +11,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -77,6 +78,9 @@ public class PrimeServiceActivity extends BaseFragment {
     private int subtitleColor;
     private int accent;
     private int divider;
+    private int success;
+    private int warning;
+    private boolean dark;
     private boolean authInFlight;
     private boolean serviceLoading;
     private boolean runtimeLinkInFlight;
@@ -89,6 +93,11 @@ public class PrimeServiceActivity extends BaseFragment {
         if (!MODE_ADMIN.equals(mode)) {
             mode = MODE_SHOP;
         }
+    }
+
+    @Override
+    public boolean isLightStatusBar() {
+        return !TenseiTheme.isDark(getParentActivity());
     }
 
     public static boolean handleAuthIntent(Intent intent) {
@@ -148,17 +157,11 @@ public class PrimeServiceActivity extends BaseFragment {
     public ActionBar createActionBar(Context context) {
         ActionBar bar = super.createActionBar(context);
         if (bar != null) {
-            bar.setBackButtonImage(R.drawable.ic_ab_back);
-            bar.setTitle(MODE_ADMIN.equals(mode) ? "PRIME Admin" : "PRIME Shop");
-            bar.setAllowOverlayTitle(false);
-            bar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
-                @Override
-                public void onItemClick(int id) {
-                    if (id == -1) {
-                        finishFragment();
-                    }
-                }
-            });
+            // Prime is opened from OneGram's bottom navigation.  Use the same
+            // edge-to-edge native surface as the other custom screens instead
+            // of adding a second Telegram-style toolbar above it.
+            bar.setAddToContainer(false);
+            bar.setVisibility(View.GONE);
         }
         return bar;
     }
@@ -167,12 +170,15 @@ public class PrimeServiceActivity extends BaseFragment {
     public View createView(Context context) {
         active = this;
         preferences = ApplicationLoader.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        dark = TenseiTheme.isDark(context);
         background = TenseiTheme.getBgColor(context);
         card = TenseiTheme.getCardColor(context);
         titleColor = TenseiTheme.getTitleColor(context);
         subtitleColor = TenseiTheme.getSubtitleColor(context);
         accent = TenseiTheme.getSwitchTrackChecked(context);
         divider = TenseiTheme.getDividerColor(context);
+        success = dark ? 0xff4bd28b : 0xff16845b;
+        warning = dark ? 0xffffc56b : 0xffa56600;
 
         FrameLayout root = new FrameLayout(context);
         root.setBackgroundColor(background);
@@ -183,30 +189,12 @@ public class PrimeServiceActivity extends BaseFragment {
 
         content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(14), AndroidUtilities.dp(16), AndroidUtilities.dp(32));
+        content.setPadding(AndroidUtilities.dp(14), AndroidUtilities.statusBarHeight + AndroidUtilities.dp(6),
+                AndroidUtilities.dp(14), AndroidUtilities.dp(32));
         scroll.addView(content, new FrameLayout.LayoutParams(-1, -2));
 
-        TextView eyebrow = text(context, "PRIME SERVICE", 11, accent, true);
-        eyebrow.setLetterSpacing(.14f);
-        content.addView(eyebrow, margin(-1, -2, 0, 0, 0, 6));
-
-        TextView heading = text(context, MODE_ADMIN.equals(mode) ? "Admin workspace" : "Shopfront", 27, titleColor, true);
-        content.addView(heading, margin(-1, -2, 0, 0, 0, 3));
-
-        TextView description = text(context,
-                MODE_ADMIN.equals(mode)
-                        ? "Native PRIME controls inside OneGram."
-                        : "Browse the PRIME catalogue from a native OneGram screen.",
-                14, subtitleColor, false);
-        content.addView(description, margin(-1, -2, 0, 0, 0, 16));
-
-        stateText = text(context, "", 14, subtitleColor, false);
-        stateText.setGravity(Gravity.CENTER);
-        content.addView(stateText, margin(-1, -2, 0, 0, 0, 8));
-
-        actionText = action(context, "", accent);
-        content.addView(actionText, margin(-1, AndroidUtilities.dp(48), 0, 0, 0, 12));
-        actionText.setVisibility(View.GONE);
+        content.addView(buildHeader(context), margin(-1, -2, 0, 0, 0, 12));
+        content.addView(buildHero(context), margin(-1, -2, 0, 0, 0, 14));
 
         body = new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -230,6 +218,94 @@ public class PrimeServiceActivity extends BaseFragment {
             loadOrAuthenticate();
         }
         return root;
+    }
+
+    private View buildHeader(Context context) {
+        LinearLayout row = new LinearLayout(context);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        FrameLayout back = new FrameLayout(context);
+        back.setBackground(Theme.createSimpleSelectorCircleDrawable(AndroidUtilities.dp(42),
+                TenseiTheme.getIconBgColor(context), dark ? 0x24ffffff : 0x18000000));
+        back.setClickable(true);
+        back.setOnClickListener(v -> finishFragment());
+        ImageView backIcon = new ImageView(context);
+        backIcon.setImageResource(R.drawable.ic_ab_back);
+        backIcon.setColorFilter(titleColor);
+        back.addView(backIcon, LayoutHelper.createFrame(22, 22, Gravity.CENTER));
+        row.addView(back, new LinearLayout.LayoutParams(AndroidUtilities.dp(42), AndroidUtilities.dp(42)));
+
+        LinearLayout titles = new LinearLayout(context);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        TextView title = text(context, MODE_ADMIN.equals(mode) ? "PRIME Admin" : "PRIME Shop", 22, titleColor, true);
+        TextView subtitle = text(context, "Native OneGram service", 12, subtitleColor, false);
+        titles.addView(title);
+        titles.addView(subtitle, margin(-1, -2, 0, AndroidUtilities.dp(1), 0, 0));
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, -2, 1f);
+        titleLp.leftMargin = AndroidUtilities.dp(11);
+        row.addView(titles, titleLp);
+
+        TextView modeBadge = text(context, MODE_ADMIN.equals(mode) ? "ADMIN" : "SHOP", 10, accent, true);
+        modeBadge.setGravity(Gravity.CENTER);
+        modeBadge.setLetterSpacing(.08f);
+        modeBadge.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(7), AndroidUtilities.dp(10), AndroidUtilities.dp(7));
+        modeBadge.setBackground(round(withAlpha(accent, dark ? 42 : 24), AndroidUtilities.dp(10), 0));
+        row.addView(modeBadge, new LinearLayout.LayoutParams(-2, -2));
+
+        TextView refresh = text(context, "↻", 25, titleColor, false);
+        refresh.setGravity(Gravity.CENTER);
+        refresh.setBackground(Theme.createSimpleSelectorCircleDrawable(AndroidUtilities.dp(42),
+                TenseiTheme.getIconBgColor(context), dark ? 0x24ffffff : 0x18000000));
+        refresh.setClickable(true);
+        refresh.setOnClickListener(v -> reload());
+        LinearLayout.LayoutParams refreshLp = new LinearLayout.LayoutParams(AndroidUtilities.dp(42), AndroidUtilities.dp(42));
+        refreshLp.leftMargin = AndroidUtilities.dp(7);
+        row.addView(refresh, refreshLp);
+        return row;
+    }
+
+    private View buildHero(Context context) {
+        LinearLayout hero = new LinearLayout(context);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(18), AndroidUtilities.dp(18), AndroidUtilities.dp(16));
+        GradientDrawable heroBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{dark ? 0xff172844 : 0xffe9f0ff, dark ? 0xff111722 : 0xffffffff});
+        heroBg.setCornerRadius(AndroidUtilities.dp(24));
+        heroBg.setStroke(AndroidUtilities.dp(1), dark ? 0xff2a3b59 : 0xffdce6fa);
+        hero.setBackground(heroBg);
+
+        TextView eyebrow = text(context, "PRIME  •  NATIVE", 10, dark ? 0xffa9c7ff : accent, true);
+        eyebrow.setLetterSpacing(.12f);
+        hero.addView(eyebrow, margin(-1, -2, 0, 0, 0, 8));
+
+        TextView heading = text(context, MODE_ADMIN.equals(mode) ? "Operations, at a glance" : "Your PRIME catalogue",
+                25, titleColor, true);
+        hero.addView(heading, margin(-1, -2, 0, 0, 0, 4));
+        hero.addView(text(context, MODE_ADMIN.equals(mode)
+                        ? "Review products, orders and gateway health without leaving OneGram."
+                        : "Browse live products and stock in a clean native view.",
+                13, subtitleColor, false), margin(-1, -2, 0, 0, 0, 15));
+
+        LinearLayout status = new LinearLayout(context);
+        status.setGravity(Gravity.CENTER_VERTICAL);
+        TextView dot = text(context, "●", 13, accent, true);
+        status.addView(dot, new LinearLayout.LayoutParams(AndroidUtilities.dp(18), -2));
+        stateText = text(context, "", 13, subtitleColor, true);
+        status.addView(stateText, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView live = text(context, "LIVE", 10, success, true);
+        live.setGravity(Gravity.CENTER);
+        live.setLetterSpacing(.08f);
+        live.setPadding(AndroidUtilities.dp(9), AndroidUtilities.dp(5), AndroidUtilities.dp(9), AndroidUtilities.dp(5));
+        live.setBackground(round(withAlpha(success, dark ? 42 : 24), AndroidUtilities.dp(9), 0));
+        status.addView(live, new LinearLayout.LayoutParams(-2, -2));
+        hero.addView(status, margin(-1, -2, 0, 0, 0, 0));
+
+        actionText = action(context, "", accent);
+        actionText.setMinHeight(AndroidUtilities.dp(44));
+        actionText.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(10), AndroidUtilities.dp(16), AndroidUtilities.dp(10));
+        hero.addView(actionText, margin(-1, -2, 0, AndroidUtilities.dp(14), 0, 0));
+        actionText.setVisibility(View.GONE);
+        return hero;
     }
 
     private void loadOrAuthenticate() {
@@ -492,8 +568,7 @@ public class PrimeServiceActivity extends BaseFragment {
         body.removeAllViews();
         setState("Connected to PRIME", false, null);
         if (stateText != null) {
-            stateText.setTextColor(accent);
-            stateText.setPadding(0, 0, 0, AndroidUtilities.dp(12));
+            stateText.setTextColor(success);
         }
         if (MODE_ADMIN.equals(mode)) {
             renderAdmin(catalog, orders, queue);
@@ -505,8 +580,8 @@ public class PrimeServiceActivity extends BaseFragment {
     private void renderShop(Object catalog, Object queue) {
         JSONArray products = catalog instanceof JSONArray ? (JSONArray) catalog : new JSONArray();
         JSONObject q = queue instanceof JSONObject ? (JSONObject) queue : new JSONObject();
-        addMetricRow("Available products", String.valueOf(products.length()), "Orders in queue", String.valueOf(q.optInt("ordersInQueue", 0)));
-        addSection("Catalogue");
+        addMetricRow("Products", String.valueOf(products.length()), "In queue", String.valueOf(q.optInt("ordersInQueue", 0)));
+        addSection("Live catalogue", products.length() + " products available now");
         if (products.length() == 0) {
             addEmpty("No active products are available right now.");
             return;
@@ -525,11 +600,11 @@ public class PrimeServiceActivity extends BaseFragment {
         JSONObject q = queue instanceof JSONObject ? (JSONObject) queue : new JSONObject();
         addMetricRow("Products", String.valueOf(products.length()), "Orders", String.valueOf(orderRows.length()));
         addMetricRow("Queue", String.valueOf(q.optInt("ordersInQueue", 0)), "Processing", String.valueOf(q.optInt("ordersInProcessing", 0)));
-        addSection("Operations");
-        addNativeCard("Catalogue", "Manage PRIME products and stock", v -> reload());
-        addNativeCard("Orders", "Review live orders and payment state", v -> reload());
+        addSection("Quick actions", "Native controls for the PRIME workspace");
+        addOperationRow("Catalogue", "Products & stock", "▦", v -> reload(),
+                "Orders", "Payment state", "≡", v -> reload());
         addNativeCard("Native connection", "Verified gateway session is active", null);
-        addSection("Recent orders");
+        addSection("Recent orders", Math.min(orderRows.length(), 8) + " latest records");
         if (orderRows.length() == 0) {
             addEmpty("No orders are waiting for review.");
         } else {
@@ -538,7 +613,7 @@ public class PrimeServiceActivity extends BaseFragment {
                 if (order == null) continue;
                 String number = order.optString("orderNumber", order.optString("id", "Order"));
                 String status = order.optString("status", "Pending");
-                addNativeCard(number, status, null);
+                addOrderCard(number, status);
             }
         }
     }
@@ -548,7 +623,40 @@ public class PrimeServiceActivity extends BaseFragment {
         String category = product.optString("category", "PRIME");
         double price = product.optDouble("price", 0);
         int stock = product.optInt("stock", 0);
-        addNativeCard(name, category + "  ·  " + money(price) + "  ·  " + stock + " in stock", null);
+        Context context = getParentActivity();
+        LinearLayout box = surface(context, 18);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(13), AndroidUtilities.dp(14), AndroidUtilities.dp(13));
+
+        TextView icon = text(context, category.length() > 0 ? category.substring(0, 1).toUpperCase(Locale.US) : "P",
+                16, Color.WHITE, true);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(round(accent, AndroidUtilities.dp(14), 0));
+        box.addView(icon, new LinearLayout.LayoutParams(AndroidUtilities.dp(42), AndroidUtilities.dp(42)));
+
+        LinearLayout details = new LinearLayout(context);
+        details.setOrientation(LinearLayout.VERTICAL);
+        details.setPadding(AndroidUtilities.dp(11), 0, AndroidUtilities.dp(8), 0);
+        details.addView(text(context, name, 15, titleColor, true));
+        TextView categoryView = text(context, category.toUpperCase(Locale.US), 10, accent, true);
+        categoryView.setLetterSpacing(.06f);
+        details.addView(categoryView, margin(-1, -2, 0, AndroidUtilities.dp(3), 0, 1));
+        TextView stockView = text(context, stock + " in stock", 12, stock > 0 ? subtitleColor : warning, false);
+        details.addView(stockView);
+        box.addView(details, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        LinearLayout priceBox = new LinearLayout(context);
+        priceBox.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+        priceBox.setOrientation(LinearLayout.VERTICAL);
+        TextView priceView = text(context, money(price), 14, titleColor, true);
+        priceView.setGravity(Gravity.RIGHT);
+        priceBox.addView(priceView);
+        TextView arrow = text(context, "›", 22, subtitleColor, false);
+        arrow.setGravity(Gravity.RIGHT);
+        priceBox.addView(arrow);
+        box.addView(priceBox, new LinearLayout.LayoutParams(AndroidUtilities.dp(82), -2));
+        body.addView(box, margin(-1, -2, 0, 0, 0, 8));
     }
 
     private void addMetricRow(String leftTitle, String leftValue, String rightTitle, String rightValue) {
@@ -562,20 +670,38 @@ public class PrimeServiceActivity extends BaseFragment {
     }
 
     private View metric(String title, String value) {
+        FrameLayout frame = new FrameLayout(getParentActivity());
+        frame.setBackground(cardBackground(18));
+        View stripe = new View(getParentActivity());
+        stripe.setBackground(round(accent, AndroidUtilities.dp(3), 0));
+        frame.addView(stripe, new FrameLayout.LayoutParams(AndroidUtilities.dp(34), AndroidUtilities.dp(3), Gravity.TOP | Gravity.LEFT));
         LinearLayout box = new LinearLayout(getParentActivity());
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(12), AndroidUtilities.dp(14), AndroidUtilities.dp(12));
-        box.setBackground(round(card, AndroidUtilities.dp(16), 0));
-        TextView number = text(getParentActivity(), value, 23, titleColor, true);
+        TextView number = text(getParentActivity(), value, 24, titleColor, true);
         TextView label = text(getParentActivity(), title, 12, subtitleColor, false);
         box.addView(number);
         box.addView(label);
-        return box;
+        frame.addView(box, new FrameLayout.LayoutParams(-1, -2));
+        return frame;
     }
 
     private void addSection(String label) {
-        TextView section = text(getParentActivity(), label, 15, titleColor, true);
-        body.addView(section, margin(-1, -2, 0, 0, AndroidUtilities.dp(4), 7));
+        addSection(label, "");
+    }
+
+    private void addSection(String label, String detail) {
+        LinearLayout row = new LinearLayout(getParentActivity());
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView section = text(getParentActivity(), label.toUpperCase(Locale.US), 12, accent, true);
+        section.setLetterSpacing(.08f);
+        row.addView(section, new LinearLayout.LayoutParams(0, -2, 1f));
+        if (!TextUtils.isEmpty(detail)) {
+            TextView hint = text(getParentActivity(), detail, 11, subtitleColor, false);
+            hint.setGravity(Gravity.RIGHT);
+            row.addView(hint, new LinearLayout.LayoutParams(-2, -2));
+        }
+        body.addView(row, margin(-1, -2, 0, AndroidUtilities.dp(8), 0, 7));
     }
 
     private void addEmpty(String value) {
@@ -583,21 +709,89 @@ public class PrimeServiceActivity extends BaseFragment {
     }
 
     private void addNativeCard(String title, String subtitle, View.OnClickListener listener) {
-        LinearLayout box = new LinearLayout(getParentActivity());
+        Context context = getParentActivity();
+        LinearLayout box = surface(context, 18);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(AndroidUtilities.dp(15), AndroidUtilities.dp(13), AndroidUtilities.dp(15), AndroidUtilities.dp(13));
-        box.setBackground(round(card, AndroidUtilities.dp(16), 0));
         if (listener != null) {
             box.setClickable(true);
             box.setFocusable(true);
-            box.setBackground(Theme.getSelectorDrawable(false));
             box.setOnClickListener(listener);
         }
-        box.addView(text(getParentActivity(), title, 15, titleColor, true));
+        LinearLayout titleRow = new LinearLayout(context);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        titleRow.addView(text(context, title, 15, titleColor, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        if (listener != null) titleRow.addView(text(context, "›", 23, subtitleColor, false));
+        box.addView(titleRow);
         if (!TextUtils.isEmpty(subtitle)) {
-            box.addView(text(getParentActivity(), subtitle, 12, subtitleColor, false));
+            box.addView(text(context, subtitle, 12, subtitleColor, false));
         }
         body.addView(box, margin(-1, -2, 0, 0, 0, 8));
+    }
+
+    private void addOperationRow(String leftTitle, String leftSubtitle, String leftIcon, View.OnClickListener leftClick,
+                                 String rightTitle, String rightSubtitle, String rightIcon, View.OnClickListener rightClick) {
+        Context context = getParentActivity();
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.addView(operationCard(context, leftTitle, leftSubtitle, leftIcon, leftClick), new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0, -2, 1f);
+        right.leftMargin = AndroidUtilities.dp(8);
+        row.addView(operationCard(context, rightTitle, rightSubtitle, rightIcon, rightClick), right);
+        body.addView(row, margin(-1, -2, 0, 0, 0, 8));
+    }
+
+    private View operationCard(Context context, String title, String subtitle, String icon, View.OnClickListener listener) {
+        LinearLayout box = surface(context, 18);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(AndroidUtilities.dp(13), AndroidUtilities.dp(13), AndroidUtilities.dp(13), AndroidUtilities.dp(13));
+        box.setClickable(true);
+        box.setFocusable(true);
+        box.setOnClickListener(listener);
+        TextView mark = text(context, icon, 18, accent, true);
+        mark.setGravity(Gravity.CENTER);
+        mark.setBackground(round(withAlpha(accent, dark ? 42 : 24), AndroidUtilities.dp(11), 0));
+        box.addView(mark, new LinearLayout.LayoutParams(AndroidUtilities.dp(34), AndroidUtilities.dp(34)));
+        box.addView(text(context, title, 14, titleColor, true), margin(-1, -2, 0, AndroidUtilities.dp(10), 0, 2));
+        box.addView(text(context, subtitle, 11, subtitleColor, false));
+        return box;
+    }
+
+    private void addOrderCard(String number, String status) {
+        Context context = getParentActivity();
+        LinearLayout box = surface(context, 17);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(12), AndroidUtilities.dp(14), AndroidUtilities.dp(12));
+        LinearLayout textBox = new LinearLayout(context);
+        textBox.setOrientation(LinearLayout.VERTICAL);
+        textBox.addView(text(context, number, 14, titleColor, true));
+        textBox.addView(text(context, "PRIME order", 11, subtitleColor, false));
+        box.addView(textBox, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView statusView = text(context, status, 10, statusColor(status), true);
+        statusView.setGravity(Gravity.CENTER);
+        statusView.setPadding(AndroidUtilities.dp(9), AndroidUtilities.dp(6), AndroidUtilities.dp(9), AndroidUtilities.dp(6));
+        statusView.setBackground(round(withAlpha(statusColor(status), dark ? 42 : 24), AndroidUtilities.dp(9), 0));
+        box.addView(statusView, new LinearLayout.LayoutParams(-2, -2));
+        body.addView(box, margin(-1, -2, 0, 0, 0, 7));
+    }
+
+    private LinearLayout surface(Context context, int radiusDp) {
+        LinearLayout box = new LinearLayout(context);
+        box.setBackground(cardBackground(radiusDp));
+        return box;
+    }
+
+    private GradientDrawable cardBackground(int radiusDp) {
+        GradientDrawable drawable = round(card, AndroidUtilities.dp(radiusDp), 0);
+        drawable.setStroke(AndroidUtilities.dp(1), dark ? 0xff263142 : 0x10000000);
+        return drawable;
+    }
+
+    private int statusColor(String status) {
+        String value = status == null ? "" : status.toLowerCase(Locale.US);
+        if (value.contains("complete") || value.contains("paid") || value.contains("process")) return success;
+        if (value.contains("cancel") || value.contains("reject") || value.contains("fail")) return dark ? 0xffff7d86 : 0xffc63e4d;
+        return warning;
     }
 
     private void reload() {
@@ -650,6 +844,10 @@ public class PrimeServiceActivity extends BaseFragment {
         drawable.setCornerRadius(radius);
         if (stroke > 0) drawable.setStroke(stroke, 0x22000000);
         return drawable;
+    }
+
+    private static int withAlpha(int color, int alpha) {
+        return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color));
     }
 
     private static String money(double value) {
