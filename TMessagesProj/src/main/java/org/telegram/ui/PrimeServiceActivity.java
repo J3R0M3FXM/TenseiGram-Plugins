@@ -26,6 +26,7 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.glass.GlassTabView;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -59,6 +60,7 @@ public class PrimeServiceActivity extends BaseFragment {
     private static final String PENDING_AUTH = "pending_auth_code";
     private static final String PENDING_RUNTIME_CHECK = "pending_runtime_check";
     private static final Pattern AUTH_CODE = Pattern.compile("^[a-fA-F0-9]{32}$");
+    private static final int SERVICE_FOOTER_HEIGHT_DP = 76;
 
     private static PrimeServiceActivity active;
     private static String pendingAuthCode;
@@ -185,7 +187,10 @@ public class PrimeServiceActivity extends BaseFragment {
         ScrollView scroll = new ScrollView(context);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
-        root.addView(scroll, LayoutHelper.createFrame(-1, -1));
+        FrameLayout.LayoutParams scrollLp = LayoutHelper.createFrame(-1, -1);
+        scrollLp.bottomMargin = AndroidUtilities.dp(SERVICE_FOOTER_HEIGHT_DP + 10)
+                + AndroidUtilities.navigationBarHeight;
+        root.addView(scroll, scrollLp);
 
         content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -199,6 +204,11 @@ public class PrimeServiceActivity extends BaseFragment {
         body = new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);
         content.addView(body, margin(-1, -2, 0, 0, 0, 0));
+
+        FrameLayout.LayoutParams footerLp = LayoutHelper.createFrame(-1,
+                SERVICE_FOOTER_HEIGHT_DP, Gravity.BOTTOM);
+        footerLp.bottomMargin = AndroidUtilities.navigationBarHeight;
+        root.addView(buildFooter(context), footerLp);
 
         String pending = pendingAuthCode;
         pendingAuthCode = null;
@@ -218,6 +228,74 @@ public class PrimeServiceActivity extends BaseFragment {
             loadOrAuthenticate();
         }
         return root;
+    }
+
+    /**
+     * Keep navigation attached to the screen footer while the service content
+     * scrolls above it. The same native tab controls are used as the main
+     * OneGram navigation, so Shop and Admin do not turn into a separate app.
+     */
+    private View buildFooter(Context context) {
+        LinearLayout footer = new LinearLayout(context);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        footer.setPadding(AndroidUtilities.dp(5), AndroidUtilities.dp(5), AndroidUtilities.dp(5), AndroidUtilities.dp(5));
+        footer.setBackground(cardBackground(30));
+        footer.setElevation(AndroidUtilities.dp(6));
+
+        GlassTabView[] tabs = new GlassTabView[] {
+                GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats),
+                GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts),
+                GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.SETTINGS, R.string.Settings),
+                GlassTabView.createAvatar(context, null, super.getCurrentAccount(), R.string.MainTabsProfile),
+                GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.GIFT, R.string.MainTabsShopfront),
+                GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.WALLET, R.string.MainTabsAdmin)
+        };
+        for (int i = 0; i < tabs.length; i++) {
+            final int index = i;
+            tabs[i].setSelected((index == 4 && MODE_SHOP.equals(mode))
+                    || (index == 5 && MODE_ADMIN.equals(mode)), false);
+            tabs[i].setOnClickListener(v -> onFooterTabClick(index));
+            footer.addView(tabs[i], new LinearLayout.LayoutParams(0, -1, 1f));
+        }
+        return footer;
+    }
+
+    private void onFooterTabClick(int index) {
+        if (index == 4) {
+            switchServiceMode(MODE_SHOP);
+        } else if (index == 5) {
+            switchServiceMode(MODE_ADMIN);
+        } else {
+            returnToMainTab(index);
+        }
+    }
+
+    private void switchServiceMode(String targetMode) {
+        if (targetMode.equals(mode)) {
+            return;
+        }
+        Bundle args = new Bundle();
+        args.putString(ARG_MODE, targetMode);
+        presentFragment(new PrimeServiceActivity(args), true);
+    }
+
+    private void returnToMainTab(int position) {
+        Context parent = getParentActivity();
+        if (parent instanceof LaunchActivity) {
+            LaunchActivity launch = (LaunchActivity) parent;
+            java.util.ArrayList<BaseFragment> stack = launch.getActionBarLayout().getFragmentStack();
+            for (int i = stack.size() - 1; i >= 0; i--) {
+                BaseFragment fragment = stack.get(i);
+                if (fragment instanceof MainTabsActivity) {
+                    MainTabsActivity main = (MainTabsActivity) fragment;
+                    finishFragment();
+                    AndroidUtilities.runOnUIThread(() -> main.selectMainTabFromService(position), 220);
+                    return;
+                }
+            }
+        }
+        finishFragment();
     }
 
     private View buildHeader(Context context) {

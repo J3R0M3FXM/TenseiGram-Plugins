@@ -1003,6 +1003,18 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
+    /**
+     * Lets a native service screen return to one of the real main tabs without
+     * rebuilding the activity or opening a browser-style surface.
+     */
+    public void selectMainTabFromService(int position) {
+        if (viewPager == null || position < 0 || position >= TABS_COUNT) {
+            return;
+        }
+        selectTab(position, true);
+        viewPager.scrollToPosition(position);
+    }
+
     private void openPrimeService(String startParam, GlassTabView selectedTab) {
         BaseFragment current = getCurrentVisibleFragment();
         if (current instanceof PrimeServiceActivity) {

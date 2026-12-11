@@ -28,10 +28,10 @@
         <item name="android:navigationBarColor">#000000</item>
         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
         <item name="android:forceDarkAllowed">false</item>
-        <!-- The system splash must use the same adaptive OneGram icon as the launcher.
-             The larger lockup is drawn by OneGramSplash after the system exit animation. -->
-        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">@color/onegram_launcher_background</item>
+        <!-- Keep the Android 12 system hand-off blank. OneGramSplash draws the
+             single branded animation and wordmark after this hand-off. -->
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/onegram_splash_system_icon</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
         <item name="android:windowSplashScreenAnimationDuration">@integer/splash_screen_duration</item>
         <item name="android:windowSplashScreenBackground">@color/onegram_splash_background</item>
     </style>
