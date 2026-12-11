@@ -39,6 +39,8 @@ public class PrimeServiceActivity extends BaseFragment {
     private int card;
     private BotWebViewContainer web;
     private TextView status;
+    private FrameLayout dock;
+    private boolean splashVisible = true;
     private PrimeAppAssets assets;
     private long botId, queryId;
     private int requestId, generation;
@@ -91,6 +93,24 @@ public class PrimeServiceActivity extends BaseFragment {
             @Override protected void onErrorShown(boolean shown, int code, String description) {
                 if (shown) AndroidUtilities.runOnUIThread(() -> fail());
             }
+            @Override protected String bundledAppHtml() {
+                try { return assets.readIndex(); }
+                catch (Exception error) {
+                    AndroidUtilities.runOnUIThread(() -> fail());
+                    return "<!doctype html><html><body>PRIME UI bundle unavailable. Tap reconnect or update OneGram.</body></html>";
+                }
+            }
+            @Override protected boolean onTrustedAppEvent(String type, String data) {
+                if (!"onegram_ui_state".equals(type)) return false;
+                try {
+                    JSONObject state = new JSONObject(data);
+                    if (state.optInt("build") == PrimeAppAssets.UI_BUILD) {
+                        splashVisible = state.optBoolean("splash", true);
+                        updateNavigationForSplash();
+                    }
+                } catch (Exception ignored) { }
+                return true;
+            }
             @Override protected WebResourceResponse interceptAppAsset(Uri uri, boolean mainFrame, String method) {
                 return assets.intercept(uri, mainFrame, method);
             }
@@ -99,8 +119,7 @@ public class PrimeServiceActivity extends BaseFragment {
         web.setDelegate(new PrimeDelegate());
         FrameLayout.LayoutParams body = LayoutHelper.createFrame(-1, -1);
         body.topMargin = AndroidUtilities.statusBarHeight;
-        body.bottomMargin = AndroidUtilities.navigationBarHeight
-                + (MODE_ADMIN.equals(mode) ? AndroidUtilities.dp(SERVICE_FOOTER_HEIGHT_DP) : 0);
+        body.bottomMargin = AndroidUtilities.navigationBarHeight;
         root.addView(web, body);
         status = new TextView(context);
         status.setGravity(Gravity.CENTER);
@@ -110,7 +129,8 @@ public class PrimeServiceActivity extends BaseFragment {
         status.setPadding(AndroidUtilities.dp(24), 0, AndroidUtilities.dp(24), 0);
         status.setOnClickListener(v -> connect());
         root.addView(status, new FrameLayout.LayoutParams(body));
-        FrameLayout dock = new FrameLayout(context);
+        dock = new FrameLayout(context);
+        dock.setVisibility(View.GONE);
         dock.setBackgroundColor(card);
         dock.setPadding(0, 0, 0, AndroidUtilities.navigationBarHeight);
         if (MODE_ADMIN.equals(mode)) {
@@ -122,8 +142,20 @@ public class PrimeServiceActivity extends BaseFragment {
         return root;
     }
 
+    private void updateNavigationForSplash() {
+        if (dock == null || web == null) return;
+        boolean showDock = MODE_ADMIN.equals(mode) && !splashVisible;
+        dock.setVisibility(showDock ? View.VISIBLE : View.GONE);
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) web.getLayoutParams();
+        params.bottomMargin = AndroidUtilities.navigationBarHeight + (showDock ? AndroidUtilities.dp(SERVICE_FOOTER_HEIGHT_DP) : 0);
+        web.setLayoutParams(params);
+        if (status != null) status.setLayoutParams(new FrameLayout.LayoutParams(params));
+    }
+
     private void connect() {
         if (destroyed || web == null) return;
+        splashVisible = true;
+        updateNavigationForSplash();
         final int attempt = ++generation;
         if (requestId != 0) ConnectionsManager.getInstance(currentAccount).cancelRequest(requestId, true);
         AndroidUtilities.cancelRunOnUIThread(keepSession);

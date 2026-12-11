@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
-  base: '/',
+  base: '/__onegram_ui/7313/',
   resolve: {
     alias: [
       { find: '@', replacement: projectRoot },

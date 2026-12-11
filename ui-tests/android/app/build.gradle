@@ -1,0 +1,18 @@
+plugins { id 'com.android.application' }
+android {
+ namespace 'org.telegram.ui'
+ compileSdk 35
+ defaultConfig { applicationId 'org.onegram.webviewcheck'; minSdk 26; targetSdk 35; versionCode 1; versionName '1'; testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner' }
+ sourceSets { main { assets.srcDirs = ['../../../TMessagesProj/src/main/assets']; java.srcDirs += ["$buildDir/generated/prime"] } }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+tasks.register('copyPrimeLoader', Copy) {
+ from '../../../TMessagesProj/src/main/java/org/telegram/ui/PrimeAppAssets.java'
+ into "$buildDir/generated/prime/org/telegram/ui"
+}
+preBuild.dependsOn copyPrimeLoader
+dependencies {
+ androidTestImplementation 'androidx.test:runner:1.6.2'
+ androidTestImplementation 'androidx.test:rules:1.6.1'
+ androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}

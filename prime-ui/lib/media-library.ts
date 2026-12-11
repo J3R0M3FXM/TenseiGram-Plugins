@@ -271,6 +271,8 @@ export async function removeOfflineMedia(owner: string, video: MediaVideo) {
   );
 }
 export async function registerMediaOfflineShell() {
+  // The APK already supplies an offline shell. Keep downloaded media; do not install a remote-page controller.
+  if ((window as any).__ONEGRAM_EMBEDDED_UI__ === true) return;
   if (!("serviceWorker" in navigator)) return;
   const registration = await navigator.serviceWorker.register(
     "/media-offline-worker.js",

@@ -250,6 +250,9 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
 
     private BotSensors sensors;
 
+    protected String bundledAppHtml() { return null; }
+    protected boolean onTrustedAppEvent(String type, String data) { return false; }
+
     /** Optional local application assets; default leaves every network request unchanged. */
     protected WebResourceResponse interceptAppAsset(Uri uri, boolean mainFrame, String method) {
         return null;
@@ -1076,7 +1079,9 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             checkCreateWebView();
             if (webView != null) {
                 webView.onResume();
-                webView.loadUrl(url);
+                String appHtml = bundledAppHtml();
+                if (appHtml == null) webView.loadUrl(url);
+                else webView.loadDataWithBaseURL(url, appHtml, "text/html", "UTF-8", url);
             }
             updateKeyboardFocusable();
         });
@@ -1551,6 +1556,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             d("onEventReceived ignore " + eventType + " after document change");
             return;
         }
+        if (onTrustedAppEvent(eventType, eventData)) return;
         d("onEventReceived " + eventType);
         switch (eventType) {
             case "web_app_allow_scroll": {

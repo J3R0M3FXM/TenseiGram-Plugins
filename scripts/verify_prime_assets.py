@@ -10,6 +10,7 @@ assert '/index.html' in manifest['files']
 html=(assets/'index.html').read_text()
 assert '__ONEGRAM_EMBEDDED_UI__ = true' in html
 assert 'telegram.org/js/telegram-web-app.js' in html
+assert '/__onegram_ui/7313/assets/' in html, 'UI must use the versioned APK asset namespace'
 assert not any(name.startswith('/preview/') or name.endswith('Preview.html') for name in manifest['files'])
 for name,meta in manifest['files'].items():
  assert name.startswith('/') and '..' not in name and '\\' not in name

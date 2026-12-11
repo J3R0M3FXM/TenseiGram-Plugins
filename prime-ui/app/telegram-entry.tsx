@@ -1,3 +1,4 @@
+import { startOneGramHost } from "../lib/onegram-host";
 import NativeRuntimeLink from './components/admin/native-runtime-link';
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -26,6 +27,7 @@ import { Capacitor } from "@capacitor/core";
 import VideoGalleryModal from "./components/video-gallery-modal";
 
 startAppearance();
+startOneGramHost();
 
 function MiniApp() {
   const [path, setPath] = useState(() => {

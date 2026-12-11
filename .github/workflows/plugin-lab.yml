@@ -13,7 +13,10 @@ concurrency:
   group: plugin-lab-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  prime-ui-check:
+    uses: ./.github/workflows/prime-webview-check.yml
   arm64:
+    needs: prime-ui-check
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

@@ -13,6 +13,8 @@ import java.util.Map;
 
 /** Manifest-only app assets, restricted to the HTTPS origin issued by Telegram for the PRIME bot. */
 final class PrimeAppAssets {
+    static final int UI_BUILD = 7313;
+    static final String ASSET_BASE = "/__onegram_ui/7313/";
     private final AssetManager manager;
     private final Map<String, String> mimeTypes = new HashMap<>();
     private volatile Uri telegramUrl;
@@ -35,6 +37,15 @@ final class PrimeAppAssets {
         }
     }
 
+    String readIndex() {
+        try (InputStream in = manager.open("prime-ui/index.html")) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[8192]; int n;
+            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+            return out.toString("UTF-8");
+        } catch (Exception error) { throw new IllegalStateException("PRIME UI bundle unavailable", error); }
+    }
+
     boolean bindTelegramUrl(String value) {
         Uri uri = value == null ? null : Uri.parse(value);
         if (uri == null || !"https".equals(uri.getScheme()) || uri.getHost() == null
@@ -53,6 +64,7 @@ final class PrimeAppAssets {
         if (path == null || path.contains("..") || path.contains("\\") || path.indexOf('\0') >= 0) return null;
         if (mainFrame && (path.equals(trusted.getPath()) || path.equals("/") || path.equals("/admin")
                 || path.equals("/admin/") || path.equals("/index.html"))) path = "/index.html";
+        if (path.startsWith(ASSET_BASE)) path = "/" + path.substring(ASSET_BASE.length());
         String mime = mimeTypes.get(path);
         // RPC calls, uploads and media URLs outside the manifest remain normal HTTPS requests.
         if (mime == null) return null;

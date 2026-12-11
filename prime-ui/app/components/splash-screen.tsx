@@ -17,7 +17,7 @@ export default function SplashScreen({ title = 'INITIALIZING SECURE SESSION', su
     return () => { if (--activeSplashes === 0) document.body.classList.remove('splash-active'); };
   }, []);
 
-  return <div className="relative overflow-hidden z-[9999] min-h-screen w-full max-w-[430px] mx-auto bg-white flex flex-col items-center justify-between py-6 text-slate-950 font-sans antialiased select-none">
+  return <div data-prime-splash="true" className="relative overflow-hidden z-[9999] min-h-screen w-full max-w-[430px] mx-auto bg-white flex flex-col items-center justify-between py-6 text-slate-950 font-sans antialiased select-none">
     <div className="w-full max-w-[430px] mx-auto flex flex-col items-center justify-between flex-1 py-8 relative">
       <div className="flex w-full flex-col items-center justify-center pt-4">
         <div className="prime-splash-network" aria-label="Secure connection loading illustration">
