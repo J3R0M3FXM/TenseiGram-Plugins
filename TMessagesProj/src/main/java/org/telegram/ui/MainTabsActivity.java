@@ -276,6 +276,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     public void onResume() {
         super.onResume();
+        if (tabs != null && viewPager != null) selectTab(viewPager.getCurrentPosition(), false);
         blur3_updateColors();
         checkContactsTabBadge();
         checkUnreadCount(true);

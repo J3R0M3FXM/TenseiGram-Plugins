@@ -8,6 +8,10 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -23,6 +27,8 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
@@ -60,7 +66,7 @@ public class PrimeServiceActivity extends BaseFragment {
     private static final String PENDING_AUTH = "pending_auth_code";
     private static final String PENDING_RUNTIME_CHECK = "pending_runtime_check";
     private static final Pattern AUTH_CODE = Pattern.compile("^[a-fA-F0-9]{32}$");
-    private static final int SERVICE_FOOTER_HEIGHT_DP = 76;
+    private static final int SERVICE_FOOTER_HEIGHT_DP = DialogsActivity.MAIN_TABS_HEIGHT;
 
     private static PrimeServiceActivity active;
     private static String pendingAuthCode;
@@ -72,6 +78,20 @@ public class PrimeServiceActivity extends BaseFragment {
     private String mode;
     private LinearLayout content;
     private LinearLayout body;
+    private LinearLayout results;
+    private TextView resultCount;
+    private TextView stateBadge;
+    private EditText searchInput;
+    private JSONArray loadedProducts = new JSONArray();
+    private JSONArray loadedOrders = new JSONArray();
+    private JSONObject loadedQueue = new JSONObject();
+    private String selectedSection = "orders";
+    private String selectedStatus = "All";
+    private String searchQuery = "";
+    private int visibleLimit = 40;
+    private int requestGeneration;
+    private String orderLoadError;
+    private String queueLoadError;
     private TextView stateText;
     private TextView actionText;
     private int background;
@@ -151,6 +171,7 @@ public class PrimeServiceActivity extends BaseFragment {
         serviceLoading = false;
         runtimeLinkInFlight = false;
         runtimeCheckInFlight = false;
+        requestGeneration++;
         executor.shutdownNow();
         super.onFragmentDestroy();
     }
@@ -188,7 +209,7 @@ public class PrimeServiceActivity extends BaseFragment {
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
         FrameLayout.LayoutParams scrollLp = LayoutHelper.createFrame(-1, -1);
-        scrollLp.bottomMargin = AndroidUtilities.dp(SERVICE_FOOTER_HEIGHT_DP + 10)
+        scrollLp.bottomMargin = AndroidUtilities.dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS)
                 + AndroidUtilities.navigationBarHeight;
         root.addView(scroll, scrollLp);
 
@@ -198,16 +219,17 @@ public class PrimeServiceActivity extends BaseFragment {
                 AndroidUtilities.dp(14), AndroidUtilities.dp(32));
         scroll.addView(content, new FrameLayout.LayoutParams(-1, -2));
 
-        content.addView(buildHeader(context), margin(-1, -2, 0, 0, 0, 12));
-        content.addView(buildHero(context), margin(-1, -2, 0, 0, 0, 14));
+        content.addView(buildHeader(context), margin(-1, -2, 0, 0, 0, 8));
+        content.addView(buildHero(context), margin(-1, -2, 0, 0, 0, 10));
 
         body = new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);
         content.addView(body, margin(-1, -2, 0, 0, 0, 0));
 
-        FrameLayout.LayoutParams footerLp = LayoutHelper.createFrame(-1,
-                SERVICE_FOOTER_HEIGHT_DP, Gravity.BOTTOM);
-        footerLp.bottomMargin = AndroidUtilities.navigationBarHeight;
+        FrameLayout.LayoutParams footerLp = LayoutHelper.createFrame(
+                Math.min(328 + DialogsActivity.MAIN_TABS_MARGIN * 2, AndroidUtilities.displaySize.x / AndroidUtilities.density - 24),
+                SERVICE_FOOTER_HEIGHT_DP, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        footerLp.bottomMargin = AndroidUtilities.navigationBarHeight + AndroidUtilities.dp(DialogsActivity.MAIN_TABS_MARGIN);
         root.addView(buildFooter(context), footerLp);
 
         String pending = pendingAuthCode;
@@ -239,8 +261,8 @@ public class PrimeServiceActivity extends BaseFragment {
         LinearLayout footer = new LinearLayout(context);
         footer.setOrientation(LinearLayout.HORIZONTAL);
         footer.setGravity(Gravity.CENTER_VERTICAL);
-        footer.setPadding(AndroidUtilities.dp(5), AndroidUtilities.dp(5), AndroidUtilities.dp(5), AndroidUtilities.dp(5));
-        footer.setBackground(cardBackground(30));
+        footer.setPadding(AndroidUtilities.dp(4), 0, AndroidUtilities.dp(4), 0);
+        footer.setBackground(cardBackground(28));
         footer.setElevation(AndroidUtilities.dp(6));
 
         GlassTabView[] tabs = new GlassTabView[] {
@@ -320,22 +342,16 @@ public class PrimeServiceActivity extends BaseFragment {
                 MODE_ADMIN.equals(mode) ? "Operations and order status" : "Catalogue and stock",
                 12, subtitleColor, false);
         titles.addView(title);
-        titles.addView(subtitle, margin(-1, -2, 0, AndroidUtilities.dp(1), 0, 0));
+        titles.addView(subtitle, margin(-1, -2, 0, 1, 0, 0));
         LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, -2, 1f);
         titleLp.leftMargin = AndroidUtilities.dp(11);
         row.addView(titles, titleLp);
-
-        TextView modeBadge = text(context, MODE_ADMIN.equals(mode) ? "ADMIN" : "SHOP", 10, accent, true);
-        modeBadge.setGravity(Gravity.CENTER);
-        modeBadge.setLetterSpacing(.08f);
-        modeBadge.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(7), AndroidUtilities.dp(10), AndroidUtilities.dp(7));
-        modeBadge.setBackground(round(withAlpha(accent, dark ? 42 : 24), AndroidUtilities.dp(10), 0));
-        row.addView(modeBadge, new LinearLayout.LayoutParams(-2, -2));
 
         TextView refresh = text(context, "↻", 25, titleColor, false);
         refresh.setGravity(Gravity.CENTER);
         refresh.setBackground(Theme.createSimpleSelectorCircleDrawable(AndroidUtilities.dp(42),
                 TenseiTheme.getIconBgColor(context), dark ? 0x24ffffff : 0x18000000));
+        refresh.setContentDescription("Refresh PRIME");
         refresh.setClickable(true);
         refresh.setOnClickListener(v -> reload());
         LinearLayout.LayoutParams refreshLp = new LinearLayout.LayoutParams(AndroidUtilities.dp(42), AndroidUtilities.dp(42));
@@ -345,47 +361,30 @@ public class PrimeServiceActivity extends BaseFragment {
     }
 
     private View buildHero(Context context) {
-        LinearLayout hero = new LinearLayout(context);
-        hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(18), AndroidUtilities.dp(18), AndroidUtilities.dp(16));
-        GradientDrawable heroBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{dark ? 0xff172844 : 0xffe9f0ff, dark ? 0xff111722 : 0xffffffff});
-        heroBg.setCornerRadius(AndroidUtilities.dp(24));
-        heroBg.setStroke(AndroidUtilities.dp(1), dark ? 0xff2a3b59 : 0xffdce6fa);
-        hero.setBackground(heroBg);
-
-        TextView eyebrow = text(context, "PRIME  •  NATIVE", 10, dark ? 0xffa9c7ff : accent, true);
-        eyebrow.setLetterSpacing(.12f);
-        hero.addView(eyebrow, margin(-1, -2, 0, 0, 0, 8));
-
-        TextView heading = text(context, MODE_ADMIN.equals(mode) ? "Operations, at a glance" : "Your PRIME catalogue",
-                25, titleColor, true);
-        hero.addView(heading, margin(-1, -2, 0, 0, 0, 4));
-        hero.addView(text(context, MODE_ADMIN.equals(mode)
-                        ? "Review the catalogue, order status and gateway health in OneGram."
-                        : "Browse the available catalogue and stock in OneGram.",
-                13, subtitleColor, false), margin(-1, -2, 0, 0, 0, 15));
-
-        LinearLayout status = new LinearLayout(context);
-        status.setGravity(Gravity.CENTER_VERTICAL);
-        TextView dot = text(context, "●", 13, accent, true);
-        status.addView(dot, new LinearLayout.LayoutParams(AndroidUtilities.dp(18), -2));
-        stateText = text(context, "", 13, subtitleColor, true);
-        status.addView(stateText, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView live = text(context, "LIVE", 10, success, true);
-        live.setGravity(Gravity.CENTER);
-        live.setLetterSpacing(.08f);
-        live.setPadding(AndroidUtilities.dp(9), AndroidUtilities.dp(5), AndroidUtilities.dp(9), AndroidUtilities.dp(5));
-        live.setBackground(round(withAlpha(success, dark ? 42 : 24), AndroidUtilities.dp(9), 0));
-        status.addView(live, new LinearLayout.LayoutParams(-2, -2));
-        hero.addView(status, margin(-1, -2, 0, 0, 0, 0));
-
+        LinearLayout status = surface(context, 12);
+        status.setOrientation(LinearLayout.VERTICAL);
+        status.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
+        LinearLayout row = new LinearLayout(context);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        stateText = text(context, "Connecting…", 13, subtitleColor, false);
+        row.addView(stateText, new LinearLayout.LayoutParams(0, -2, 1f));
+        stateBadge = text(context, "", 12, subtitleColor, true);
+        stateBadge.setVisibility(View.GONE);
+        row.addView(stateBadge, new LinearLayout.LayoutParams(-2, -2));
+        status.addView(row);
         actionText = action(context, "", accent);
         actionText.setMinHeight(AndroidUtilities.dp(44));
-        actionText.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(10), AndroidUtilities.dp(16), AndroidUtilities.dp(10));
-        hero.addView(actionText, margin(-1, -2, 0, AndroidUtilities.dp(14), 0, 0));
+        actionText.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
+        status.addView(actionText, margin(-1, -2, 0, 10, 0, 0));
         actionText.setVisibility(View.GONE);
-        return hero;
+        return status;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        active = this;
+        if (waitingForRuntime && !runtimeCheckInFlight) checkRuntimeConnection();
     }
 
     private void loadOrAuthenticate() {
@@ -585,42 +584,59 @@ public class PrimeServiceActivity extends BaseFragment {
     }
 
     private void loadService(String session) {
-        if (serviceLoading) {
-            return;
-        }
+        if (serviceLoading || executor.isShutdown()) return;
         serviceLoading = true;
+        final int generation = ++requestGeneration;
+        final boolean admin = MODE_ADMIN.equals(mode);
+        setState("Loading PRIME…", false, null);
         executor.execute(() -> {
             try {
                 Object catalog = rpc(session, "getCatalog", new JSONObject());
+                if (!(catalog instanceof JSONArray) && !(catalog instanceof JSONObject
+                        && ((JSONObject) catalog).optJSONArray("products") != null)) {
+                    throw new IllegalStateException("Unexpected catalogue response");
+                }
                 Object orders = null;
                 Object queue = null;
-                if (MODE_ADMIN.equals(mode)) {
-                    orders = rpc(session, "manageOrders", new JSONObject().put("action", "list"));
+                String ordersError = null;
+                String queueError = null;
+                if (admin) {
+                    try {
+                        orders = rpc(session, "manageOrders", new JSONObject().put("action", "list"));
+                    } catch (Exception error) {
+                        if (isSessionExpired(error) || isRuntimeRequired(error)) throw error;
+                        ordersError = "Orders could not be refreshed. Tap Refresh to retry.";
+                    }
                 }
-                queue = rpc(session, "getPublicOrderQueue", new JSONObject());
+                try {
+                    queue = rpc(session, "getPublicOrderQueue", new JSONObject());
+                } catch (Exception error) {
+                    if (isSessionExpired(error) || isRuntimeRequired(error)) throw error;
+                    queueError = "Queue is unavailable";
+                }
                 Object finalOrders = orders;
                 Object finalQueue = queue;
+                String finalOrdersError = ordersError;
+                String finalQueueError = queueError;
                 AndroidUtilities.runOnUIThread(() -> {
+                    if (generation != requestGeneration || active != this || fragmentView == null) return;
                     serviceLoading = false;
-                    if (active == this && fragmentView != null) {
-                        renderService(catalog, finalOrders, finalQueue);
-                    }
+                    orderLoadError = finalOrdersError;
+                    queueLoadError = finalQueueError;
+                    renderService(catalog, finalOrders, finalQueue);
                 });
-            } catch (Throwable e) {
+            } catch (Throwable error) {
                 AndroidUtilities.runOnUIThread(() -> {
+                    if (generation != requestGeneration || active != this || fragmentView == null) return;
                     serviceLoading = false;
-                    if (active != this || fragmentView == null) {
-                        return;
-                    }
-                    if (isSessionExpired(e)) {
+                    if (isSessionExpired(error)) {
                         preferences.edit().remove(SESSION).apply();
                         if (body != null) body.removeAllViews();
                         showAuthRequired();
-                    } else if (isRuntimeRequired(e)) {
+                    } else if (isRuntimeRequired(error)) {
                         showRuntimeRequired();
                     } else {
-                        FileLog.e(e);
-                        showError("PRIME could not load this native workspace.");
+                        showError("PRIME could not refresh. Check your connection.");
                         actionText.setText("Retry");
                         actionText.setVisibility(View.VISIBLE);
                         actionText.setOnClickListener(v -> loadOrAuthenticate());
@@ -645,63 +661,201 @@ public class PrimeServiceActivity extends BaseFragment {
     }
 
     private void renderService(Object catalog, Object orders, Object queue) {
-        body.removeAllViews();
-        setState("Connected to PRIME", false, null);
-        if (stateText != null) {
-            stateText.setTextColor(success);
+        loadedProducts = catalog instanceof JSONArray ? (JSONArray) catalog : new JSONArray();
+        if (catalog instanceof JSONObject) {
+            JSONArray products = ((JSONObject) catalog).optJSONArray("products");
+            if (products != null) loadedProducts = products;
         }
-        if (MODE_ADMIN.equals(mode)) {
-            renderAdmin(catalog, orders, queue);
-        } else {
-            renderShop(catalog, queue);
-        }
-    }
-
-    private void renderShop(Object catalog, Object queue) {
-        JSONArray products = catalog instanceof JSONArray ? (JSONArray) catalog : new JSONArray();
-        JSONObject q = queue instanceof JSONObject ? (JSONObject) queue : new JSONObject();
-        addMetricRow("Products", String.valueOf(products.length()), "In queue", String.valueOf(q.optInt("ordersInQueue", 0)));
-        addSection("Catalogue preview", products.length() + " products available now");
-        if (products.length() == 0) {
-            addEmpty("No active products are available right now.");
-            return;
-        }
-        for (int i = 0; i < products.length(); i++) {
-            JSONObject product = products.optJSONObject(i);
-            if (product != null) addProduct(product);
-        }
-    }
-
-    private void renderAdmin(Object catalog, Object orders, Object queue) {
-        JSONArray products = catalog instanceof JSONArray ? (JSONArray) catalog : new JSONArray();
         JSONObject orderResult = orders instanceof JSONObject ? (JSONObject) orders : new JSONObject();
-        JSONArray orderRows = orderResult.optJSONArray("orders");
-        if (orderRows == null) orderRows = new JSONArray();
-        JSONObject q = queue instanceof JSONObject ? (JSONObject) queue : new JSONObject();
-        addMetricRow("Products", String.valueOf(products.length()), "Orders", String.valueOf(orderRows.length()));
-        addMetricRow("Queue", String.valueOf(q.optInt("ordersInQueue", 0)), "Processing", String.valueOf(q.optInt("ordersInProcessing", 0)));
-        addSection("Catalogue", products.length() + " products available now");
-        if (products.length() == 0) {
-            addEmpty("No active products are available right now.");
+        loadedOrders = orders instanceof JSONArray ? (JSONArray) orders : orderResult.optJSONArray("orders");
+        if (loadedOrders == null) loadedOrders = new JSONArray();
+        loadedQueue = queue instanceof JSONObject ? (JSONObject) queue : new JSONObject();
+        body.removeAllViews();
+        setState(orderLoadError == null && queueLoadError == null ? "Updated just now" : "Some data could not be refreshed", false, null);
+        stateText.setTextColor(orderLoadError == null && queueLoadError == null ? success : warning);
+        stateBadge.setText(orderLoadError == null && queueLoadError == null ? "Connected" : "Partial");
+        stateBadge.setTextColor(orderLoadError == null && queueLoadError == null ? success : warning);
+        stateBadge.setVisibility(View.VISIBLE);
+        if (MODE_ADMIN.equals(mode)) {
+            addMetricRow("Orders loaded", orderLoadError == null ? String.valueOf(loadedOrders.length()) : "—",
+                    "In queue", queueLoadError == null ? String.valueOf(loadedQueue.optInt("ordersInQueue", 0)) : "—");
+            LinearLayout sections = new LinearLayout(getParentActivity());
+            addChoice(sections, "Orders", "orders".equals(selectedSection), () -> switchSection("orders"));
+            addChoice(sections, "Catalogue", "catalogue".equals(selectedSection), () -> switchSection("catalogue"));
+            body.addView(sections, margin(-1, 44, 0, 0, 0, 10));
+        }
+        searchInput = new EditText(getParentActivity());
+        searchInput.setSingleLine(true);
+        searchInput.setTextSize(15);
+        searchInput.setTextColor(titleColor);
+        searchInput.setHintTextColor(subtitleColor);
+        searchInput.setPadding(AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12), 0);
+        searchInput.setBackground(cardBackground(12));
+        searchInput.setHint(isOrderSection() ? "Search order number, customer or status" : "Search products or categories");
+        searchInput.setText(searchQuery);
+        searchInput.setContentDescription(searchInput.getHint());
+        searchInput.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence value, int start, int count, int after) { }
+            public void onTextChanged(CharSequence value, int start, int before, int count) {
+                searchQuery = value.toString();
+                visibleLimit = 40;
+                renderResults();
+            }
+            public void afterTextChanged(Editable value) { }
+        });
+        body.addView(searchInput, margin(-1, 46, 0, 0, 0, 8));
+        if (isOrderSection()) {
+            LinearLayout statuses = new LinearLayout(getParentActivity());
+            for (String status : new String[]{"All", "Pending", "Processing", "Completed"}) {
+                addChoice(statuses, status, status.equals(selectedStatus), () -> {
+                    selectedStatus = status;
+                    searchQuery = searchInput.getText().toString();
+                    renderService(loadedProducts, loadedOrders, loadedQueue);
+                });
+            }
+            body.addView(statuses, margin(-1, 40, 0, 0, 0, 4));
+        }
+        resultCount = text(getParentActivity(), "", 13, subtitleColor, false);
+        body.addView(resultCount, margin(-1, -2, 0, 6, 0, 8));
+        results = new LinearLayout(getParentActivity());
+        results.setOrientation(LinearLayout.VERTICAL);
+        body.addView(results, margin(-1, -2, 0, 0, 0, 0));
+        renderResults();
+    }
+
+    private boolean isOrderSection() {
+        return MODE_ADMIN.equals(mode) && "orders".equals(selectedSection);
+    }
+
+    private void switchSection(String section) {
+        if (section.equals(selectedSection)) return;
+        selectedSection = section;
+        searchQuery = "";
+        visibleLimit = 40;
+        renderService(loadedProducts, loadedOrders, loadedQueue);
+    }
+
+    private void addChoice(LinearLayout row, String label, boolean selected, Runnable click) {
+        TextView choice = text(getParentActivity(), label, 13, selected ? accent : subtitleColor, selected);
+        choice.setGravity(Gravity.CENTER);
+        choice.setSingleLine(true);
+        choice.setBackground(round(selected ? withAlpha(accent, dark ? 48 : 24) : card, AndroidUtilities.dp(10), 0));
+        choice.setOnClickListener(v -> {
+            InputMethodManager keyboard = (InputMethodManager) getParentActivity().getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (keyboard != null && searchInput != null) keyboard.hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
+            click.run();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
+        lp.setMargins(0, 0, AndroidUtilities.dp(4), 0);
+        row.addView(choice, lp);
+    }
+
+    private void renderResults() {
+        if (results == null) return;
+        results.removeAllViews();
+        LinearLayout previous = body;
+        body = results;
+        boolean orders = isOrderSection();
+        JSONArray rows = orders ? loadedOrders : loadedProducts;
+        String query = searchQuery.trim().toLowerCase(Locale.ROOT);
+        int matches = 0;
+        int displayed = 0;
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject item = rows.optJSONObject(i);
+            if (item == null) continue;
+            String searchable;
+            if (orders) {
+                String status = item.optString("status", "Pending");
+                if (!"All".equals(selectedStatus) && !status.toLowerCase(Locale.ROOT).contains(selectedStatus.toLowerCase(Locale.ROOT))) continue;
+                searchable = item.optString("orderNumber") + " " + item.optString("id") + " " + status + " " + item.optString("customerName") + " " + item.optString("customer");
+            } else {
+                searchable = item.optString("name") + " " + item.optString("category");
+            }
+            if (!searchable.toLowerCase(Locale.ROOT).contains(query)) continue;
+            matches++;
+            if (displayed++ >= visibleLimit) continue;
+            if (orders) addOrder(item); else addProduct(item);
+        }
+        if (orders && orderLoadError != null) {
+            addEmpty(orderLoadError);
+            resultCount.setText("Orders unavailable");
         } else {
-            for (int i = 0; i < products.length(); i++) {
-                JSONObject product = products.optJSONObject(i);
-                if (product != null) addProduct(product);
+            resultCount.setText(matches + (orders ? " orders" : " products") + (query.isEmpty() ? "" : " matching your search")
+                    + (matches > visibleLimit ? " · Showing " + visibleLimit : ""));
+            if (matches == 0) addEmpty(query.isEmpty() ? "No records in this view." : "No matches. Try another search.");
+            if (matches > visibleLimit) addNativeCard("Show more", "Load the next 40 records", v -> {
+                visibleLimit += 40;
+                renderResults();
+            });
+        }
+        body = previous;
+    }
+
+    private void addOrder(JSONObject order) {
+        String number = order.optString("orderNumber", order.optString("id", "Order"));
+        String customer = order.optString("customerName", "");
+        String status = order.optString("status", "Pending");
+        LinearLayout row = surface(getParentActivity(), 12);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12));
+        LinearLayout details = new LinearLayout(getParentActivity());
+        details.setOrientation(LinearLayout.VERTICAL);
+        details.addView(text(getParentActivity(), number, 15, titleColor, true));
+        if (!customer.isEmpty()) details.addView(text(getParentActivity(), customer, 13, subtitleColor, false));
+        row.addView(details, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView state = text(getParentActivity(), status, 13, statusColor(status), true);
+        state.setMaxWidth(AndroidUtilities.dp(116));
+        row.addView(state);
+        row.setOnClickListener(v -> showRecord(order, false));
+        row.setFocusable(true);
+        row.setContentDescription("Open order " + number + ", " + status);
+        body.addView(row, margin(-1, -2, 0, 0, 0, 6));
+    }
+
+    private void showRecord(JSONObject record, boolean product) {
+        StringBuilder detail = new StringBuilder();
+        if (product) {
+            appendDetail(detail, "Category", record.opt("category"));
+            appendDetail(detail, "Price", record.has("price") ? money(record.optDouble("price")) : null);
+            appendDetail(detail, "Stock", record.opt("stock"));
+            appendDetail(detail, "Description", record.opt("description"));
+            JSONArray variants = record.optJSONArray("variants");
+            if (variants != null) {
+                for (int i = 0; i < variants.length(); i++) {
+                    JSONObject variant = variants.optJSONObject(i);
+                    if (variant != null) appendDetail(detail, variant.optString("name", "Variant"),
+                            variant.has("price") ? money(variant.optDouble("price")) : variant.optString("label"));
+                }
+            }
+        } else {
+            appendDetail(detail, "Status", record.opt("status"));
+            appendDetail(detail, "Customer", record.opt("customerName"));
+            appendDetail(detail, "Created", record.opt("createdAt"));
+            appendDetail(detail, "Payment", record.opt("paymentStatus"));
+            appendDetail(detail, "Payment method", record.opt("paymentMethod"));
+            Object total = record.has("totalAmount") ? record.opt("totalAmount") : record.opt("total");
+            appendDetail(detail, "Total", total instanceof Number ? money(((Number) total).doubleValue()) : total);
+            appendDetail(detail, "Delivery", record.opt("deliveryMethod"));
+            JSONArray items = record.optJSONArray("items");
+            if (items != null) {
+                for (int i = 0; i < items.length(); i++) {
+                    JSONObject item = items.optJSONObject(i);
+                    if (item != null) appendDetail(detail, item.optString("name", item.optString("productName", "Item")),
+                            "Quantity: " + item.optInt("quantity", 1) + (item.has("variant") ? " · " + item.optString("variant") : ""));
+                }
             }
         }
-        addNativeCard("Native connection", "Verified gateway session is active", null);
-        addSection("Recent orders", Math.min(orderRows.length(), 8) + " latest records");
-        if (orderRows.length() == 0) {
-            addEmpty("No orders are waiting for review.");
-        } else {
-            for (int i = 0; i < Math.min(orderRows.length(), 8); i++) {
-                JSONObject order = orderRows.optJSONObject(i);
-                if (order == null) continue;
-                String number = order.optString("orderNumber", order.optString("id", "Order"));
-                String status = order.optString("status", "Pending");
-                addOrderCard(number, status);
-            }
-        }
+        AlertDialog.Builder dialog = new AlertDialog.Builder(getParentActivity());
+        dialog.setTitle(product ? record.optString("name", "Product") : record.optString("orderNumber", record.optString("id", "Order")));
+        dialog.setMessage(detail.length() == 0 ? "No additional details were returned by PRIME." : detail.toString());
+        dialog.setPositiveButton("Close", null);
+        showDialog(dialog.create());
+    }
+
+    private static void appendDetail(StringBuilder detail, String label, Object value) {
+        if (value == null || value == JSONObject.NULL || value.toString().trim().isEmpty()) return;
+        if (detail.length() > 0) detail.append("\n\n");
+        detail.append(label).append(": ").append(value);
     }
 
     private void addProduct(JSONObject product) {
@@ -710,36 +864,41 @@ public class PrimeServiceActivity extends BaseFragment {
         double price = product.optDouble("price", 0);
         int stock = product.optInt("stock", 0);
         Context context = getParentActivity();
-        LinearLayout box = surface(context, 18);
+        LinearLayout box = surface(context, 12);
         box.setOrientation(LinearLayout.HORIZONTAL);
         box.setGravity(Gravity.CENTER_VERTICAL);
-        box.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(13), AndroidUtilities.dp(14), AndroidUtilities.dp(13));
+        box.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
 
-        TextView icon = text(context, category.length() > 0 ? category.substring(0, 1).toUpperCase(Locale.US) : "P",
-                16, Color.WHITE, true);
-        icon.setGravity(Gravity.CENTER);
-        icon.setBackground(round(accent, AndroidUtilities.dp(14), 0));
-        box.addView(icon, new LinearLayout.LayoutParams(AndroidUtilities.dp(42), AndroidUtilities.dp(42)));
+        String image = product.optString("imageUrl", product.optString("image", ""));
+        if (image.startsWith("https://")) {
+            BackupImageView thumbnail = new BackupImageView(context);
+            thumbnail.setRoundRadius(AndroidUtilities.dp(9));
+            thumbnail.setImage(image, "44_44", round(withAlpha(accent, 24), AndroidUtilities.dp(9), 0));
+            box.addView(thumbnail, new LinearLayout.LayoutParams(AndroidUtilities.dp(44), AndroidUtilities.dp(44)));
+        }
 
         LinearLayout details = new LinearLayout(context);
         details.setOrientation(LinearLayout.VERTICAL);
         details.setPadding(AndroidUtilities.dp(11), 0, AndroidUtilities.dp(8), 0);
         details.addView(text(context, name, 15, titleColor, true));
-        TextView categoryView = text(context, category.toUpperCase(Locale.US), 10, accent, true);
+        TextView categoryView = text(context, category, 12, subtitleColor, true);
         categoryView.setLetterSpacing(.06f);
-        details.addView(categoryView, margin(-1, -2, 0, AndroidUtilities.dp(3), 0, 1));
-        TextView stockView = text(context, stock + " in stock", 12, stock > 0 ? subtitleColor : warning, false);
+        details.addView(categoryView, margin(-1, -2, 0, 3, 0, 1));
+        TextView stockView = text(context, product.has("stock") ? (stock > 0 ? stock + " in stock" : "Out of stock") : "Stock unavailable", 12, stock > 0 ? subtitleColor : warning, false);
         details.addView(stockView);
         box.addView(details, new LinearLayout.LayoutParams(0, -2, 1f));
 
         LinearLayout priceBox = new LinearLayout(context);
         priceBox.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
         priceBox.setOrientation(LinearLayout.VERTICAL);
-        TextView priceView = text(context, money(price), 14, titleColor, true);
+        TextView priceView = text(context, product.has("price") ? money(price) : "—", 14, titleColor, true);
         priceView.setGravity(Gravity.RIGHT);
         priceBox.addView(priceView);
-        box.addView(priceBox, new LinearLayout.LayoutParams(AndroidUtilities.dp(82), -2));
-        body.addView(box, margin(-1, -2, 0, 0, 0, 8));
+        box.addView(priceBox, new LinearLayout.LayoutParams(-2, -2));
+        box.setOnClickListener(v -> showRecord(product, true));
+        box.setFocusable(true);
+        box.setContentDescription("Open product " + name);
+        body.addView(box, margin(-1, -2, 0, 0, 0, 6));
     }
 
     private void addMetricRow(String leftTitle, String leftValue, String rightTitle, String rightValue) {
@@ -755,36 +914,15 @@ public class PrimeServiceActivity extends BaseFragment {
     private View metric(String title, String value) {
         FrameLayout frame = new FrameLayout(getParentActivity());
         frame.setBackground(cardBackground(18));
-        View stripe = new View(getParentActivity());
-        stripe.setBackground(round(accent, AndroidUtilities.dp(3), 0));
-        frame.addView(stripe, new FrameLayout.LayoutParams(AndroidUtilities.dp(34), AndroidUtilities.dp(3), Gravity.TOP | Gravity.LEFT));
         LinearLayout box = new LinearLayout(getParentActivity());
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(12), AndroidUtilities.dp(14), AndroidUtilities.dp(12));
-        TextView number = text(getParentActivity(), value, 24, titleColor, true);
+        TextView number = text(getParentActivity(), value, 20, titleColor, true);
         TextView label = text(getParentActivity(), title, 12, subtitleColor, false);
         box.addView(number);
         box.addView(label);
         frame.addView(box, new FrameLayout.LayoutParams(-1, -2));
         return frame;
-    }
-
-    private void addSection(String label) {
-        addSection(label, "");
-    }
-
-    private void addSection(String label, String detail) {
-        LinearLayout row = new LinearLayout(getParentActivity());
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView section = text(getParentActivity(), label.toUpperCase(Locale.US), 12, accent, true);
-        section.setLetterSpacing(.08f);
-        row.addView(section, new LinearLayout.LayoutParams(0, -2, 1f));
-        if (!TextUtils.isEmpty(detail)) {
-            TextView hint = text(getParentActivity(), detail, 11, subtitleColor, false);
-            hint.setGravity(Gravity.RIGHT);
-            row.addView(hint, new LinearLayout.LayoutParams(-2, -2));
-        }
-        body.addView(row, margin(-1, -2, 0, AndroidUtilities.dp(8), 0, 7));
     }
 
     private void addEmpty(String value) {
@@ -812,24 +950,6 @@ public class PrimeServiceActivity extends BaseFragment {
         body.addView(box, margin(-1, -2, 0, 0, 0, 8));
     }
 
-    private void addOrderCard(String number, String status) {
-        Context context = getParentActivity();
-        LinearLayout box = surface(context, 17);
-        box.setGravity(Gravity.CENTER_VERTICAL);
-        box.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(12), AndroidUtilities.dp(14), AndroidUtilities.dp(12));
-        LinearLayout textBox = new LinearLayout(context);
-        textBox.setOrientation(LinearLayout.VERTICAL);
-        textBox.addView(text(context, number, 14, titleColor, true));
-        textBox.addView(text(context, "PRIME order", 11, subtitleColor, false));
-        box.addView(textBox, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView statusView = text(context, status, 10, statusColor(status), true);
-        statusView.setGravity(Gravity.CENTER);
-        statusView.setPadding(AndroidUtilities.dp(9), AndroidUtilities.dp(6), AndroidUtilities.dp(9), AndroidUtilities.dp(6));
-        statusView.setBackground(round(withAlpha(statusColor(status), dark ? 42 : 24), AndroidUtilities.dp(9), 0));
-        box.addView(statusView, new LinearLayout.LayoutParams(-2, -2));
-        body.addView(box, margin(-1, -2, 0, 0, 0, 7));
-    }
-
     private LinearLayout surface(Context context, int radiusDp) {
         LinearLayout box = new LinearLayout(context);
         box.setBackground(cardBackground(radiusDp));
@@ -844,8 +964,9 @@ public class PrimeServiceActivity extends BaseFragment {
 
     private int statusColor(String status) {
         String value = status == null ? "" : status.toLowerCase(Locale.US);
-        if (value.contains("complete") || value.contains("paid") || value.contains("process")) return success;
+        if (value.contains("unpaid")) return warning;
         if (value.contains("cancel") || value.contains("reject") || value.contains("fail")) return dark ? 0xffff7d86 : 0xffc63e4d;
+        if (value.contains("complete") || value.contains("paid") || value.contains("process")) return success;
         return warning;
     }
 
@@ -853,12 +974,12 @@ public class PrimeServiceActivity extends BaseFragment {
         if (authInFlight || serviceLoading) {
             return;
         }
-        body.removeAllViews();
         if (stateText != null) stateText.setTextColor(subtitleColor);
         loadOrAuthenticate();
     }
 
     private void setState(String message, boolean showAction, String action) {
+        if (stateBadge != null) stateBadge.setVisibility(View.GONE);
         if (stateText != null) stateText.setText(message);
         if (actionText != null) {
             actionText.setVisibility(showAction ? View.VISIBLE : View.GONE);
@@ -889,7 +1010,8 @@ public class PrimeServiceActivity extends BaseFragment {
 
     private LinearLayout.LayoutParams margin(int width, int height, int left, int top, int right, int bottom) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(width, height);
-        lp.setMargins(left, top, right, bottom);
+        if (height > 0) lp.height = AndroidUtilities.dp(height);
+        lp.setMargins(AndroidUtilities.dp(left), AndroidUtilities.dp(top), AndroidUtilities.dp(right), AndroidUtilities.dp(bottom));
         return lp;
     }
 
@@ -918,6 +1040,8 @@ public class PrimeServiceActivity extends BaseFragment {
 
     private static JSONObject requestJson(String urlValue, String method, String body, String session) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(urlValue).openConnection();
+        try {
+        connection.setInstanceFollowRedirects(false);
         connection.setRequestMethod(method);
         connection.setConnectTimeout(15000);
         connection.setReadTimeout(30000);
@@ -941,8 +1065,10 @@ public class PrimeServiceActivity extends BaseFragment {
                 while ((line = reader.readLine()) != null) result.append(line);
             }
         }
-        connection.disconnect();
         if (status < 200 || status >= 300) throw new IllegalStateException("HTTP " + status + " " + result);
         return new JSONObject(result.toString());
+        } finally {
+            connection.disconnect();
+        }
     }
 }
