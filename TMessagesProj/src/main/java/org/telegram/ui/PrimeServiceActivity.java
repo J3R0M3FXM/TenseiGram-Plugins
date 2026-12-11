@@ -238,7 +238,9 @@ public class PrimeServiceActivity extends BaseFragment {
         LinearLayout titles = new LinearLayout(context);
         titles.setOrientation(LinearLayout.VERTICAL);
         TextView title = text(context, MODE_ADMIN.equals(mode) ? "PRIME Admin" : "PRIME Shop", 22, titleColor, true);
-        TextView subtitle = text(context, "Native OneGram service", 12, subtitleColor, false);
+        TextView subtitle = text(context,
+                MODE_ADMIN.equals(mode) ? "Operations and order status" : "Catalogue and stock",
+                12, subtitleColor, false);
         titles.addView(title);
         titles.addView(subtitle, margin(-1, -2, 0, AndroidUtilities.dp(1), 0, 0));
         LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, -2, 1f);
@@ -282,8 +284,8 @@ public class PrimeServiceActivity extends BaseFragment {
                 25, titleColor, true);
         hero.addView(heading, margin(-1, -2, 0, 0, 0, 4));
         hero.addView(text(context, MODE_ADMIN.equals(mode)
-                        ? "Review products, orders and gateway health without leaving OneGram."
-                        : "Browse live products and stock in a clean native view.",
+                        ? "Review the catalogue, order status and gateway health in OneGram."
+                        : "Browse the available catalogue and stock in OneGram.",
                 13, subtitleColor, false), margin(-1, -2, 0, 0, 0, 15));
 
         LinearLayout status = new LinearLayout(context);
@@ -581,7 +583,7 @@ public class PrimeServiceActivity extends BaseFragment {
         JSONArray products = catalog instanceof JSONArray ? (JSONArray) catalog : new JSONArray();
         JSONObject q = queue instanceof JSONObject ? (JSONObject) queue : new JSONObject();
         addMetricRow("Products", String.valueOf(products.length()), "In queue", String.valueOf(q.optInt("ordersInQueue", 0)));
-        addSection("Live catalogue", products.length() + " products available now");
+        addSection("Catalogue preview", products.length() + " products available now");
         if (products.length() == 0) {
             addEmpty("No active products are available right now.");
             return;
@@ -600,9 +602,15 @@ public class PrimeServiceActivity extends BaseFragment {
         JSONObject q = queue instanceof JSONObject ? (JSONObject) queue : new JSONObject();
         addMetricRow("Products", String.valueOf(products.length()), "Orders", String.valueOf(orderRows.length()));
         addMetricRow("Queue", String.valueOf(q.optInt("ordersInQueue", 0)), "Processing", String.valueOf(q.optInt("ordersInProcessing", 0)));
-        addSection("Quick actions", "Native controls for the PRIME workspace");
-        addOperationRow("Catalogue", "Products & stock", "▦", v -> reload(),
-                "Orders", "Payment state", "≡", v -> reload());
+        addSection("Catalogue", products.length() + " products available now");
+        if (products.length() == 0) {
+            addEmpty("No active products are available right now.");
+        } else {
+            for (int i = 0; i < products.length(); i++) {
+                JSONObject product = products.optJSONObject(i);
+                if (product != null) addProduct(product);
+            }
+        }
         addNativeCard("Native connection", "Verified gateway session is active", null);
         addSection("Recent orders", Math.min(orderRows.length(), 8) + " latest records");
         if (orderRows.length() == 0) {
@@ -652,9 +660,6 @@ public class PrimeServiceActivity extends BaseFragment {
         TextView priceView = text(context, money(price), 14, titleColor, true);
         priceView.setGravity(Gravity.RIGHT);
         priceBox.addView(priceView);
-        TextView arrow = text(context, "›", 22, subtitleColor, false);
-        arrow.setGravity(Gravity.RIGHT);
-        priceBox.addView(arrow);
         box.addView(priceBox, new LinearLayout.LayoutParams(AndroidUtilities.dp(82), -2));
         body.addView(box, margin(-1, -2, 0, 0, 0, 8));
     }
@@ -727,34 +732,6 @@ public class PrimeServiceActivity extends BaseFragment {
             box.addView(text(context, subtitle, 12, subtitleColor, false));
         }
         body.addView(box, margin(-1, -2, 0, 0, 0, 8));
-    }
-
-    private void addOperationRow(String leftTitle, String leftSubtitle, String leftIcon, View.OnClickListener leftClick,
-                                 String rightTitle, String rightSubtitle, String rightIcon, View.OnClickListener rightClick) {
-        Context context = getParentActivity();
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.addView(operationCard(context, leftTitle, leftSubtitle, leftIcon, leftClick), new LinearLayout.LayoutParams(0, -2, 1f));
-        LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0, -2, 1f);
-        right.leftMargin = AndroidUtilities.dp(8);
-        row.addView(operationCard(context, rightTitle, rightSubtitle, rightIcon, rightClick), right);
-        body.addView(row, margin(-1, -2, 0, 0, 0, 8));
-    }
-
-    private View operationCard(Context context, String title, String subtitle, String icon, View.OnClickListener listener) {
-        LinearLayout box = surface(context, 18);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(AndroidUtilities.dp(13), AndroidUtilities.dp(13), AndroidUtilities.dp(13), AndroidUtilities.dp(13));
-        box.setClickable(true);
-        box.setFocusable(true);
-        box.setOnClickListener(listener);
-        TextView mark = text(context, icon, 18, accent, true);
-        mark.setGravity(Gravity.CENTER);
-        mark.setBackground(round(withAlpha(accent, dark ? 42 : 24), AndroidUtilities.dp(11), 0));
-        box.addView(mark, new LinearLayout.LayoutParams(AndroidUtilities.dp(34), AndroidUtilities.dp(34)));
-        box.addView(text(context, title, 14, titleColor, true), margin(-1, -2, 0, AndroidUtilities.dp(10), 0, 2));
-        box.addView(text(context, subtitle, 11, subtitleColor, false));
-        return box;
     }
 
     private void addOrderCard(String number, String status) {

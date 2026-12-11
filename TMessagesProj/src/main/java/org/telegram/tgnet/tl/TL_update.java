@@ -3,6 +3,7 @@ package org.telegram.tgnet.tl;
 import org.telegram.messenger.DialogObject;
 import org.telegram.tgnet.InputSerializedData;
 import org.telegram.tgnet.OutputSerializedData;
+import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.Vector;
 
@@ -14,12 +15,117 @@ public class TL_update {
     }
 
     /**
-     * Messages delivered through a connected business bot are still regular
-     * account updates.  Keep this constructor in the legacy Java decoder even
-     * though the generated model rules do not expose bot-only update types;
-     * otherwise the first such network update aborts the whole update batch
-     * with "can't parse magic 9ddb347c".
+     * Business-bot updates are regular account updates.  The generated model
+     * rules intentionally omit bot-only types, but an account that has a
+     * connected business bot can still receive them.  Keep the complete
+     * business family in the legacy decoder so one unrecognised update cannot
+     * abort the whole network batch.
      */
+    public static class TL_businessBotRights extends TLObject {
+        public static final int constructor = 0xa0624cf7;
+
+        public int flags;
+        public boolean reply;
+        public boolean read_messages;
+        public boolean delete_sent_messages;
+        public boolean delete_received_messages;
+        public boolean edit_name;
+        public boolean edit_bio;
+        public boolean edit_profile_photo;
+        public boolean edit_username;
+        public boolean view_gifts;
+        public boolean sell_gifts;
+        public boolean change_gift_settings;
+        public boolean transfer_and_upgrade_gifts;
+        public boolean transfer_stars;
+        public boolean manage_stories;
+
+        public static TL_businessBotRights TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {
+            final TL_businessBotRights result = TL_businessBotRights.constructor != constructor ? null : new TL_businessBotRights();
+            return (TL_businessBotRights) TLdeserialize(TL_businessBotRights.class, result, stream, constructor, exception);
+        }
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            flags = stream.readInt32(exception);
+            reply = hasFlag(flags, FLAG_0);
+            read_messages = hasFlag(flags, FLAG_1);
+            delete_sent_messages = hasFlag(flags, FLAG_2);
+            delete_received_messages = hasFlag(flags, FLAG_3);
+            edit_name = hasFlag(flags, FLAG_4);
+            edit_bio = hasFlag(flags, FLAG_5);
+            edit_profile_photo = hasFlag(flags, FLAG_6);
+            edit_username = hasFlag(flags, FLAG_7);
+            view_gifts = hasFlag(flags, FLAG_8);
+            sell_gifts = hasFlag(flags, FLAG_9);
+            change_gift_settings = hasFlag(flags, FLAG_10);
+            transfer_and_upgrade_gifts = hasFlag(flags, FLAG_11);
+            transfer_stars = hasFlag(flags, FLAG_12);
+            manage_stories = hasFlag(flags, FLAG_13);
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            flags = setFlag(flags, FLAG_0, reply);
+            flags = setFlag(flags, FLAG_1, read_messages);
+            flags = setFlag(flags, FLAG_2, delete_sent_messages);
+            flags = setFlag(flags, FLAG_3, delete_received_messages);
+            flags = setFlag(flags, FLAG_4, edit_name);
+            flags = setFlag(flags, FLAG_5, edit_bio);
+            flags = setFlag(flags, FLAG_6, edit_profile_photo);
+            flags = setFlag(flags, FLAG_7, edit_username);
+            flags = setFlag(flags, FLAG_8, view_gifts);
+            flags = setFlag(flags, FLAG_9, sell_gifts);
+            flags = setFlag(flags, FLAG_10, change_gift_settings);
+            flags = setFlag(flags, FLAG_11, transfer_and_upgrade_gifts);
+            flags = setFlag(flags, FLAG_12, transfer_stars);
+            flags = setFlag(flags, FLAG_13, manage_stories);
+            stream.writeInt32(flags);
+        }
+    }
+
+    public static class TL_botBusinessConnection extends TLObject {
+        public static final int constructor = 0x8f34b2f5;
+
+        public int flags;
+        public boolean disabled;
+        public String connection_id;
+        public long user_id;
+        public int dc_id;
+        public int date;
+        public TL_businessBotRights rights;
+
+        public static TL_botBusinessConnection TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {
+            final TL_botBusinessConnection result = TL_botBusinessConnection.constructor != constructor ? null : new TL_botBusinessConnection();
+            return (TL_botBusinessConnection) TLdeserialize(TL_botBusinessConnection.class, result, stream, constructor, exception);
+        }
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            flags = stream.readInt32(exception);
+            disabled = hasFlag(flags, FLAG_1);
+            connection_id = stream.readString(exception);
+            user_id = stream.readInt64(exception);
+            dc_id = stream.readInt32(exception);
+            date = stream.readInt32(exception);
+            if (hasFlag(flags, FLAG_2)) {
+                rights = TL_businessBotRights.TLdeserialize(stream, stream.readInt32(exception), exception);
+            }
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            flags = setFlag(flags, FLAG_1, disabled);
+            flags = setFlag(flags, FLAG_2, rights != null);
+            stream.writeInt32(flags);
+            stream.writeString(connection_id);
+            stream.writeInt64(user_id);
+            stream.writeInt32(dc_id);
+            stream.writeInt32(date);
+            if (hasFlag(flags, FLAG_2)) {
+                rights.serializeToStream(stream);
+            }
+        }
+    }
+
     public static class TL_updateBotNewBusinessMessage extends TLRPC.Update {
         public static final int constructor = 0x9ddb347c;
 
@@ -49,6 +155,126 @@ public class TL_update {
                 reply_to_message.serializeToStream(stream);
             }
             stream.writeInt32(qts);
+        }
+    }
+
+    public static class TL_updateBotEditBusinessMessage extends TLRPC.Update {
+        public static final int constructor = 0x07df587c;
+
+        public int flags;
+        public String connection_id;
+        public TLRPC.Message message;
+        public TLRPC.Message reply_to_message;
+        public int qts;
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            flags = stream.readInt32(exception);
+            connection_id = stream.readString(exception);
+            message = TLRPC.Message.TLdeserialize(stream, stream.readInt32(exception), exception);
+            if (hasFlag(flags, FLAG_0)) {
+                reply_to_message = TLRPC.Message.TLdeserialize(stream, stream.readInt32(exception), exception);
+            }
+            qts = stream.readInt32(exception);
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            flags = setFlag(flags, FLAG_0, reply_to_message != null);
+            stream.writeInt32(flags);
+            stream.writeString(connection_id);
+            message.serializeToStream(stream);
+            if (hasFlag(flags, FLAG_0)) {
+                reply_to_message.serializeToStream(stream);
+            }
+            stream.writeInt32(qts);
+        }
+    }
+
+    public static class TL_updateBotDeleteBusinessMessage extends TLRPC.Update {
+        public static final int constructor = 0xa02a982e;
+
+        public String connection_id;
+        public TLRPC.Peer peer;
+        public ArrayList<Integer> messages = new ArrayList<>();
+        public int qts;
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            connection_id = stream.readString(exception);
+            peer = TLRPC.Peer.TLdeserialize(stream, stream.readInt32(exception), exception);
+            messages = Vector.deserializeInt(stream, exception);
+            qts = stream.readInt32(exception);
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            stream.writeString(connection_id);
+            peer.serializeToStream(stream);
+            Vector.serializeInt(stream, messages);
+            stream.writeInt32(qts);
+        }
+    }
+
+    public static class TL_updateBotBusinessConnect extends TLRPC.Update {
+        public static final int constructor = 0x8ae5c97a;
+
+        public TL_botBusinessConnection connection;
+        public int qts;
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            connection = TL_botBusinessConnection.TLdeserialize(stream, stream.readInt32(exception), exception);
+            qts = stream.readInt32(exception);
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            connection.serializeToStream(stream);
+            stream.writeInt32(qts);
+        }
+    }
+
+    public static class TL_updateBusinessBotCallbackQuery extends TLRPC.Update {
+        public static final int constructor = 0x1ea2fda7;
+
+        public int flags;
+        public long query_id;
+        public long user_id;
+        public String connection_id;
+        public TLRPC.Message message;
+        public TLRPC.Message reply_to_message;
+        public long chat_instance;
+        public byte[] data;
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            flags = stream.readInt32(exception);
+            query_id = stream.readInt64(exception);
+            user_id = stream.readInt64(exception);
+            connection_id = stream.readString(exception);
+            message = TLRPC.Message.TLdeserialize(stream, stream.readInt32(exception), exception);
+            if (hasFlag(flags, FLAG_2)) {
+                reply_to_message = TLRPC.Message.TLdeserialize(stream, stream.readInt32(exception), exception);
+            }
+            chat_instance = stream.readInt64(exception);
+            if (hasFlag(flags, FLAG_0)) {
+                data = stream.readByteArray(exception);
+            }
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            flags = setFlag(flags, FLAG_0, data != null);
+            flags = setFlag(flags, FLAG_2, reply_to_message != null);
+            stream.writeInt32(flags);
+            stream.writeInt64(query_id);
+            stream.writeInt64(user_id);
+            stream.writeString(connection_id);
+            message.serializeToStream(stream);
+            if (hasFlag(flags, FLAG_2)) {
+                reply_to_message.serializeToStream(stream);
+            }
+            stream.writeInt64(chat_instance);
+            if (hasFlag(flags, FLAG_0)) {
+                stream.writeByteArray(data);
+            }
         }
     }
 
