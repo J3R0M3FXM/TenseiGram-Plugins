@@ -56,10 +56,12 @@ public class PrimeServiceActivity extends BaseFragment {
     private static final String PREFS = "prime_native_service";
     private static final String SESSION = "admin_session";
     private static final String PENDING_AUTH = "pending_auth_code";
+    private static final String PENDING_RUNTIME_CHECK = "pending_runtime_check";
     private static final Pattern AUTH_CODE = Pattern.compile("^[a-fA-F0-9]{32}$");
 
     private static PrimeServiceActivity active;
     private static String pendingAuthCode;
+    private static boolean pendingRuntimeCheck;
     private static String lastAuthCode;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -77,6 +79,9 @@ public class PrimeServiceActivity extends BaseFragment {
     private int divider;
     private boolean authInFlight;
     private boolean serviceLoading;
+    private boolean runtimeLinkInFlight;
+    private boolean runtimeCheckInFlight;
+    private boolean waitingForRuntime;
 
     public PrimeServiceActivity(Bundle args) {
         super(args);
@@ -92,8 +97,21 @@ public class PrimeServiceActivity extends BaseFragment {
         }
         Uri uri = intent.getData();
         if (uri == null || !"prime".equalsIgnoreCase(uri.getScheme())
-                || !"auth".equalsIgnoreCase(uri.getHost())
-                || !"/callback".equals(uri.getPath())) {
+                || !"auth".equalsIgnoreCase(uri.getHost())) {
+            return false;
+        }
+        if ("/runtime-connected".equals(uri.getPath())) {
+            if (active != null) {
+                active.checkRuntimeConnection();
+            } else {
+                pendingRuntimeCheck = true;
+                ApplicationLoader.applicationContext
+                        .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                        .edit().putBoolean(PENDING_RUNTIME_CHECK, true).apply();
+            }
+            return true;
+        }
+        if (!"/callback".equals(uri.getPath())) {
             return false;
         }
         String code = uri.getQueryParameter("code");
@@ -120,6 +138,8 @@ public class PrimeServiceActivity extends BaseFragment {
         }
         authInFlight = false;
         serviceLoading = false;
+        runtimeLinkInFlight = false;
+        runtimeCheckInFlight = false;
         executor.shutdownNow();
         super.onFragmentDestroy();
     }
@@ -197,13 +217,18 @@ public class PrimeServiceActivity extends BaseFragment {
         if (TextUtils.isEmpty(pending)) {
             pending = preferences.getString(PENDING_AUTH, "");
         }
+        boolean runtimePending = pendingRuntimeCheck || preferences.getBoolean(PENDING_RUNTIME_CHECK, false);
+        pendingRuntimeCheck = false;
+        preferences.edit().remove(PENDING_AUTH).remove(PENDING_RUNTIME_CHECK).apply();
+
+        fragmentView = root;
         if (!TextUtils.isEmpty(pending)) {
             acceptAuthCode(pending);
+        } else if (runtimePending) {
+            checkRuntimeConnection();
         } else {
             loadOrAuthenticate();
         }
-
-        fragmentView = root;
         return root;
     }
 
@@ -223,6 +248,11 @@ public class PrimeServiceActivity extends BaseFragment {
     private void showAuthRequired() {
         setState("Connect your verified PRIME account once to use the native service.", true, "Connect PRIME");
         actionText.setOnClickListener(v -> startAuth());
+    }
+
+    private void showRuntimeRequired() {
+        setState("Approve this Admin APK through Telegram to load PRIME.", true, "Connect through Telegram");
+        actionText.setOnClickListener(v -> startRuntimeConnection());
     }
 
     private void startAuth() {
@@ -286,6 +316,118 @@ public class PrimeServiceActivity extends BaseFragment {
         });
     }
 
+    private void startRuntimeConnection() {
+        if (runtimeLinkInFlight || serviceLoading || preferences == null) {
+            return;
+        }
+        String session = preferences.getString(SESSION, "");
+        if (TextUtils.isEmpty(session)) {
+            showAuthRequired();
+            return;
+        }
+        runtimeLinkInFlight = true;
+        setState("Preparing the secure PRIME connection…", false, null);
+        executor.execute(() -> {
+            try {
+                JSONObject result = requestJson(GATEWAY + "/v1/runtime/start", "POST", "{}", session);
+                String url = result.optString("url", "");
+                if (TextUtils.isEmpty(url) || !url.startsWith("https://t.me/primenetworkphbot?startapp=native_")) {
+                    throw new IllegalStateException("The PRIME connection link was invalid.");
+                }
+                AndroidUtilities.runOnUIThread(() -> {
+                    runtimeLinkInFlight = false;
+                    if (active != this || fragmentView == null) {
+                        return;
+                    }
+                    try {
+                        waitingForRuntime = true;
+                        setState("Approve this APK in Telegram, then return here.", true, "Check connection");
+                        actionText.setOnClickListener(v -> checkRuntimeConnection());
+                        Context activity = getParentActivity();
+                        if (activity == null) throw new IllegalStateException("OneGram activity is unavailable");
+                        activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                    } catch (Throwable error) {
+                        waitingForRuntime = false;
+                        FileLog.e(error);
+                        showError("Could not open the PRIME connection page.");
+                        actionText.setText("Connect through Telegram");
+                        actionText.setVisibility(View.VISIBLE);
+                        actionText.setOnClickListener(v -> startRuntimeConnection());
+                    }
+                });
+            } catch (Throwable error) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    runtimeLinkInFlight = false;
+                    if (active != this || fragmentView == null) {
+                        return;
+                    }
+                    if (isSessionExpired(error)) {
+                        preferences.edit().remove(SESSION).apply();
+                        showAuthRequired();
+                    } else {
+                        FileLog.e(error);
+                        showError("Could not prepare the PRIME connection.");
+                        actionText.setText("Retry connection");
+                        actionText.setVisibility(View.VISIBLE);
+                        actionText.setOnClickListener(v -> startRuntimeConnection());
+                    }
+                });
+            }
+        });
+    }
+
+    private void checkRuntimeConnection() {
+        if (runtimeCheckInFlight || preferences == null) {
+            return;
+        }
+        String session = preferences.getString(SESSION, "");
+        if (TextUtils.isEmpty(session)) {
+            showAuthRequired();
+            return;
+        }
+        runtimeCheckInFlight = true;
+        setState("Checking the PRIME connection…", false, null);
+        executor.execute(() -> {
+            try {
+                JSONObject result = requestJson(GATEWAY + "/session", "GET", null, session);
+                boolean authenticated = result.optBoolean("authenticated", false);
+                boolean ready = result.optBoolean("runtimeReady", false);
+                AndroidUtilities.runOnUIThread(() -> {
+                    runtimeCheckInFlight = false;
+                    if (active != this || fragmentView == null) {
+                        return;
+                    }
+                    waitingForRuntime = false;
+                    if (!authenticated) {
+                        preferences.edit().remove(SESSION).apply();
+                        showAuthRequired();
+                    } else if (ready) {
+                        loadOrAuthenticate();
+                    } else {
+                        showRuntimeRequired();
+                    }
+                });
+            } catch (Throwable error) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    runtimeCheckInFlight = false;
+                    if (active != this || fragmentView == null) {
+                        return;
+                    }
+                    if (isSessionExpired(error)) {
+                        preferences.edit().remove(SESSION).apply();
+                        showAuthRequired();
+                    } else {
+                        FileLog.e(error);
+                        showError("Could not check the PRIME connection.");
+                        actionText.setText("Check connection");
+                        actionText.setVisibility(View.VISIBLE);
+                        actionText.setOnClickListener(v -> checkRuntimeConnection());
+                    }
+                });
+            }
+        });
+    }
+
     private void loadService(String session) {
         if (serviceLoading) {
             return;
@@ -318,7 +460,10 @@ public class PrimeServiceActivity extends BaseFragment {
                         preferences.edit().remove(SESSION).apply();
                         if (body != null) body.removeAllViews();
                         showAuthRequired();
+                    } else if (isRuntimeRequired(e)) {
+                        showRuntimeRequired();
                     } else {
+                        FileLog.e(e);
                         showError("PRIME could not load this native workspace.");
                         actionText.setText("Retry");
                         actionText.setVisibility(View.VISIBLE);
@@ -334,6 +479,13 @@ public class PrimeServiceActivity extends BaseFragment {
         return message.contains("http 401") || message.contains("native_auth_required")
                 || message.contains("admin authentication required")
                 || message.contains("invalid or expired");
+    }
+
+    private static boolean isRuntimeRequired(Throwable error) {
+        String message = String.valueOf(error != null ? error.getMessage() : "").toLowerCase(Locale.US);
+        return message.contains("native_runtime_connect_required")
+                || message.contains("connect this admin apk")
+                || message.contains("native runtime service is not configured");
     }
 
     private void renderService(Object catalog, Object orders, Object queue) {
