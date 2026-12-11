@@ -250,6 +250,11 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
 
     private BotSensors sensors;
 
+    /** Optional local application assets; default leaves every network request unchanged. */
+    protected WebResourceResponse interceptAppAsset(Uri uri, boolean mainFrame, String method) {
+        return null;
+    }
+
     public void showLinkCopiedBulletin() {
         BulletinFactory.of(this, resourcesProvider).createCopyLinkBulletin().show(true);
     }
@@ -4096,6 +4101,10 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 @Nullable
                 @Override
                 public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                    if (request != null) {
+                        WebResourceResponse asset = BotWebViewContainer.this.interceptAppAsset(request.getUrl(), request.isForMainFrame(), request.getMethod());
+                        if (asset != null) return asset;
+                    }
                     d("shouldInterceptRequest " + (request == null ? null : request.getUrl()));
                     if (request != null && isTonsite(request.getUrl())) {
                         d("proxying ton");
@@ -4216,6 +4225,8 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 @Nullable
                 @Override
                 public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
+                    WebResourceResponse asset = BotWebViewContainer.this.interceptAppAsset(Uri.parse(url), false, "GET");
+                    if (asset != null) return asset;
                     d("shouldInterceptRequest " + url);
                     if (isTonsite(url)) {
                         d("proxying ton");

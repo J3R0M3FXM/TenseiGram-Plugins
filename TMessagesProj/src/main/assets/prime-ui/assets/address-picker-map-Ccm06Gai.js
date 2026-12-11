@@ -1,0 +1,1 @@
+import{n as e,t}from"./index-DqCbqwS5.js";var n=e();function r(e){return(0,n.jsx)(`div`,{className:`w-full h-[200px] rounded-lg overflow-hidden border border-gray-300 relative isolate z-0`,children:(0,n.jsx)(t,{...e,zoom:15,label:`Delivery Address Mapbox Map`})})}export{r as default};

@@ -8,6 +8,7 @@ on:
         default: false
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: plugin-lab-${{ github.ref }}
   cancel-in-progress: true
@@ -34,6 +35,7 @@ jobs:
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;29.0.14206865'
       - name: Check source and storage rules
         run: |
+          python3 scripts/verify_prime_assets.py
           python3 scripts/check_project.py
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
       - name: Link ARM64 hook runtime on hosted runner
@@ -74,11 +76,20 @@ jobs:
       - name: Verify packaged native runtime
         if: ${{ inputs.package_apk == true }}
         run: python3 scripts/verify_apk_runtime.py TMessagesProj_App/build/outputs/apk/arm64/debug/app-arm64-debug.apk
+      - name: Verify embedded PRIME UI and update identity
+        if: ${{ inputs.package_apk == true }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/verify_prime_assets.py TMessagesProj_App/build/outputs/apk/arm64/debug/app-arm64-debug.apk
+          python3 scripts/verify_apk_update.py TMessagesProj_App/build/outputs/apk/arm64/debug/app-arm64-debug.apk
       - uses: actions/upload-artifact@v4
         if: ${{ inputs.package_apk == true }}
         with:
           name: TenseiGram-Plugin-Lab-ARM64
-          path: TMessagesProj_App/build/outputs/apk/arm64/debug/*.apk
+          path: |
+            TMessagesProj_App/build/outputs/apk/arm64/debug/*.apk
+            apk-update-verification.json
           if-no-files-found: error
           retention-days: 3
       - name: Remove signing material
