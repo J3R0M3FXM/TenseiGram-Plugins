@@ -21,12 +21,15 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.glass.GlassTabView;
 import org.telegram.ui.Stars.StarsController;
 import org.telegram.ui.bots.BotWebViewSheet;
 import org.telegram.ui.web.BotWebViewContainer;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Locale;
 
 /** Original PRIME application bundled inside the OneGram tab, using Telegram's native Mini App bridge. */
@@ -40,6 +43,8 @@ public class PrimeServiceActivity extends BaseFragment {
     private BotWebViewContainer web;
     private TextView status;
     private FrameLayout dock;
+    private LinearLayout footerNavigation;
+    private ProprietaryFooterView proprietaryFooter;
     private boolean splashVisible = true;
     private PrimeAppAssets assets;
     private long botId, queryId;
@@ -135,12 +140,39 @@ public class PrimeServiceActivity extends BaseFragment {
         dock.setBackgroundColor(card);
         dock.setPadding(0, 0, 0, 0);
         if (MODE_ADMIN.equals(mode)) {
-            ProprietaryFooterView.addBelowNavigation(dock, buildFooter(context), AndroidUtilities.dp(SERVICE_FOOTER_HEIGHT_DP));
+            proprietaryFooter = ProprietaryFooterView.addBelowNavigation(dock, buildFooter(context), AndroidUtilities.dp(SERVICE_FOOTER_HEIGHT_DP));
             root.addView(dock, LayoutHelper.createFrame(-1, SERVICE_FOOTER_HEIGHT_DP + ProprietaryFooterView.HEIGHT_DP + ProprietaryFooterView.NAVIGATION_HEADROOM_DP, Gravity.BOTTOM));
         } // Shop owns its six navigation buttons; never stack the OneGram dock below it.
         fragmentView = root;
+        refreshNativeTheme();
         connect();
         return root;
+    }
+
+    private void refreshNativeTheme() {
+        card = getThemedColor(Theme.key_windowBackgroundWhite);
+        int text = getThemedColor(Theme.key_dialogTextBlack);
+        if (fragmentView != null) fragmentView.setBackgroundColor(card);
+        if (dock != null) dock.setBackgroundColor(card);
+        if (status != null) { status.setBackgroundColor(card); status.setTextColor(text); }
+        if (proprietaryFooter != null) proprietaryFooter.setThemeColors(card, text);
+        if (footerNavigation != null) {
+            footerNavigation.setBackgroundColor(card);
+            for (int i = 0; i < footerNavigation.getChildCount(); i++) {
+                View child = footerNavigation.getChildAt(i);
+                if (child instanceof GlassTabView) ((GlassTabView) child).updateColorsLottie();
+            }
+        }
+    }
+
+    @Override public ArrayList<ThemeDescription> getThemeDescriptions() {
+        ArrayList<ThemeDescription> descriptions = super.getThemeDescriptions();
+        ThemeDescription.ThemeDescriptionDelegate refresh = this::refreshNativeTheme;
+        for (int key : new int[] {Theme.key_windowBackgroundWhite, Theme.key_dialogTextBlack,
+                Theme.key_glass_tabUnselected, Theme.key_glass_tabSelected, Theme.key_glass_tabSelectedText}) {
+            descriptions.add(new ThemeDescription(null, 0, null, null, null, refresh, key));
+        }
+        return descriptions;
     }
 
     private void updateNavigationForSplash() {
@@ -287,6 +319,7 @@ public class PrimeServiceActivity extends BaseFragment {
     }
     private View buildFooter(Context context) {
         LinearLayout footer = new LinearLayout(context);
+        footerNavigation = footer;
         footer.setOrientation(LinearLayout.HORIZONTAL);
         footer.setGravity(Gravity.CENTER_VERTICAL);
         footer.setPadding(AndroidUtilities.dp(4), 0, AndroidUtilities.dp(4), 0);

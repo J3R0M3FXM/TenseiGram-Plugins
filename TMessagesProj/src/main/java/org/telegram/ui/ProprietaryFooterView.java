@@ -15,7 +15,7 @@ public final class ProprietaryFooterView extends TextView {
     public static final int NAVIGATION_HEADROOM_DP = 8;
     public static final String NOTICE = "USE OF PRIME SYSTEM IS PROPRIETARY. DO NOT DISTRIBUTE OR COPY.";
 
-    public static void addBelowNavigation(FrameLayout container, View navigation, int navigationHeightPx) {
+    public static ProprietaryFooterView addBelowNavigation(FrameLayout container, View navigation, int navigationHeightPx) {
         // Reserve space for icon animation and unread-badge overdraw above the row.
         int headroom = Math.round(NAVIGATION_HEADROOM_DP * container.getResources().getDisplayMetrics().density);
         container.setPadding(container.getPaddingLeft(), headroom, container.getPaddingRight(), container.getPaddingBottom());
@@ -25,8 +25,9 @@ public final class ProprietaryFooterView extends TextView {
         FrameLayout.LayoutParams nav = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, navigationHeightPx, Gravity.BOTTOM);
         nav.bottomMargin = footerHeight;
         container.addView(navigation, nav);
-        container.addView(new ProprietaryFooterView(container.getContext()),
-            new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, footerHeight, Gravity.BOTTOM));
+        ProprietaryFooterView footer = new ProprietaryFooterView(container.getContext());
+        container.addView(footer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, footerHeight, Gravity.BOTTOM));
+        return footer;
     }
 
     public ProprietaryFooterView(Context context) {
@@ -41,6 +42,11 @@ public final class ProprietaryFooterView extends TextView {
         int horizontal = Math.round(6 * getResources().getDisplayMetrics().density);
         setPadding(horizontal, 0, horizontal, 0);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+    }
+
+    public void setThemeColors(int background, int text) {
+        setBackgroundColor(background);
+        setTextColor(text);
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {

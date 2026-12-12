@@ -121,6 +121,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private UpdateLayoutWrapper updateLayoutWrapper;
     private FrameLayout tabsViewWrapper;
+    private ProprietaryFooterView proprietaryFooter;
     private MainTabsLayout tabsView;
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
@@ -402,7 +403,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         tabsViewWrapper = new FrameLayout(context);
         tabsViewWrapper.setOnClickListener(v -> {});
-        ProprietaryFooterView.addBelowNavigation(tabsViewWrapper, tabsView, dp(DialogsActivity.MAIN_TABS_HEIGHT));
+        proprietaryFooter = ProprietaryFooterView.addBelowNavigation(tabsViewWrapper, tabsView, dp(DialogsActivity.MAIN_TABS_HEIGHT));
         tabsViewWrapper.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
         tabsViewWrapper.setClipToPadding(false);
         contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
@@ -417,6 +418,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         updateLayout();
         checkUnreadCount(false);
+        blur3_updateColors();
         return contentView;
     }
 
@@ -1275,6 +1277,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         ThemeDescription.ThemeDescriptionDelegate cellDelegate = this::blur3_updateColors;
         themeDescriptions.add(new ThemeDescription(null, 0, null, null, null, cellDelegate, Theme.key_windowBackgroundWhite));
         themeDescriptions.add(new ThemeDescription(null, 0, null, null, null, cellDelegate, Theme.key_dialogBackground));
+        for (int key : new int[] {Theme.key_dialogTextBlack, Theme.key_glass_tabUnselected, Theme.key_glass_tabSelected, Theme.key_glass_tabSelectedText}) {
+            themeDescriptions.add(new ThemeDescription(null, 0, null, null, null, cellDelegate, key));
+        }
 
         return themeDescriptions;
     }
@@ -1400,11 +1405,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (tabsView != null) {
             tabsView.invalidate();
         }
-        if (tabs != null) {
-            for (GlassTabView tabView : tabs) {
-                tabView.updateColorsLottie();
+        // Refresh every displayed tab, including Admin and Shop added outside tabs[].
+        if (tabsView != null) {
+            for (int i = 0; i < tabsView.getChildCount(); i++) {
+                View child = tabsView.getChildAt(i);
+                if (child instanceof GlassTabView) ((GlassTabView) child).updateColorsLottie();
             }
         }
+        if (proprietaryFooter != null) proprietaryFooter.setThemeColors(
+            getThemedColor(Theme.key_windowBackgroundWhite), getThemedColor(Theme.key_dialogTextBlack));
     }
 
     @Override
