@@ -3044,9 +3044,9 @@ html, body { background-color: #020617 !important; }
 
 /* The document never scrolls. The catalogue scrolls inside the fixed app frame. */
 html[data-onegram-ui] ,html[data-onegram-ui] body,html[data-onegram-ui] #root {height:100%;overflow:hidden!important;overscroll-behavior:none}
-html[data-onegram-ui] #mobile-portrait-viewport {height:100dvh;min-height:0!important;overflow:hidden}
-html[data-onegram-ui] #mobile-portrait-viewport>.min-w-0 {height:100%;min-height:0;overflow:hidden}
-html[data-onegram-ui] #mobile-portrait-viewport .prime-shopfront-shell {height:100%;min-height:0!important;overflow:hidden!important;padding-bottom:81px!important;box-sizing:border-box}
+html[data-onegram-ui] #mobile-portrait-viewport {height:100dvh!important;min-height:0!important;overflow:hidden!important;padding-bottom:0!important}
+html[data-onegram-ui] #mobile-portrait-viewport>.min-w-0 {height:100%!important;min-height:0!important;overflow:hidden!important;flex:1 1 0%!important}
+html[data-onegram-ui] #mobile-portrait-viewport .prime-shopfront-shell {height:100%!important;min-height:0!important;overflow:hidden!important;padding-bottom:81px!important;box-sizing:border-box}
 html[data-onegram-ui] #mobile-portrait-viewport .prime-shopfront-fixed-top {position:relative!important;top:auto!important;flex:none!important;transform:none!important}
 html[data-onegram-ui] #mobile-portrait-viewport .prime-shopfront-shell>main {flex:1 1 auto;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;padding-bottom:12px!important}
 html[data-onegram-ui] #mobile-portrait-viewport .prime-shopfront-bottom-nav {position:fixed!important;bottom:26px!important;left:0!important;right:0!important;height:55px!important;flex-shrink:0!important;overflow:hidden!important;transform:none!important}
