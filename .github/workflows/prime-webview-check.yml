@@ -22,6 +22,8 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
+          disk-size: 2048M
+          ram-size: 2048M
           disable-animations: true
           script: bash ./gradlew -p ui-tests/android :app:connectedDebugAndroidTest --no-daemon --max-workers=2
       - uses: actions/upload-artifact@v4
