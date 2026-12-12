@@ -30594,6 +30594,10 @@ public class TLRPC {
     public static abstract class Update extends TLObject {
         public static TLRPC.Update fromConstructor(int constructor) {
             switch (constructor) {
+                case TL_update.TL_updateBotMessageReaction.constructor:
+                    return new TL_update.TL_updateBotMessageReaction();
+                case TL_update.TL_updateBotMessageReactions.constructor:
+                    return new TL_update.TL_updateBotMessageReactions();
                 case TL_update.TL_updateBotBusinessConnect.constructor:
                     return new TL_update.TL_updateBotBusinessConnect();
                 case TL_update.TL_updateBotNewBusinessMessage.constructor:

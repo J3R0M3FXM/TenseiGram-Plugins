@@ -17767,7 +17767,8 @@ public class MessagesController extends BaseController implements NotificationCe
                 update instanceof TL_update.TL_updateReadHistoryOutbox || update instanceof TL_update.TL_updateDeleteMessages || update instanceof TL_update.TL_updateWebPage ||
                 update instanceof TL_update.TL_updateEditMessage || update instanceof TL_update.TL_updateFolderPeers || update instanceof TL_update.TL_updatePinnedMessages) {
             return 0;
-        } else if (update instanceof TL_update.TL_updateNewEncryptedMessage) {
+        } else if (update instanceof TL_update.TL_updateNewEncryptedMessage ||
+                update instanceof TL_update.TL_updateBotMessageReaction || update instanceof TL_update.TL_updateBotMessageReactions) {
             return 1;
         } else if (update instanceof TL_update.TL_updateNewChannelMessage || update instanceof TL_update.TL_updateDeleteChannelMessages || update instanceof TL_update.TL_updateEditChannelMessage ||
                 update instanceof TL_update.TL_updateChannelWebPage || update instanceof TL_update.TL_updatePinnedChannelMessages) {
@@ -17848,7 +17849,11 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private static int getUpdateQts(TLRPC.Update update) {
-        if (update instanceof TL_update.TL_updateNewEncryptedMessage) {
+        if (update instanceof TL_update.TL_updateBotMessageReaction) {
+            return ((TL_update.TL_updateBotMessageReaction) update).qts;
+        } else if (update instanceof TL_update.TL_updateBotMessageReactions) {
+            return ((TL_update.TL_updateBotMessageReactions) update).qts;
+        } else if (update instanceof TL_update.TL_updateNewEncryptedMessage) {
             return ((TL_update.TL_updateNewEncryptedMessage) update).qts;
         } else {
             return 0;

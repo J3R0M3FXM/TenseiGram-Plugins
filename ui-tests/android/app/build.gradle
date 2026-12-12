@@ -9,6 +9,7 @@ android {
 tasks.register('copyPrimeLoader', Copy) {
  from '../../../TMessagesProj/src/main/java/org/telegram/ui/PrimeAppAssets.java'
  from '../../../TMessagesProj/src/main/java/org/telegram/ui/ProprietaryFooterView.java'
+ from('../../../TMessagesProj/src/main/java/org/telegram/ui/Components') { include 'AccountTilesView.java', 'LocalAccountTiles.java', 'XWebPolicy.java'; into 'Components' }
  into "$buildDir/generated/prime/org/telegram/ui"
 }
 preBuild.dependsOn copyPrimeLoader

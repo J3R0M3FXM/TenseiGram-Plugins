@@ -109,6 +109,8 @@ import org.telegram.ui.Components.FragmentFloatingButton;
 import org.telegram.ui.Components.HintsController;
 import org.telegram.ui.Components.IconBackgroundColors;
 import org.telegram.ui.Components.ImageUpdater;
+import org.telegram.ui.Components.AccountTilesView;
+import org.telegram.ui.Components.LocalAccountTiles;
 import org.telegram.ui.Components.InstantCameraView;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
@@ -158,6 +160,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     private SizeNotifierFrameLayout contentView;
     private UniversalRecyclerView listView;
+    private AccountTilesView accountTiles;
+    private LocalAccountTiles localAccountTiles;
+    private static final int LOCAL_TILE_PHOTO_REQUEST = 5483;
+    private int pendingTileAccount = -1;
+    private long pendingTileUserId;
     private View actionBarBackground;
 
     private ActionBarMenuItem searchItem, otherItem;
@@ -513,6 +520,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     private boolean tenseiPhoneRevealed;
 
+    @Override public void saveSelfArgs(Bundle args) {
+        super.saveSelfArgs(args); args.putInt("localTileAccount", pendingTileAccount); args.putLong("localTileUserId", pendingTileUserId);
+    }
+    @Override public void restoreSelfArgs(Bundle args) {
+        super.restoreSelfArgs(args); pendingTileAccount=args.getInt("localTileAccount", -1); pendingTileUserId=args.getLong("localTileUserId");
+    }
+
     @Override
     public void onResume() {
         super.onResume();
@@ -578,6 +592,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
         actionBarBackground.invalidate();
         listView.invalidate();
+        updateAccountTileColors();
     }
 
     private boolean actionBarVisible;
@@ -699,9 +714,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
         if (accountNumbers.size() > 0) {
             items.add(UItem.asHeader(getString(R.string.SettingsAccounts)));
-            for (int i = 0; i < accountNumbers.size(); ++i) {
-                items.add(AccountCell.Factory.of(i, accountNumbers.get(i)));
-            }
+            bindAccountTiles();
+            items.add(UItem.asCustom(accountTiles, LayoutHelper.WRAP_CONTENT));
             items.add(UItem.asShadow(null));
         }
 
@@ -990,6 +1004,121 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         final int statusBarHeight = systemInsets.top;
         listView.setPadding(0, statusBarHeight + dp(12), 0, navigationBarHeight + additionNavigationBarHeight);
         return WindowInsetsCompat.CONSUMED;
+    }
+
+    private void bindAccountTiles() {
+        if (localAccountTiles == null) localAccountTiles = new LocalAccountTiles(getContext());
+        if (accountTiles == null) {
+            accountTiles = new AccountTilesView(getContext(), new AccountTilesView.Delegate() {
+                @Override public View photo(AccountTilesView.Account account) {
+                    TLRPC.User user = UserConfig.getInstance(account.index).getCurrentUser();
+                    AvatarDrawable fallback = new AvatarDrawable(); fallback.setInfo(account.index, user);
+                    BackupImageView image = new BackupImageView(getContext());
+                    image.getImageReceiver().setCurrentAccount(account.index);
+                    image.getImageReceiver().setAspectFit(false);
+                    String local = localAccountTiles.photo(account.index, account.userId);
+                    if (local != null) image.setImage(local, "88_88", fallback);
+                    else image.setForUserOrChat(user, fallback);
+                    return image;
+                }
+                @Override public void select(AccountTilesView.Account account) {
+                    if (LaunchActivity.instance != null && UserConfig.getInstance(account.index).getClientUserId() == account.userId) {
+                        LaunchActivity.instance.switchToAccount(account.index, true);
+                    }
+                }
+                @Override public void edit(AccountTilesView.Account account) { editLocalAccountTile(account); }
+            });
+        }
+        ArrayList<AccountTilesView.Account> accounts = new ArrayList<>();
+        for (int index : accountNumbers) {
+            TLRPC.User user = UserConfig.getInstance(index).getCurrentUser();
+            if (user == null) continue;
+            accounts.add(new AccountTilesView.Account(index, user.id,
+                localAccountTiles.displayName(index, user.id, UserObject.getUserName(user)), localAccountTiles.type(index, user.id, user.bot)));
+        }
+        accountTiles.setAccounts(accounts);
+        updateAccountTileColors();
+    }
+
+    private void updateAccountTileColors() {
+        if (accountTiles != null) accountTiles.setColors(
+            getThemedColor(Theme.key_windowBackgroundWhiteBlackText), getThemedColor(Theme.key_windowBackgroundWhiteGrayText),
+            getThemedColor(Theme.key_windowBackgroundGray), getThemedColor(Theme.key_divider), getThemedColor(Theme.key_telegram_color));
+    }
+
+    private void refreshLocalAccountTiles() {
+        if (accountTiles != null) bindAccountTiles();
+    }
+
+    private void editLocalAccountTile(AccountTilesView.Account account) {
+        TLRPC.User user = UserConfig.getInstance(account.index).getCurrentUser();
+        if (user == null || user.id != account.userId) return;
+        ArrayList<CharSequence> options = new ArrayList<>();
+        options.add("Change local name"); options.add("Change local photo");
+        if (!user.bot) options.add("Account type: " + localAccountTiles.type(account.index, account.userId, false));
+        options.add("Reset local changes");
+        showDialog(new AlertDialog.Builder(getContext(), resourceProvider).setTitle("Local account tile")
+            .setItems(options.toArray(new CharSequence[0]), (dialog, which) -> {
+                if (which == 0) editLocalAccountName(account);
+                else if (which == 1) chooseLocalAccountPhoto(account);
+                else if (!user.bot && which == 2) {
+                    showDialog(new AlertDialog.Builder(getContext(), resourceProvider).setTitle("Local account type")
+                        .setItems(new CharSequence[] {"Personal", "Userbot"}, (typeDialog, type) -> {
+                            localAccountTiles.userbot(account.index, account.userId, type == 1); refreshLocalAccountTiles();
+                        }).create());
+                } else { localAccountTiles.reset(account.index, account.userId); refreshLocalAccountTiles(); }
+            }).create());
+    }
+
+    private void editLocalAccountName(AccountTilesView.Account account) {
+        EditText name = new EditText(getContext());
+        name.setText(account.name); name.setSingleLine(true); name.setTextSize(16);
+        name.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        name.setPadding(dp(20), dp(12), dp(20), dp(12));
+        name.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(80)});
+        showDialog(new AlertDialog.Builder(getContext(), resourceProvider).setTitle("Local display name").setView(name)
+            .setPositiveButton(getString(R.string.Save), (dialog, which) -> {
+                localAccountTiles.setName(account.index, account.userId, name.getText().toString()); refreshLocalAccountTiles();
+            }).setNeutralButton(getString(R.string.Reset), (dialog, which) -> {
+                localAccountTiles.setName(account.index, account.userId, ""); refreshLocalAccountTiles();
+            }).setNegativeButton(getString(R.string.Cancel), null).create());
+        name.setSelection(name.length()); name.requestFocus(); AndroidUtilities.showKeyboard(name);
+    }
+
+    private void chooseLocalAccountPhoto(AccountTilesView.Account account) {
+        pendingTileAccount=account.index; pendingTileUserId=account.userId;
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try { startActivityForResult(intent, LOCAL_TILE_PHOTO_REQUEST); }
+        catch (Exception error) { pendingTileAccount=-1; Toast.makeText(getContext(), "No image picker is available.", Toast.LENGTH_SHORT).show(); }
+    }
+
+    @Override public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (requestCode != LOCAL_TILE_PHOTO_REQUEST) {
+            if (imageUpdater != null) imageUpdater.onActivityResult(requestCode, resultCode, data);
+            super.onActivityResultFragment(requestCode, resultCode, data); return;
+        }
+        final int account=pendingTileAccount; final long userId=pendingTileUserId; pendingTileAccount=-1;
+        if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null || account < 0) return;
+        final android.net.Uri uri=data.getData(); final Context context=getContext().getApplicationContext();
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+            File photo=null;
+            try {
+                android.graphics.Bitmap bitmap=ImageLoader.loadBitmap(null, uri, 512, 512, true);
+                if (bitmap == null) throw new IllegalArgumentException("The selected file is not a readable image");
+                LocalAccountTiles store=new LocalAccountTiles(context);
+                photo=new File(store.photoDirectory(), account+"_"+userId+"_"+java.util.UUID.randomUUID()+".jpg");
+                try (java.io.FileOutputStream output=new java.io.FileOutputStream(photo)) {
+                    if (!bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, output)) throw new java.io.IOException("Image encoding failed");
+                } finally { bitmap.recycle(); }
+                if (UserConfig.getInstance(account).getClientUserId() != userId) { photo.delete(); return; }
+                store.photo(account, userId, photo.getAbsolutePath());
+                AndroidUtilities.runOnUIThread(() -> { if (fragmentView != null && !isFinished) refreshLocalAccountTiles(); });
+            } catch (Exception error) {
+                if (photo != null) photo.delete(); FileLog.e(error);
+                AndroidUtilities.runOnUIThread(() -> Toast.makeText(context, "Could not open that image. Choose another photo.", Toast.LENGTH_SHORT).show());
+            }
+        });
     }
 
     public static class AccountCell extends LinearLayout implements Theme.Colorable {

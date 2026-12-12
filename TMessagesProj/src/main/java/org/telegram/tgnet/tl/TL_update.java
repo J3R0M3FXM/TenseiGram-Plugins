@@ -21,6 +21,58 @@ public class TL_update {
      * business family in the legacy decoder so one unrecognised update cannot
      * abort the whole network batch.
      */
+    /** Bot reaction notifications use the QTS queue, just like other bot-only updates. */
+    public static class TL_updateBotMessageReaction extends TLRPC.Update {
+        public static final int constructor = 0xac21d3ce;
+        public TLRPC.Peer peer, actor;
+        public int msg_id, date, qts;
+        public ArrayList<TLRPC.Reaction> old_reactions = new ArrayList<>();
+        public ArrayList<TLRPC.Reaction> new_reactions = new ArrayList<>();
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            peer = TLRPC.Peer.TLdeserialize(stream, stream.readInt32(exception), exception);
+            msg_id = stream.readInt32(exception);
+            date = stream.readInt32(exception);
+            actor = TLRPC.Peer.TLdeserialize(stream, stream.readInt32(exception), exception);
+            old_reactions = Vector.deserialize(stream, TLRPC.Reaction::TLdeserialize, exception);
+            new_reactions = Vector.deserialize(stream, TLRPC.Reaction::TLdeserialize, exception);
+            qts = stream.readInt32(exception);
+        }
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            peer.serializeToStream(stream);
+            stream.writeInt32(msg_id);
+            stream.writeInt32(date);
+            actor.serializeToStream(stream);
+            Vector.serialize(stream, old_reactions);
+            Vector.serialize(stream, new_reactions);
+            stream.writeInt32(qts);
+        }
+    }
+
+    public static class TL_updateBotMessageReactions extends TLRPC.Update {
+        public static final int constructor = 0x09cb7759;
+        public TLRPC.Peer peer;
+        public int msg_id, date, qts;
+        public ArrayList<TLRPC.ReactionCount> reactions = new ArrayList<>();
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            peer = TLRPC.Peer.TLdeserialize(stream, stream.readInt32(exception), exception);
+            msg_id = stream.readInt32(exception);
+            date = stream.readInt32(exception);
+            reactions = Vector.deserialize(stream, TLRPC.ReactionCount::TLdeserialize, exception);
+            qts = stream.readInt32(exception);
+        }
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            peer.serializeToStream(stream);
+            stream.writeInt32(msg_id);
+            stream.writeInt32(date);
+            Vector.serialize(stream, reactions);
+            stream.writeInt32(qts);
+        }
+    }
+
     public static class TL_businessBotRights extends TLObject {
         public static final int constructor = 0xa0624cf7;
 

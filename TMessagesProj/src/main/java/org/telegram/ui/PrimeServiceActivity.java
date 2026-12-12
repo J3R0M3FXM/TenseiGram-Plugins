@@ -330,12 +330,13 @@ public class PrimeServiceActivity extends BaseFragment {
                 GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats),
                 GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.SETTINGS, R.string.Settings),
                 GlassTabView.createMainTab(context, getResourceProvider(), GlassTabView.TabAnimation.PROFILE, R.string.MainTabsProfile),
+                GlassTabView.createMainTab(context, getResourceProvider(), GlassTabView.TabAnimation.X, R.string.MainTabsX),
                 GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.WALLET, R.string.MainTabsAdmin),
                 GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.GIFT, R.string.MainTabsShopfront)
         };
         for (int i = 0; i < tabs.length; i++) {
             final int index = i;
-            tabs[i].setSelected(index == 3, false);
+            tabs[i].setSelected(index == 4, false);
             tabs[i].setOnClickListener(v -> onFooterTabClick(index));
             footer.addView(tabs[i], new LinearLayout.LayoutParams(0, -1, 1f));
         }
@@ -343,11 +344,9 @@ public class PrimeServiceActivity extends BaseFragment {
     }
 
     private void onFooterTabClick(int index) {
-        if (index == 4) {
-            switchServiceMode(MODE_SHOP);
-        } else if (index != 3) {
-            returnToMainTab(index);
-        }
+        if (index == 5) switchServiceMode(MODE_SHOP);
+        else if (index == 3) presentFragment(new XServiceActivity(), true);
+        else if (index < 3) returnToMainTab(index);
     }
 
     private void switchServiceMode(String targetMode) {

@@ -545,6 +545,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     public enum TabAnimation {
         PROFILE(TabAnimationType.STATIC, R.drawable.tabs_profile_24),
+        X(TabAnimationType.STATIC, R.drawable.tabs_x_24),
         CONTACTS(R.raw.tab_contacts),
         CALLS(R.raw.tab_calls),
         CHATS(R.raw.tab_chats),

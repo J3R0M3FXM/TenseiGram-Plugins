@@ -361,15 +361,19 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         serviceTabs = new GlassTabView[] {
+            GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.X, R.string.MainTabsX),
             GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.WALLET, R.string.MainTabsAdmin),
             GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.GIFT, R.string.MainTabsShopfront)
         };
-        final String[] serviceStartParams = {"admin", "shop"};
+        final String[] serviceStartParams = {"x", "admin", "shop"};
         for (int index = 0; index < serviceTabs.length; index++) {
             final GlassTabView serviceTab = serviceTabs[index];
             final String startParam = serviceStartParams[index];
             tabsView.addTabToIgnoreClick(serviceTab);
-            serviceTab.setOnClickListener(v -> openPrimeService(startParam, serviceTab));
+            serviceTab.setOnClickListener(v -> {
+                if ("x".equals(startParam)) presentFragment(new XServiceActivity());
+                else openPrimeService(startParam, serviceTab);
+            });
             tabsView.addView(serviceTab);
             tabsView.setViewVisible(serviceTab, true, false);
         }

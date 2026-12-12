@@ -10557,6 +10557,7 @@
     <string name="MainTabsSettings">Settings</string>
     <string name="MainTabsShopfront">Shop</string>
     <string name="MainTabsAdmin">Admin</string>
+    <string name="MainTabsX">X</string>
     <string name="PrimeServiceUnavailable">PRIME service is unavailable right now.</string>
     <string name="SwitchThemeToDay">Day Mode</string>
     <string name="SwitchThemeToNight">Night Mode</string>
