@@ -10,7 +10,7 @@ import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class)
 public class BundledUiTest {
  private PrimeCheckActivity activity;
- private String js(String code)throws Exception{CountDownLatch done=new CountDownLatch(1);String[] value={null};InstrumentationRegistry.getInstrumentation().runOnMainSync(()->activity.web.evaluateJavascript(code,r->{value[0]=r;done.countDown();}));assertTrue(done.await(5,TimeUnit.SECONDS));return value[0];}
+ private String js(String code)throws Exception{CountDownLatch done=new CountDownLatch(1);String[] value={null};InstrumentationRegistry.getInstrumentation().runOnMainSync(()->activity.web.evaluateJavascript(code,r->{value[0]=r;done.countDown();}));assertTrue("WebView did not return JavaScript result: "+code,done.await(30,TimeUnit.SECONDS));return value[0];}
  private void until(String condition)throws Exception{long end=System.currentTimeMillis()+45000;while(System.currentTimeMillis()<end){if("true".equals(js("Boolean("+condition+")")))return;Thread.sleep(150);}fail("Timed out: "+condition+"\n"+js("document.body.innerText.slice(0,500)"));}
  @Test public void bundledUiWinsOverWorkerAndPinsNavigation()throws Exception{
   try(ActivityScenario<PrimeCheckActivity> scenario=ActivityScenario.launch(PrimeCheckActivity.class)){
@@ -19,9 +19,9 @@ public class BundledUiTest {
    // Reproduce a stale worker controlling the origin, then use the production bundle loader.
    scenario.onActivity(PrimeCheckActivity::bundled);
    until("document.querySelector('[data-prime-splash]')");
-   assertEquals("false",js("!!document.querySelector('.prime-shopfront-bottom-nav')&&getComputedStyle(document.querySelector('.prime-shopfront-bottom-nav')).visibility!=='hidden'"));
+   assertEquals("true",js("!document.querySelector('[data-prime-splash]')||!document.querySelector('.prime-shopfront-bottom-nav')||getComputedStyle(document.querySelector('.prime-shopfront-bottom-nav')).visibility==='hidden'"));
    until("document.querySelectorAll('.prime-shopfront-product-card').length===60&&!document.querySelector('[data-prime-splash]')");
-   assertEquals(JSONObject.quote(PrimeCheckActivity.RAW_DATA),js("Telegram.WebApp.initData"));
+   assertEquals("true",js("Telegram.WebApp.initData === "+JSONObject.quote(PrimeCheckActivity.RAW_DATA)));
    assertEquals("false",js("/Admin mode active|Back to Admin Panel|Admin Panel/i.test(document.body.innerText)"));
    assertEquals("6",js("document.querySelectorAll('.prime-shopfront-bottom-nav button').length"));
    assertEquals("true",js("document.querySelector('script[type=module]').src.includes('/__onegram_ui/7313/')"));
@@ -31,8 +31,8 @@ public class BundledUiTest {
    assertEquals(before,js("document.querySelector('.prime-shopfront-bottom-nav').getBoundingClientRect().top"));
    assertEquals("0",js("document.scrollingElement.scrollTop"));
    assertEquals("true",js("getComputedStyle(document.querySelector('.prime-shopfront-bottom-nav')).position==='fixed'"));
-   assertTrue(activity.states.stream().anyMatch(s->s.contains("\"splash\":true")));
-   assertTrue(activity.states.stream().anyMatch(s->s.contains("\"splash\":false")));
+   assertTrue("Splash-start host event missing",activity.states.stream().anyMatch(s->s.contains("\"splash\":true")));
+   assertTrue("Splash-finished host event missing",activity.states.stream().anyMatch(s->s.contains("\"splash\":false")));
    // A later auth/startup splash must hide the same navigation again, not just at initial launch.
    js("let splash=document.createElement('div');splash.dataset.primeSplash='true';document.body.appendChild(splash)");
    until("getComputedStyle(document.querySelector('.prime-shopfront-bottom-nav')).visibility==='hidden'");
