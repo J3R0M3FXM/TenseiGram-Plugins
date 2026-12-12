@@ -136,7 +136,7 @@ public class PrimeServiceActivity extends BaseFragment {
         dock.setPadding(0, 0, 0, 0);
         if (MODE_ADMIN.equals(mode)) {
             ProprietaryFooterView.addBelowNavigation(dock, buildFooter(context), AndroidUtilities.dp(SERVICE_FOOTER_HEIGHT_DP));
-            root.addView(dock, LayoutHelper.createFrame(-1, SERVICE_FOOTER_HEIGHT_DP + ProprietaryFooterView.HEIGHT_DP, Gravity.BOTTOM));
+            root.addView(dock, LayoutHelper.createFrame(-1, SERVICE_FOOTER_HEIGHT_DP + ProprietaryFooterView.HEIGHT_DP + ProprietaryFooterView.NAVIGATION_HEADROOM_DP, Gravity.BOTTOM));
         } // Shop owns its six navigation buttons; never stack the OneGram dock below it.
         fragmentView = root;
         connect();
@@ -148,7 +148,7 @@ public class PrimeServiceActivity extends BaseFragment {
         boolean showDock = MODE_ADMIN.equals(mode) && !splashVisible;
         dock.setVisibility(showDock ? View.VISIBLE : View.GONE);
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) web.getLayoutParams();
-        params.bottomMargin = showDock ? AndroidUtilities.dp(SERVICE_FOOTER_HEIGHT_DP + ProprietaryFooterView.HEIGHT_DP) : 0;
+        params.bottomMargin = showDock ? AndroidUtilities.dp(SERVICE_FOOTER_HEIGHT_DP + ProprietaryFooterView.HEIGHT_DP + ProprietaryFooterView.NAVIGATION_HEADROOM_DP) : 0;
         web.setLayoutParams(params);
         if (status != null) status.setLayoutParams(new FrameLayout.LayoutParams(params));
     }

@@ -203,7 +203,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         Bulletin.Delegate delegate = new Bulletin.Delegate() {
             @Override
             public int getBottomOffset(int tag) {
-                return navigationBarHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT + ProprietaryFooterView.HEIGHT_DP + DialogsActivity.MAIN_TABS_MARGIN);
+                return navigationBarHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT + ProprietaryFooterView.HEIGHT_DP + ProprietaryFooterView.NAVIGATION_HEADROOM_DP + DialogsActivity.MAIN_TABS_MARGIN);
             }
         };
 
@@ -254,7 +254,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 //        final int updateLayoutHeight = isUpdateLayoutVisible ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
 //        int bottomMargin = isUpdateLayoutVisible ? (navigationBarHeight + updateLayoutHeight) : 0;
 //        if (tabletLayout) {
-//            bottomMargin = Math.max(bottomMargin, navigationBarHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS + ProprietaryFooterView.HEIGHT_DP));
+//            bottomMargin = Math.max(bottomMargin, navigationBarHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS + ProprietaryFooterView.HEIGHT_DP + ProprietaryFooterView.NAVIGATION_HEADROOM_DP));
 //        }
 //        final FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL);
 //        if (tabletLayout) {
@@ -1105,7 +1105,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         ViewGroup.MarginLayoutParams lp;
         {
-            final int height = navigationBarHeight + updateLayoutHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS + ProprietaryFooterView.HEIGHT_DP);
+            final int height = navigationBarHeight + updateLayoutHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS + ProprietaryFooterView.HEIGHT_DP + ProprietaryFooterView.NAVIGATION_HEADROOM_DP);
             lp = (ViewGroup.MarginLayoutParams) fadeView.getLayoutParams();
             if (lp.height != height) {
                 lp.height = height;
@@ -1113,7 +1113,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
         }
         {
-            int bottomMargin = navigationBarHeight + updateLayoutHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT + ProprietaryFooterView.HEIGHT_DP);
+            int bottomMargin = navigationBarHeight + updateLayoutHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT + ProprietaryFooterView.HEIGHT_DP + ProprietaryFooterView.NAVIGATION_HEADROOM_DP);
             lp = (ViewGroup.MarginLayoutParams) viewPager.getLayoutParams();
             if (lp.bottomMargin != bottomMargin || lp.leftMargin != systemInsets.left || lp.rightMargin != systemInsets.right) {
                 lp.leftMargin = systemInsets.left;
@@ -1123,7 +1123,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
         }
 
-        tabsViewWrapper.setPadding(systemInsets.left, 0, systemInsets.right, navigationBarHeight);
+        tabsViewWrapper.setPadding(systemInsets.left, dp(ProprietaryFooterView.NAVIGATION_HEADROOM_DP), systemInsets.right, navigationBarHeight);
 
         final WindowInsetsCompat consumed = isUpdateLayoutVisible ?
             insets.inset(0, 0, 0, navigationBarHeight) : insets;

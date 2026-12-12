@@ -21,11 +21,14 @@ public class NativeFooterTest {
                 int navHeight = Math.round(70 * density);
                 ProprietaryFooterView.addBelowNavigation(dock, buttons, navHeight);
                 int width = Math.round(widthDp * density);
-                int height = navHeight + Math.round(ProprietaryFooterView.HEIGHT_DP * density);
+                int headroom = Math.round(ProprietaryFooterView.NAVIGATION_HEADROOM_DP * density);
+                int height = headroom + navHeight + Math.round(ProprietaryFooterView.HEIGHT_DP * density);
                 dock.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
                 dock.layout(0, 0, width, height);
                 ProprietaryFooterView footer = (ProprietaryFooterView) dock.getChildAt(1);
-                assertEquals(0, buttons.getTop());
+                assertEquals(headroom, buttons.getTop());
+                assertFalse(dock.getClipChildren());
+                assertFalse(dock.getClipToPadding());
                 assertEquals(buttons.getBottom(), footer.getTop());
                 assertEquals(height, footer.getBottom());
                 assertEquals(width, footer.getWidth());
