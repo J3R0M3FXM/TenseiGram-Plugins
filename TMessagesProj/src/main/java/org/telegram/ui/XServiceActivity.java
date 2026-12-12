@@ -122,7 +122,7 @@ public class XServiceActivity extends BaseFragment {
             DownloadManager.Request request=new DownloadManager.Request(uri);request.setTitle(filename);request.setDescription("X media");
             request.setMimeType("mp4".equals(extension)?"video/mp4":"image/"+("jpg".equals(extension)?"jpeg":extension));
             request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,"OneGram/X/"+filename);
+            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,filename);
             request.addRequestHeader("User-Agent",web.getSettings().getUserAgentString());
             String cookies=CookieManager.getInstance().getCookie(url);if(cookies!=null&&!cookies.isEmpty())request.addRequestHeader("Cookie",cookies);
             ((DownloadManager)getContext().getSystemService(Context.DOWNLOAD_SERVICE)).enqueue(request);
