@@ -50,7 +50,7 @@
     for(const anchor of article?.querySelectorAll('[data-testid="User-Name"] a[href]')||[]){
       const candidate=urlOf(anchor.href)?.pathname.match(/^\/([A-Za-z0-9_]{1,50})$/)?.[1];if(candidate)return candidate;
     }
-    return 'x_media';
+    return '';
   }
   function decorate(){
     if(!document.body)return;
@@ -62,10 +62,10 @@
         button=document.createElement('button');button.type='button';button.className='onegram-x-download';button.textContent='↓';
         button.setAttribute('aria-label',video?'Download video':'Download photo');
         button.style.cssText='position:absolute;top:8px;right:8px;z-index:1000;min-width:40px;min-height:40px;padding:4px 10px;background:rgba(15,23,42,.92);color:#fff;border:1px solid #2aabee;border-radius:10px;font:700 24px/1 sans-serif;cursor:pointer';
-        button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const target=button.dataset.downloadUrl;if(!mediaAllowed(target))return;location.href='onegram-x-download://media?url='+encodeURIComponent(target)+'&username='+encodeURIComponent(button.dataset.username||'x_media');});
+        button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const target=button.dataset.downloadUrl;if(!mediaAllowed(target))return;location.href='onegram-x-download://media?url='+encodeURIComponent(target)+'&username='+encodeURIComponent(button.dataset.username||'');});
         host.appendChild(button);buttons.set(media,button);
       }
-      button.dataset.downloadUrl=source;button.dataset.username=username(media);button.disabled=!source;button.style.opacity=source?'1':'.5';button.title=source?'Download media':'Play the video to load its media; live streams may not provide an MP4';
+      button.dataset.downloadUrl=source;button.dataset.username=username(media);button.disabled=!source||!button.dataset.username;button.style.opacity=button.disabled?'.5':'1';button.title=button.disabled?'Media or author is still loading; live streams may not provide an MP4':'Download media';
     }
   }
   function watch(){if(!document.body)return;new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['src','poster']});schedule();}

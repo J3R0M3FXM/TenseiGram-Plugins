@@ -12,6 +12,7 @@ public final class XWebPolicy {
         try { URI uri=new URI(url);String host=uri.getHost();return validHttps(uri)&&host!=null&&(host.equals("x.com")||host.endsWith(".x.com")||host.equals("twitter.com")||host.endsWith(".twitter.com")); }
         catch(Exception error){return false;}
     }
+    public static boolean hasAuthor(String value){return value!=null&&value.matches("[A-Za-z0-9_]{1,50}");}
     public static String fileName(String username,long date,String extension,String suffix,TimeZone zone) {
         String handle=username==null?"x_media":username.replaceAll("[^A-Za-z0-9_]","");
         if(handle.isEmpty())handle="x_media";if(handle.length()>50)handle=handle.substring(0,50);
