@@ -18,9 +18,9 @@ public class PrimeCheckActivity extends Activity {
     private static WebResourceResponse response(String mime,String body){return new WebResourceResponse(mime,"UTF-8",new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));}
     private final String worker="self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{let u=new URL(e.request.url);if(e.request.mode==='navigate'||u.pathname.startsWith('/assets/'))e.respondWith(new Response('STALE_HOSTED_UI',{headers:{'Content-Type':'text/html'}}));});";
     private WebResourceResponse fixture(android.net.Uri uri){
-        if(uri.getPath().equals("/test-worker.js"))return response("application/javascript",worker);
-        if(uri.getPath().equals("/seed"))return response("text/html","<script>navigator.serviceWorker.register('/test-worker.js',{scope:'/'}).then(()=>navigator.serviceWorker.ready).then(()=>{if(navigator.serviceWorker.controller)window.seedReady=true;else navigator.serviceWorker.addEventListener('controllerchange',()=>window.seedReady=true)});</script>");
-        if(uri.getHost().equals("telegram.org"))return response("application/javascript",sdk());
+        if("/test-worker.js".equals(uri.getPath()))return response("application/javascript",worker);
+        if("/seed".equals(uri.getPath()))return response("text/html","<script>navigator.serviceWorker.register('/test-worker.js',{scope:'/'}).then(()=>navigator.serviceWorker.ready).then(()=>{if(navigator.serviceWorker.controller)window.seedReady=true;else navigator.serviceWorker.addEventListener('controllerchange',()=>window.seedReady=true)});</script>");
+        if("telegram.org".equals(uri.getHost()))return response("application/javascript",sdk());
         return null;
     }
     @Override public void onCreate(Bundle state){
@@ -28,9 +28,9 @@ public class PrimeCheckActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
         assets=new PrimeAppAssets(getAssets());assets.bindTelegramUrl(URL);
         web.addJavascriptInterface(new Object(){@JavascriptInterface public void postEvent(String type,String data){if(type.equals("onegram_ui_state"))states.add(data);}},"TestHost");
-        ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient(){@Override public WebResourceResponse shouldInterceptRequest(WebResourceRequest r){WebResourceResponse f=fixture(r.getUrl());return f!=null?f:response("text/plain","Network disabled in test");}});
+        ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient(){@Override public WebResourceResponse shouldInterceptRequest(WebResourceRequest r){if (!"https".equals(r.getUrl().getScheme())) return null;WebResourceResponse f=fixture(r.getUrl());return f!=null?f:response("text/plain","Network disabled in test");}});
         web.setWebViewClient(new WebViewClient(){@Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
-            WebResourceResponse f=fixture(r.getUrl());if(f!=null)return f;
+            if (!"https".equals(r.getUrl().getScheme())) return null;WebResourceResponse f=fixture(r.getUrl());if(f!=null)return f;
             WebResourceResponse local=assets.intercept(r.getUrl(),r.isForMainFrame(),r.getMethod());
             return local!=null?local:response("application/json","{}");
         }});
