@@ -2,6 +2,8 @@
 export function startOneGramHost() {
   if (!(window as any).__ONEGRAM_EMBEDDED_UI__) return;
   document.documentElement.dataset.onegramUi='7313';
+  const start=new URLSearchParams(window.Telegram?.WebApp?.initData||'').get('start_param');
+  document.documentElement.dataset.onegramNativeDock=start==='admin'?'true':'false';
   let previous='',pending=false;
   const report=()=>{
     pending=false;

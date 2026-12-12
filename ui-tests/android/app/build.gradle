@@ -8,6 +8,7 @@ android {
 }
 tasks.register('copyPrimeLoader', Copy) {
  from '../../../TMessagesProj/src/main/java/org/telegram/ui/PrimeAppAssets.java'
+ from '../../../TMessagesProj/src/main/java/org/telegram/ui/ProprietaryFooterView.java'
  into "$buildDir/generated/prime/org/telegram/ui"
 }
 preBuild.dependsOn copyPrimeLoader

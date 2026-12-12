@@ -119,7 +119,8 @@ public class PrimeServiceActivity extends BaseFragment {
         web.setDelegate(new PrimeDelegate());
         FrameLayout.LayoutParams body = LayoutHelper.createFrame(-1, -1);
         body.topMargin = AndroidUtilities.statusBarHeight;
-        body.bottomMargin = AndroidUtilities.navigationBarHeight;
+        // ActionBarLayout already consumes the system navigation inset.
+        body.bottomMargin = 0;
         root.addView(web, body);
         status = new TextView(context);
         status.setGravity(Gravity.CENTER);
@@ -132,10 +133,10 @@ public class PrimeServiceActivity extends BaseFragment {
         dock = new FrameLayout(context);
         dock.setVisibility(View.GONE);
         dock.setBackgroundColor(card);
-        dock.setPadding(0, 0, 0, AndroidUtilities.navigationBarHeight);
+        dock.setPadding(0, 0, 0, 0);
         if (MODE_ADMIN.equals(mode)) {
-            dock.addView(buildFooter(context), LayoutHelper.createFrame(-1, SERVICE_FOOTER_HEIGHT_DP, Gravity.TOP));
-            root.addView(dock, LayoutHelper.createFrame(-1, SERVICE_FOOTER_HEIGHT_DP + AndroidUtilities.navigationBarHeight / AndroidUtilities.density, Gravity.BOTTOM));
+            ProprietaryFooterView.addBelowNavigation(dock, buildFooter(context), AndroidUtilities.dp(SERVICE_FOOTER_HEIGHT_DP));
+            root.addView(dock, LayoutHelper.createFrame(-1, SERVICE_FOOTER_HEIGHT_DP + ProprietaryFooterView.HEIGHT_DP, Gravity.BOTTOM));
         } // Shop owns its six navigation buttons; never stack the OneGram dock below it.
         fragmentView = root;
         connect();
@@ -147,7 +148,7 @@ public class PrimeServiceActivity extends BaseFragment {
         boolean showDock = MODE_ADMIN.equals(mode) && !splashVisible;
         dock.setVisibility(showDock ? View.VISIBLE : View.GONE);
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) web.getLayoutParams();
-        params.bottomMargin = AndroidUtilities.navigationBarHeight + (showDock ? AndroidUtilities.dp(SERVICE_FOOTER_HEIGHT_DP) : 0);
+        params.bottomMargin = showDock ? AndroidUtilities.dp(SERVICE_FOOTER_HEIGHT_DP + ProprietaryFooterView.HEIGHT_DP) : 0;
         web.setLayoutParams(params);
         if (status != null) status.setLayoutParams(new FrameLayout.LayoutParams(params));
     }
