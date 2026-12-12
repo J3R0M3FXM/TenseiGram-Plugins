@@ -324,7 +324,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabs[INDEX_CONTACTS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts);
         tabs[INDEX_SETTINGS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings);
         tabs[INDEX_CALLS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls);
-        tabs[INDEX_PROFILE] = GlassTabView.createAvatar(context, resourceProvider, currentAccount, R.string.MainTabsProfile);
+        tabs[INDEX_PROFILE] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.PROFILE, R.string.MainTabsProfile);
         tabs[INDEX_CHATS].setOnLongClickListener(this::openFoldersSelector);
         tabs[INDEX_CONTACTS].setOnLongClickListener(this::openContactsSelector);
         tabs[INDEX_CALLS].setOnLongClickListener(this::openCallsSelector);
@@ -1277,7 +1277,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         ThemeDescription.ThemeDescriptionDelegate cellDelegate = this::blur3_updateColors;
         themeDescriptions.add(new ThemeDescription(null, 0, null, null, null, cellDelegate, Theme.key_windowBackgroundWhite));
         themeDescriptions.add(new ThemeDescription(null, 0, null, null, null, cellDelegate, Theme.key_dialogBackground));
-        for (int key : new int[] {Theme.key_dialogTextBlack, Theme.key_glass_tabUnselected, Theme.key_glass_tabSelected, Theme.key_glass_tabSelectedText}) {
+        for (int key : new int[] {Theme.key_dialogTextBlack, Theme.key_telegram_color, Theme.key_glass_tabUnselected, Theme.key_glass_tabSelected, Theme.key_glass_tabSelectedText}) {
             themeDescriptions.add(new ThemeDescription(null, 0, null, null, null, cellDelegate, key));
         }
 
@@ -1413,7 +1413,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
         }
         if (proprietaryFooter != null) proprietaryFooter.setThemeColors(
-            getThemedColor(Theme.key_windowBackgroundWhite), getThemedColor(Theme.key_dialogTextBlack));
+            getThemedColor(Theme.key_windowBackgroundWhite), getThemedColor(Theme.key_dialogTextBlack),
+            Theme.isCurrentThemeDark());
     }
 
     @Override

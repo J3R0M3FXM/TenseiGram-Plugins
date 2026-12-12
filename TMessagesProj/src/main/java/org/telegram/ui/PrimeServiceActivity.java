@@ -155,7 +155,7 @@ public class PrimeServiceActivity extends BaseFragment {
         if (fragmentView != null) fragmentView.setBackgroundColor(card);
         if (dock != null) dock.setBackgroundColor(card);
         if (status != null) { status.setBackgroundColor(card); status.setTextColor(text); }
-        if (proprietaryFooter != null) proprietaryFooter.setThemeColors(card, text);
+        if (proprietaryFooter != null) proprietaryFooter.setThemeColors(card, text, Theme.isCurrentThemeDark());
         if (footerNavigation != null) {
             footerNavigation.setBackgroundColor(card);
             for (int i = 0; i < footerNavigation.getChildCount(); i++) {
@@ -168,7 +168,7 @@ public class PrimeServiceActivity extends BaseFragment {
     @Override public ArrayList<ThemeDescription> getThemeDescriptions() {
         ArrayList<ThemeDescription> descriptions = super.getThemeDescriptions();
         ThemeDescription.ThemeDescriptionDelegate refresh = this::refreshNativeTheme;
-        for (int key : new int[] {Theme.key_windowBackgroundWhite, Theme.key_dialogTextBlack,
+        for (int key : new int[] {Theme.key_windowBackgroundWhite, Theme.key_dialogTextBlack, Theme.key_telegram_color,
                 Theme.key_glass_tabUnselected, Theme.key_glass_tabSelected, Theme.key_glass_tabSelectedText}) {
             descriptions.add(new ThemeDescription(null, 0, null, null, null, refresh, key));
         }
@@ -329,7 +329,7 @@ public class PrimeServiceActivity extends BaseFragment {
         GlassTabView[] tabs = new GlassTabView[] {
                 GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats),
                 GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.SETTINGS, R.string.Settings),
-                GlassTabView.createAvatar(context, null, super.getCurrentAccount(), R.string.MainTabsProfile),
+                GlassTabView.createMainTab(context, getResourceProvider(), GlassTabView.TabAnimation.PROFILE, R.string.MainTabsProfile),
                 GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.WALLET, R.string.MainTabsAdmin),
                 GlassTabView.createMainTab(context, null, GlassTabView.TabAnimation.GIFT, R.string.MainTabsShopfront)
         };

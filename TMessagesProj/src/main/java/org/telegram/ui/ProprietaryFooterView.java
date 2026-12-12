@@ -12,6 +12,7 @@ import android.view.ViewGroup;
 /** Shared single-line notice, always placed below native navigation buttons. */
 public final class ProprietaryFooterView extends TextView {
     public static final int HEIGHT_DP = 26;
+    public static final int TELEGRAM_BLUE = 0xff2aabee;
     public static final int NAVIGATION_HEADROOM_DP = 8;
     public static final String NOTICE = "USE OF PRIME SYSTEM IS PROPRIETARY. DO NOT DISTRIBUTE OR COPY.";
 
@@ -44,9 +45,9 @@ public final class ProprietaryFooterView extends TextView {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
-    public void setThemeColors(int background, int text) {
+    public void setThemeColors(int background, int text, boolean dark) {
         setBackgroundColor(background);
-        setTextColor(text);
+        setTextColor(dark ? TELEGRAM_BLUE : text);
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {

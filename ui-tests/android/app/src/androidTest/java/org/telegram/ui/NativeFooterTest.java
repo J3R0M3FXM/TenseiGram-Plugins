@@ -33,8 +33,9 @@ public class NativeFooterTest {
                 assertEquals(height, footer.getBottom());
                 assertEquals(width, footer.getWidth());
                 for (int[] colors : new int[][] {{0xff1d2935,0xffedf3f9}, {0xffffffff,0xff1c1c1e}}) {
-                    footer.setThemeColors(colors[0], colors[1]);
-                    assertEquals(colors[1], footer.getCurrentTextColor());
+                    boolean dark = colors[0] == 0xff1d2935;
+                    footer.setThemeColors(colors[0], colors[1], dark);
+                    assertEquals(dark ? 0xff2aabee : colors[1], footer.getCurrentTextColor());
                     assertEquals(colors[0], ((android.graphics.drawable.ColorDrawable) footer.getBackground()).getColor());
                     assertEquals(ProprietaryFooterView.NOTICE, footer.getText().toString());
                     assertEquals(buttons.getBottom(), footer.getTop());

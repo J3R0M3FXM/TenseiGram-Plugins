@@ -44,3 +44,6 @@ html[data-prime-theme="dark"] #mobile-portrait-viewport :is(.prime-shopfront-fix
 
 /* Category fills intentionally remain bright in POS. */
 html[data-prime-theme="dark"] #mobile-portrait-viewport .pos-categories button {color:#102030!important;}
+
+/* Keep the proprietary notice in Telegram blue on dark surfaces. */
+html[data-prime-theme="dark"] #system-wide-proprietary-footer .prime-system-footer__text {color:#2aabee!important;}
