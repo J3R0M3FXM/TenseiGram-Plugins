@@ -20,6 +20,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import org.telegram.messenger.R;
+import org.telegram.ui.Components.glass.GlassTabView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -46,12 +49,13 @@ public class XServiceActivity extends BaseFragment {
     private WebView web;
     private FrameLayout root;
     private ProprietaryFooterView footer;
+    private LinearLayout navigation;
     private TextView error;
     private ProgressBar progress;
     private ValueCallback<Uri[]> fileChooser;
     private String mediaScript="";
     private long lastTouch;
-    private String pendingDownloadUrl,pendingDownloadUsername;
+    private Uri pendingDownload;
     private static final int X_FILE_REQUEST=5484;
 
     @Override public ActionBar createActionBar(Context context) {
@@ -65,13 +69,17 @@ public class XServiceActivity extends BaseFragment {
         settings.setAllowFileAccess(false);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         if(Build.VERSION.SDK_INT>=26)settings.setSafeBrowsingEnabled(true);
         CookieManager.getInstance().setAcceptCookie(true);
-        int dockHeight=ProprietaryFooterView.HEIGHT_DP;
+        int dockHeight=56+ProprietaryFooterView.HEIGHT_DP+ProprietaryFooterView.NAVIGATION_HEADROOM_DP;
         FrameLayout.LayoutParams body=LayoutHelper.createFrame(-1,-1);body.topMargin=AndroidUtilities.statusBarHeight;body.bottomMargin=AndroidUtilities.dp(dockHeight);root.addView(web,body);
         error=new TextView(context);error.setText("X could not load. Tap to retry.");error.setGravity(Gravity.CENTER);error.setVisibility(View.GONE);error.setOnClickListener(v->{error.setVisibility(View.GONE);web.reload();});root.addView(error,new FrameLayout.LayoutParams(body));
         progress=new ProgressBar(context,null,android.R.attr.progressBarStyleHorizontal);FrameLayout.LayoutParams loading=LayoutHelper.createFrame(-1,2,Gravity.TOP);loading.topMargin=AndroidUtilities.statusBarHeight;root.addView(progress,loading);
-        // X supplies its own mobile navigation. Reserve only the shared notice below it.
-        footer=new ProprietaryFooterView(context);
-        root.addView(footer,LayoutHelper.createFrame(-1,ProprietaryFooterView.HEIGHT_DP,Gravity.BOTTOM));
+        FrameLayout dock=new FrameLayout(context);
+        root.addView(dock,LayoutHelper.createFrame(-1,dockHeight,Gravity.BOTTOM));
+        navigation=new LinearLayout(context);navigation.setGravity(Gravity.CENTER_VERTICAL);
+        GlassTabView.TabAnimation[] icons={GlassTabView.TabAnimation.CHATS,GlassTabView.TabAnimation.SETTINGS,GlassTabView.TabAnimation.PROFILE,GlassTabView.TabAnimation.X,GlassTabView.TabAnimation.WALLET,GlassTabView.TabAnimation.GIFT};
+        int[] labels={R.string.MainTabsChats,R.string.Settings,R.string.MainTabsProfile,R.string.MainTabsX,R.string.MainTabsAdmin,R.string.MainTabsShopfront};
+        for(int i=0;i<icons.length;i++){final int index=i;GlassTabView tab=GlassTabView.createMainTab(context,getResourceProvider(),icons[i],labels[i]);tab.setSelected(i==3,false);tab.setOnClickListener(v->selectTab(index));navigation.addView(tab,new LinearLayout.LayoutParams(0,-1,1f));}
+        footer=ProprietaryFooterView.addBelowNavigation(dock,navigation,AndroidUtilities.dp(56));
         refreshTheme();
         try(InputStream input=context.getAssets().open("onegram-x-media.js");ByteArrayOutputStream output=new ByteArrayOutputStream()){
             byte[] buffer=new byte[8192];int count;while((count=input.read(buffer))!=-1)output.write(buffer,0,count);mediaScript=output.toString("UTF-8");
@@ -98,7 +106,7 @@ public class XServiceActivity extends BaseFragment {
     }
     private boolean route(Uri uri,boolean mainFrame,boolean gesture){
         if("onegram-x-download".equals(uri.getScheme())){
-            if(mainFrame&&gesture&&SystemClock.uptimeMillis()-lastTouch<2000&&XWebPolicy.isXPage(web.getUrl()))download(uri.getQueryParameter("url"),uri.getQueryParameter("username"));
+            if(mainFrame&&gesture&&SystemClock.uptimeMillis()-lastTouch<2000&&XWebPolicy.isXPage(web.getUrl()))download(uri);
             return true;
         }
         if(!mainFrame)return false;
@@ -106,19 +114,22 @@ public class XServiceActivity extends BaseFragment {
         if("https".equals(uri.getScheme())||"http".equals(uri.getScheme()))Browser.openUrl(getParentActivity(),uri);
         return true;
     }
-    private void download(String url,String username){
+    private void download(Uri action){
+        String url=action.getQueryParameter("url"),username=action.getQueryParameter("username"),postId=action.getQueryParameter("postId");
+        int mediaIndex,mediaCount;
+        try{mediaIndex=Integer.parseInt(action.getQueryParameter("mediaIndex"));mediaCount=Integer.parseInt(action.getQueryParameter("mediaCount"));}catch(Exception invalid){return;}
+        if(!XWebPolicy.hasPostId(postId)||mediaCount<1||mediaCount>100||mediaIndex<0||mediaIndex>=mediaCount)return;
         if(!XWebPolicy.isMedia(url))return;
         if(!XWebPolicy.hasAuthor(username)){Toast.makeText(getContext(),"The X author is still loading. Try again shortly.",Toast.LENGTH_SHORT).show();return;}
         if(Build.VERSION.SDK_INT<29 && getContext().checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
-            pendingDownloadUrl=url;pendingDownloadUsername=username;
+            pendingDownload=action;
             getParentActivity().requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE},5485);return;
         }
         try{
             Uri uri=Uri.parse(url);String extension="video.twimg.com".equals(uri.getHost())?"mp4":uri.getQueryParameter("format");
             if(extension==null){String path=uri.getPath();int dot=path.lastIndexOf('.');extension=dot>=0?path.substring(dot+1):"jpg";}
             extension=extension.toLowerCase(Locale.ROOT);if(!Arrays.asList("mp4","jpg","jpeg","png","webp","gif").contains(extension))extension="jpg";
-            String filename=XWebPolicy.fileName(username,System.currentTimeMillis(),extension,
-                java.util.UUID.randomUUID().toString().substring(0,6),java.util.TimeZone.getDefault());
+            String filename=XWebPolicy.fileName(username,postId,mediaIndex,mediaCount,extension);
             DownloadManager.Request request=new DownloadManager.Request(uri);request.setTitle(filename);request.setDescription("X media");
             request.setMimeType("mp4".equals(extension)?"video/mp4":"image/"+("jpg".equals(extension)?"jpeg":extension));
             request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
@@ -129,16 +140,27 @@ public class XServiceActivity extends BaseFragment {
             Toast.makeText(getContext(),"Downloading "+filename,Toast.LENGTH_SHORT).show();
         }catch(Exception failure){FileLog.e(failure);Toast.makeText(getContext(),"The media could not be downloaded.",Toast.LENGTH_SHORT).show();}
     }
+    private void selectTab(int index){
+        if(index==3)return;
+        if(index>=4){Bundle args=new Bundle();args.putString(PrimeServiceActivity.ARG_MODE,index==4?PrimeServiceActivity.MODE_ADMIN:PrimeServiceActivity.MODE_SHOP);presentFragment(new PrimeServiceActivity(args),true);return;}
+        if(getParentActivity() instanceof LaunchActivity){
+            for(BaseFragment fragment:((LaunchActivity)getParentActivity()).getActionBarLayout().getFragmentStack()){
+                if(fragment instanceof MainTabsActivity){MainTabsActivity main=(MainTabsActivity)fragment;finishFragment();AndroidUtilities.runOnUIThread(()->main.selectMainTabFromService(index),220);return;}
+            }
+        }
+        finishFragment();
+    }
     private void refreshTheme(){
         int surface=getThemedColor(Theme.key_windowBackgroundWhite),text=getThemedColor(Theme.key_dialogTextBlack);
         if(root!=null)root.setBackgroundColor(surface);
+        if(navigation!=null){navigation.setBackgroundColor(surface);for(int i=0;i<navigation.getChildCount();i++)((GlassTabView)navigation.getChildAt(i)).updateColorsLottie();}
         if(error!=null){error.setTextColor(text);error.setBackgroundColor(surface);}
         if(footer!=null)footer.setThemeColors(surface,text,Theme.isCurrentThemeDark());
     }
     @Override public ArrayList<ThemeDescription> getThemeDescriptions(){ArrayList<ThemeDescription> values=super.getThemeDescriptions();ThemeDescription.ThemeDescriptionDelegate refresh=this::refreshTheme;for(int key:new int[]{Theme.key_windowBackgroundWhite,Theme.key_dialogTextBlack,Theme.key_glass_tabSelected,Theme.key_glass_tabUnselected,Theme.key_glass_tabSelectedText})values.add(new ThemeDescription(null,0,null,null,null,refresh,key));return values;}
     @Override public void onRequestPermissionsResultFragment(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResultFragment(request,permissions,results);
-        if(request==5485){String url=pendingDownloadUrl,user=pendingDownloadUsername;pendingDownloadUrl=null;pendingDownloadUsername=null;if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED&&url!=null)download(url,user);}
+        if(request==5485){Uri action=pendingDownload;pendingDownload=null;if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED&&action!=null)download(action);}
     }
     @Override public void onActivityResultFragment(int request,int result,Intent data){super.onActivityResultFragment(request,result,data);if(request==X_FILE_REQUEST&&fileChooser!=null){fileChooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));fileChooser=null;}}
     @Override public boolean onBackPressed(boolean invoked){if(web!=null&&web.canGoBack()){if(invoked)web.goBack();return false;}return super.onBackPressed(invoked);}
