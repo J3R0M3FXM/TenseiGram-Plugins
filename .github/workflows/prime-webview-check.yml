@@ -31,7 +31,7 @@ jobs:
           disable-animations: true
           script: |
             bash ./gradlew -p ui-tests/android :app:connectedDebugAndroidTest --no-daemon --max-workers=2
-            adb pull /sdcard/Android/data/org.onegram.webviewcheck/files/screenshots ui-tests/android/app/build/reports/androidTests/connected/screenshots
+            adb pull /sdcard/Download/OneGramUiChecks ui-tests/android/app/build/reports/androidTests/connected/screenshots
       - uses: actions/upload-artifact@v4
         if: always()
         with:

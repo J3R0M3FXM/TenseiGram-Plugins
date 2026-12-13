@@ -28,15 +28,28 @@ public class MessagingDesignTest {
 
   private void screenshot(MessagingDesignCheckActivity activity, String name) {
     try {
-      File dir = new File(activity.getExternalFilesDir(null), "screenshots");
-      assertTrue(dir.mkdirs() || dir.isDirectory());
       View decor = activity.getWindow().getDecorView();
       Bitmap image =
           Bitmap.createBitmap(decor.getWidth(), decor.getHeight(), Bitmap.Config.ARGB_8888);
       decor.draw(new android.graphics.Canvas(image));
-      try (FileOutputStream out = new FileOutputStream(new File(dir, name + ".png"))) {
+      android.content.ContentValues values = new android.content.ContentValues();
+      values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name + ".png");
+      values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/png");
+      values.put(
+          android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/OneGramUiChecks");
+      values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+      android.net.Uri uri =
+          activity
+              .getContentResolver()
+              .insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+      assertNotNull(uri);
+      try (OutputStream out = activity.getContentResolver().openOutputStream(uri)) {
+        assertNotNull(out);
         assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, out));
       }
+      values.clear();
+      values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+      activity.getContentResolver().update(uri, values, null, null);
       image.recycle();
     } catch (IOException e) {
       throw new AssertionError(e);

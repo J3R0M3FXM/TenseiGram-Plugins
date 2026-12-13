@@ -50,13 +50,13 @@ public final class ComposerSurface extends FrameLayout {
     addView(scroll, new FrameLayout.LayoutParams(-1, -1));
     content = new LinearLayout(c);
     content.setOrientation(1);
-    content.setGravity(Gravity.CENTER_VERTICAL);
+    content.setGravity(Gravity.TOP);
     content.setPadding(dp(c, 12), dp(c, 12), dp(c, 12), dp(c, 12));
     scroll.addView(content, new ScrollView.LayoutParams(-1, -1));
     editor = new LinearLayout(c);
     editor.setOrientation(1);
     editor.setPadding(dp(c, 10), dp(c, 10), dp(c, 10), 0);
-    content.addView(editor, new LinearLayout.LayoutParams(-1, -2));
+    content.addView(editor, new LinearLayout.LayoutParams(-1, 0, 1));
     mediaFrame = new FrameLayout(c);
     editor.addView(mediaFrame, new LinearLayout.LayoutParams(-1, dp(c, 104)));
     mediaFrame.setClipToOutline(true);
@@ -82,7 +82,7 @@ public final class ComposerSurface extends FrameLayout {
     mediaCopy.addView(mediaSubtitle);
     caption.setPadding(dp(c, 4), dp(c, 12), dp(c, 4), dp(c, 8));
     caption.setBackground(null);
-    editor.addView(caption, new LinearLayout.LayoutParams(-1, -2));
+    editor.addView(caption, new LinearLayout.LayoutParams(-1, 0, 1));
     toolbar = new LinearLayout(c);
     toolbar.setGravity(Gravity.CENTER_VERTICAL);
     editor.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(c, 44)));
