@@ -76,6 +76,7 @@ public class StoryEntry {
     public int tenseiScheduleStoryId;
     /** The story is published on the owner's profile, then sent to selected chats. */
     public boolean tenseiCrossPost;
+    public boolean tenseiCrossPostX;
     public ArrayList<Long> tenseiCrossPostTargets;
     public boolean isDraft;
     public long draftDate;
@@ -1638,6 +1639,9 @@ public class StoryEntry {
 
     public StoryEntry copy(boolean withFiles) {
         StoryEntry newEntry = new StoryEntry();
+        newEntry.tenseiCrossPost = tenseiCrossPost;
+        newEntry.tenseiCrossPostX = tenseiCrossPostX;
+        newEntry.tenseiCrossPostTargets = tenseiCrossPostTargets == null ? null : new ArrayList<>(tenseiCrossPostTargets);
         newEntry.draftId = draftId;
         newEntry.isDraft = isDraft;
         newEntry.draftDate = draftDate;

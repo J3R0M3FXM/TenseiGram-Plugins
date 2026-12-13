@@ -13601,14 +13601,23 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (which == 0) {
                         openStoriesRecorder();
                     } else {
-                        openCrossPostRecorder();
+                        showCrossPostDestinations();
                     }
                 });
         showDialog(builder.create());
     }
 
     /** Publish on this account first; target chats are selected after publication. */
-    private void openCrossPostRecorder() {
+    private void showCrossPostDestinations() {
+        BottomSheet.Builder builder = new BottomSheet.Builder(getParentActivity());
+        builder.setTitle("Cross-Post To");
+        builder.setItems(new CharSequence[]{"Telegram Chats", "X — Review Before Posting", "Telegram Chats + X"},
+                new int[]{R.drawable.msg_share, R.drawable.tabs_x_24, R.drawable.msg_share},
+                (dialog, which) -> openCrossPostRecorder(which != 1, which != 0));
+        showDialog(builder.create());
+    }
+
+    private void openCrossPostRecorder(boolean telegram, boolean x) {
         if (!storiesEnabled) {
             openStoriesRecorder();
             return;
@@ -13620,7 +13629,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         TenseiStoryCrossPoster.arm(getParentActivity(), currentAccount);
         StoryRecorder.getInstance(getParentActivity(), currentAccount)
-            .setCrossPost(true)
+            .setCrossPost(telegram)
+            .setCrossPostX(x)
             .selectedPeerId(getUserConfig().getClientUserId())
             .canChangePeer(false)
             .closeToWhenSent(new StoryRecorder.ClosingViewProvider() {
@@ -13697,6 +13707,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         StoryRecorder.getInstance(getParentActivity(), currentAccount)
             .setCrossPost(false)
+            .setCrossPostX(false)
             .selectedPeerId(0)
             .canChangePeer(true)
             .closeToWhenSent(new StoryRecorder.ClosingViewProvider() {

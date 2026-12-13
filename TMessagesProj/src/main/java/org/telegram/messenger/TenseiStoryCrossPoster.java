@@ -92,29 +92,27 @@ public final class TenseiStoryCrossPoster {
     }
 
     public static void onStoryPublished(int account, TL_stories.StoryItem story, StoryEntry entry) {
-        if (entry == null || !entry.tenseiCrossPost || story == null) {
-            return;
-        }
-        long owner = UserConfig.getInstance(account).getClientUserId();
-        if (owner == 0) {
-            clear();
-            return;
-        }
-        if (story.dialogId == 0) {
-            story.dialogId = owner;
-        }
+        if (entry == null || !(entry.tenseiCrossPost || entry.tenseiCrossPostX) || story == null) return;
+        final long owner = UserConfig.getInstance(account).getClientUserId();
+        if (owner == 0) { clear(); return; }
+        if (story.dialogId == 0) story.dialogId = owner;
         ArrayList<Long> savedTargets = cleanTargets(entry.tenseiCrossPostTargets);
-        if (!savedTargets.isEmpty()) {
-            clear();
-            sendToTargets(account, story, savedTargets);
-            return;
-        }
         Activity activity = takeActivity(account);
-        if (activity == null || activity.isFinishing()) {
-            return;
-        }
-        AndroidUtilities.runOnUIThread(() -> showPicker(activity, account,
-                targets -> sendToTargets(account, story, targets), null));
+        AndroidUtilities.runOnUIThread(() -> {
+            if (UserConfig.getInstance(account).getClientUserId() != owner) return;
+            boolean scheduled = entry.tenseiScheduleId != 0;
+            String xDraft = entry.tenseiCrossPostX ? TenseiXCrossPost.prepare(account, story, entry, !entry.tenseiCrossPost && !scheduled) : null;
+            if (!entry.tenseiCrossPost) return;
+            Runnable reviewX = () -> { if (!scheduled) TenseiXCrossPost.openWhenReady(xDraft, account); };
+            if (!savedTargets.isEmpty()) {
+                sendToTargets(account, story, savedTargets);
+                reviewX.run();
+            } else if (activity != null && !activity.isFinishing()) {
+                showPicker(activity, account, targets -> { sendToTargets(account, story, targets); reviewX.run(); }, reviewX);
+            } else {
+                reviewX.run();
+            }
+        });
     }
 
     public static void sendToTargets(int account, TL_stories.StoryItem story, ArrayList<Long> targets) {

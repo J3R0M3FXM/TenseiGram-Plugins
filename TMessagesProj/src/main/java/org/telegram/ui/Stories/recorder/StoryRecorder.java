@@ -263,6 +263,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
     private Float frozenDismissProgress;
     private boolean canChangePeer = true;
     private boolean crossPostMode;
+    private boolean crossPostXMode;
     long selectedDialogId;
 
     public static class SourceView {
@@ -854,6 +855,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
         }
         outputEntry = null;
         crossPostMode = false;
+        crossPostXMode = false;
 
         if (onClosePrepareListener != null && previewView != null) {
             if (prepareClosing) {
@@ -3197,6 +3199,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
         }
         if (outputEntry != null) {
             outputEntry.tenseiCrossPost = crossPostMode;
+            outputEntry.tenseiCrossPostX = crossPostXMode;
         }
         outputEntry.captionEntitiesAllowed = MessagesController.getInstance(currentAccount).storyEntitiesAllowed();
         if (captionEdit != null && !outputEntry.captionEntitiesAllowed) {
@@ -3585,8 +3588,9 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
             // A collage or a split video can upload several stories.  The cross-post
             // audience belongs to the first published story only; otherwise each
             // upload would open another picker and duplicate the direct messages.
-            if (crossPostMode) {
-                entry.tenseiCrossPost = !crossPostAssigned[0];
+            if (crossPostMode || crossPostXMode) {
+                entry.tenseiCrossPost = crossPostMode && !crossPostAssigned[0];
+                entry.tenseiCrossPostX = crossPostXMode && !crossPostAssigned[0];
                 crossPostAssigned[0] = true;
             }
             prepareThumb(entry, false);
@@ -7652,6 +7656,11 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
 
     public StoryRecorder canChangePeer(boolean b) {
         canChangePeer = b;
+        return this;
+    }
+
+    public StoryRecorder setCrossPostX(boolean value) {
+        crossPostXMode = value;
         return this;
     }
 

@@ -20,6 +20,19 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Button;
+import android.content.ClipboardManager;
+import android.content.ClipData;
+import android.webkit.WebResourceResponse;
+import java.io.FileInputStream;
+import java.io.File;
+import java.util.UUID;
+import org.json.JSONObject;
+import org.telegram.messenger.TenseiXCrossPost;
+import org.telegram.messenger.UserConfig;
+import org.telegram.ui.Components.XPostDraftStore;
+import org.telegram.ui.Components.XPostMediaBridge;
+import org.telegram.ui.ActionBar.AlertDialog;
 import android.widget.LinearLayout;
 import org.telegram.messenger.R;
 import org.telegram.ui.Components.glass.GlassTabView;
@@ -53,7 +66,20 @@ public class XServiceActivity extends BaseFragment {
     private TextView error;
     private ProgressBar progress;
     private ValueCallback<Uri[]> fileChooser;
-    private String mediaScript="";
+    private String mediaScript="",composeScript="",draftId;
+    private volatile XPostDraftStore.Draft composeDraft;
+    private final String mediaNonce=UUID.randomUUID().toString();
+    private LinearLayout draftPanel;
+    private TextView draftText;
+    private int draftPanelHeightDp=92;
+    private FrameLayout.LayoutParams bodyLayout,progressLayout;
+    private boolean draftWatching;
+    private String injectedDraft;
+    private final Runnable draftWatcher=new Runnable(){@Override public void run(){if(!draftWatching||web==null)return;refreshDraftPanel();AndroidUtilities.runOnUIThread(this,1500);}};
+    public XServiceActivity(){super();}
+    public XServiceActivity(String id){super(draftArguments(id));draftId=id;}
+    private static Bundle draftArguments(String id){Bundle b=new Bundle();b.putString("x_draft_id",id);return b;}
+
     private long lastTouch;
     private Uri pendingDownload;
     private static final int X_FILE_REQUEST=5484;
@@ -64,15 +90,17 @@ public class XServiceActivity extends BaseFragment {
     @Override public boolean isLightStatusBar(){return !Theme.isCurrentThemeDark();}
     @Override public View createView(Context context) {
         root=new FrameLayout(context);fragmentView=root;
+        if(draftId==null&&getArguments()!=null)draftId=getArguments().getString("x_draft_id");
         web=new WebView(context);
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         if(Build.VERSION.SDK_INT>=26)settings.setSafeBrowsingEnabled(true);
         CookieManager.getInstance().setAcceptCookie(true);
         int dockHeight=56+ProprietaryFooterView.HEIGHT_DP+ProprietaryFooterView.NAVIGATION_HEADROOM_DP;
-        FrameLayout.LayoutParams body=LayoutHelper.createFrame(-1,-1);body.topMargin=AndroidUtilities.statusBarHeight;body.bottomMargin=AndroidUtilities.dp(dockHeight);root.addView(web,body);
+        FrameLayout.LayoutParams body=LayoutHelper.createFrame(-1,-1);body.topMargin=AndroidUtilities.statusBarHeight;body.bottomMargin=AndroidUtilities.dp(dockHeight);root.addView(web,body);bodyLayout=body;
         error=new TextView(context);error.setText("X could not load. Tap to retry.");error.setGravity(Gravity.CENTER);error.setVisibility(View.GONE);error.setOnClickListener(v->{error.setVisibility(View.GONE);web.reload();});root.addView(error,new FrameLayout.LayoutParams(body));
-        progress=new ProgressBar(context,null,android.R.attr.progressBarStyleHorizontal);FrameLayout.LayoutParams loading=LayoutHelper.createFrame(-1,2,Gravity.TOP);loading.topMargin=AndroidUtilities.statusBarHeight;root.addView(progress,loading);
+        progress=new ProgressBar(context,null,android.R.attr.progressBarStyleHorizontal);FrameLayout.LayoutParams loading=LayoutHelper.createFrame(-1,2,Gravity.TOP);loading.topMargin=AndroidUtilities.statusBarHeight;root.addView(progress,loading);progressLayout=loading;
+        createDraftPanel(context);
         FrameLayout dock=new FrameLayout(context);
         root.addView(dock,LayoutHelper.createFrame(-1,dockHeight,Gravity.BOTTOM));
         navigation=new LinearLayout(context);navigation.setGravity(Gravity.CENTER_VERTICAL);
@@ -84,25 +112,78 @@ public class XServiceActivity extends BaseFragment {
         try(InputStream input=context.getAssets().open("onegram-x-media.js");ByteArrayOutputStream output=new ByteArrayOutputStream()){
             byte[] buffer=new byte[8192];int count;while((count=input.read(buffer))!=-1)output.write(buffer,0,count);mediaScript=output.toString("UTF-8");
         }catch(Exception exception){FileLog.e(exception);}
+        try(InputStream input=context.getAssets().open("onegram-x-compose.js");ByteArrayOutputStream output=new ByteArrayOutputStream()){
+            byte[] buffer=new byte[8192];int count;while((count=input.read(buffer))!=-1)output.write(buffer,0,count);composeScript=output.toString("UTF-8");
+        }catch(Exception exception){FileLog.e(exception);}
         if(WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)){
             WebViewCompat.addDocumentStartJavaScript(web,mediaScript,new HashSet<>(Arrays.asList("https://x.com","https://*.x.com","https://twitter.com","https://*.twitter.com")));
         }
         web.setOnTouchListener((view,event)->{if(event.getActionMasked()==MotionEvent.ACTION_DOWN||event.getActionMasked()==MotionEvent.ACTION_UP)lastTouch=SystemClock.uptimeMillis();return false;});
         web.setWebViewClient(new WebViewClient(){
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request){
+                XPostDraftStore.Draft d=composeDraft;
+                return XPostMediaBridge.respond(request.getUrl().toString(),request.getMethod(),d==null?"":mediaUrl(d),d==null?null:TenseiXCrossPost.store().media(d),d==null?"":d.mime,d!=null&&ownsDraft(d)&&"ready".equals(d.state));
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){return route(request.getUrl(),request.isForMainFrame(),request.hasGesture());}
             @Override public boolean shouldOverrideUrlLoading(WebView view,String url){return route(Uri.parse(url),true,SystemClock.uptimeMillis()-lastTouch<1500);}
             @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){error.setVisibility(View.GONE);progress.setVisibility(View.VISIBLE);}
-            @Override public void onPageFinished(WebView view,String url){if(XWebPolicy.isXPage(url))view.evaluateJavascript(mediaScript,null);progress.setVisibility(View.GONE);}
+            @Override public void onPageFinished(WebView view,String url){if(XWebPolicy.isXPage(url))view.evaluateJavascript(mediaScript,null);progress.setVisibility(View.GONE);injectedDraft=null;injectCompose();}
             @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError failure){if(request.isForMainFrame()){error.setVisibility(View.VISIBLE);progress.setVisibility(View.GONE);}}
         });
         web.setWebChromeClient(new WebChromeClient(){
             @Override public void onProgressChanged(WebView view,int value){progress.setProgress(value);progress.setVisibility(value<100?View.VISIBLE:View.GONE);}
             @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params){
                 if(fileChooser!=null)fileChooser.onReceiveValue(null);fileChooser=callback;
-                try{startActivityForResult(params.createIntent(),X_FILE_REQUEST);}catch(Exception failure){fileChooser.onReceiveValue(null);fileChooser=null;}return true;
+                XPostDraftStore.Draft d=composeDraft;
+                if(d!=null&&ownsDraft(d)&&"ready".equals(d.state)&&XWebPolicy.isComposePage(view.getUrl())&&params.getMode()!=FileChooserParams.MODE_SAVE){
+                    new AlertDialog.Builder(getParentActivity()).setTitle("Attach Cross-Post Media")
+                        .setMessage("Use the photo or video prepared for this X draft?")
+                        .setPositiveButton("Use Prepared Media",(dialog,which)->{if(fileChooser==callback){try{if(!ownsDraft(d))throw new IllegalStateException("Account changed");Uri uri=androidx.core.content.FileProvider.getUriForFile(getContext(),org.telegram.messenger.ApplicationLoader.getApplicationId()+".provider",TenseiXCrossPost.store().media(d));fileChooser=null;callback.onReceiveValue(new Uri[]{uri});}catch(Exception failure){FileLog.e(failure);cancelFileChooser();Toast.makeText(getContext(),"Prepared media is unavailable",Toast.LENGTH_SHORT).show();}}})
+                        .setNeutralButton("Choose Another File",(dialog,which)->openFileChooser(params))
+                        .setNegativeButton("Cancel",(dialog,which)->cancelFileChooser()).setOnCancelListener(dialog->cancelFileChooser()).show();
+                }else openFileChooser(params);
+                return true;
             }
         });
-        web.loadUrl("https://x.com/home");return root;
+        refreshDraftPanel();
+        web.loadUrl(composeDraft!=null?XWebPolicy.composeUrl(composeDraft.caption):"https://x.com/home");return root;
+    }
+    private boolean ownsDraft(XPostDraftStore.Draft d){return d.account==currentAccount&&UserConfig.getInstance(currentAccount).getClientUserId()==d.owner;}
+    private String mediaUrl(XPostDraftStore.Draft d){return "https://x.com/__onegram_x_draft/"+d.id+"/"+mediaNonce;}
+    private void openFileChooser(WebChromeClient.FileChooserParams params){try{startActivityForResult(params.createIntent(),X_FILE_REQUEST);}catch(Exception failure){cancelFileChooser();}}
+    private void cancelFileChooser(){if(fileChooser!=null){ValueCallback<Uri[]> callback=fileChooser;fileChooser=null;callback.onReceiveValue(null);}}
+    private void createDraftPanel(Context context){
+        draftPanel=new LinearLayout(context);draftPanel.setOrientation(LinearLayout.VERTICAL);draftPanel.setPadding(AndroidUtilities.dp(8),AndroidUtilities.dp(4),AndroidUtilities.dp(8),0);
+        float fontScale=context.getResources().getDisplayMetrics().scaledDensity/context.getResources().getDisplayMetrics().density;draftPanelHeightDp=Math.max(92,(int)(40*fontScale+50));
+        FrameLayout.LayoutParams panel=LayoutHelper.createFrame(-1,draftPanelHeightDp,Gravity.TOP);panel.topMargin=AndroidUtilities.statusBarHeight;root.addView(draftPanel,panel);
+        draftText=new TextView(context);draftText.setTextSize(13);draftText.setMaxLines(2);draftPanel.addView(draftText,new LinearLayout.LayoutParams(-1,AndroidUtilities.dp(38*fontScale)));
+        LinearLayout buttons=new LinearLayout(context);draftPanel.addView(buttons,new LinearLayout.LayoutParams(-1,AndroidUtilities.dp(42)));
+        String[] labels={"Composer","Copy Text","Drafts","Remove"};
+        for(int i=0;i<labels.length;i++){final int index=i;Button button=new Button(context);button.setText(labels[i]);button.setTextSize(12);button.setAllCaps(false);button.setPadding(0,0,0,0);buttons.addView(button,new LinearLayout.LayoutParams(0,-1,1));button.setOnClickListener(v->{
+            if(index==0){if(composeDraft==null){showDrafts();return;}if(!"ready".equals(composeDraft.state))TenseiXCrossPost.retry(composeDraft);injectedDraft=null;web.loadUrl(XWebPolicy.composeUrl(composeDraft.caption));}
+            else if(index==1&&composeDraft!=null){((ClipboardManager)context.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("X caption",composeDraft.caption));Toast.makeText(context,"Caption copied",Toast.LENGTH_SHORT).show();}
+            else if(index==2)showDrafts();
+            else if(index==3&&composeDraft!=null){final XPostDraftStore.Draft d=composeDraft;new AlertDialog.Builder(getParentActivity()).setTitle("Remove X Draft?").setMessage("Remove this local draft from OneGram? This does not remove a post on X.").setPositiveButton("Remove",(dialog,which)->{try{TenseiXCrossPost.store().close(d.id,currentAccount,getUserConfig().getClientUserId());}catch(Exception e){FileLog.e(e);}composeDraft=null;draftId=null;injectedDraft=null;refreshDraftPanel();web.loadUrl("https://x.com/home");}).setNegativeButton("Cancel",null).show();}
+        });}
+    }
+    private void showDrafts(){
+        ArrayList<XPostDraftStore.Draft> drafts=TenseiXCrossPost.store().list(currentAccount,getUserConfig().getClientUserId());
+        if(drafts.isEmpty()){Toast.makeText(getContext(),"No pending X drafts",Toast.LENGTH_SHORT).show();return;}
+        CharSequence[] items=new CharSequence[drafts.size()];for(int i=0;i<items.length;i++){XPostDraftStore.Draft d=drafts.get(i);String caption=d.caption.replace('\n',' ');if(caption.length()>48)caption=caption.substring(0,48)+"…";items[i]=("video/mp4".equals(d.mime)?"Video":"Photo")+" · "+d.state+" · "+(caption.isEmpty()?"No caption":caption);}
+        new AlertDialog.Builder(getParentActivity()).setTitle("X Drafts — Review Before Posting").setItems(items,(dialog,which)->{composeDraft=drafts.get(which);draftId=composeDraft.id;injectedDraft=null;refreshDraftPanel();if(!"ready".equals(composeDraft.state))TenseiXCrossPost.retry(composeDraft);web.loadUrl(XWebPolicy.composeUrl(composeDraft.caption));}).show();
+    }
+    private void refreshDraftPanel(){
+        if(draftPanel==null)return;
+        if(draftId!=null){XPostDraftStore.Draft d=TenseiXCrossPost.store().get(draftId,currentAccount,getUserConfig().getClientUserId());composeDraft=d!=null&&!"closed".equals(d.state)?d:null;}
+        int count=TenseiXCrossPost.store().list(currentAccount,getUserConfig().getClientUserId()).size();boolean visible=composeDraft!=null||count>0;
+        draftPanel.setVisibility(visible?View.VISIBLE:View.GONE);int top=AndroidUtilities.statusBarHeight+(visible?AndroidUtilities.dp(draftPanelHeightDp):0);
+        if(bodyLayout.topMargin!=top){bodyLayout.topMargin=top;web.setLayoutParams(bodyLayout);FrameLayout.LayoutParams e=(FrameLayout.LayoutParams)error.getLayoutParams();e.topMargin=top;error.setLayoutParams(e);progressLayout.topMargin=top;progress.setLayoutParams(progressLayout);}
+        draftText.setText(composeDraft==null?count+" pending X drafts. Tap Drafts to review.":"ready".equals(composeDraft.state)?(XWebPolicy.composeUrl(composeDraft.caption).contains("?text=")?"Review the X account, caption and media, then tap Post. Use the photo button if attachment needs retry.":"Long caption: use Copy Text and paste in X. Review the media and tap Post yourself."):"X draft: "+composeDraft.state+". Tap Composer to retry media preparation.");
+        injectCompose();
+    }
+    private void injectCompose(){
+        XPostDraftStore.Draft d=composeDraft;if(web==null||d==null||!ownsDraft(d)||!"ready".equals(d.state)||!XWebPolicy.isXPage(web.getUrl())||d.id.equals(injectedDraft)||composeScript.isEmpty())return;
+        try{JSONObject config=new JSONObject();config.put("id",d.id);config.put("mediaUrl",mediaUrl(d));config.put("mime",d.mime);config.put("name","video/mp4".equals(d.mime)?"cross-post.mp4":"cross-post.jpg");config.put("caption",d.caption);web.evaluateJavascript(composeScript+";window.OneGramXCompose&&window.OneGramXCompose("+config.toString()+");",null);injectedDraft=d.id;}catch(Exception error){FileLog.e(error);}
     }
     private boolean route(Uri uri,boolean mainFrame,boolean gesture){
         if("onegram-x-download".equals(uri.getScheme())){
@@ -155,6 +236,7 @@ public class XServiceActivity extends BaseFragment {
         if(root!=null)root.setBackgroundColor(surface);
         if(navigation!=null){navigation.setBackgroundColor(surface);for(int i=0;i<navigation.getChildCount();i++)((GlassTabView)navigation.getChildAt(i)).updateColorsLottie();}
         if(error!=null){error.setTextColor(text);error.setBackgroundColor(surface);}
+        if(draftPanel!=null){draftPanel.setBackgroundColor(surface);draftText.setTextColor(text);}
         if(footer!=null)footer.setThemeColors(surface,text,Theme.isCurrentThemeDark());
     }
     @Override public ArrayList<ThemeDescription> getThemeDescriptions(){ArrayList<ThemeDescription> values=super.getThemeDescriptions();ThemeDescription.ThemeDescriptionDelegate refresh=this::refreshTheme;for(int key:new int[]{Theme.key_windowBackgroundWhite,Theme.key_dialogTextBlack,Theme.key_glass_tabSelected,Theme.key_glass_tabUnselected,Theme.key_glass_tabSelectedText})values.add(new ThemeDescription(null,0,null,null,null,refresh,key));return values;}
@@ -164,7 +246,7 @@ public class XServiceActivity extends BaseFragment {
     }
     @Override public void onActivityResultFragment(int request,int result,Intent data){super.onActivityResultFragment(request,result,data);if(request==X_FILE_REQUEST&&fileChooser!=null){fileChooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));fileChooser=null;}}
     @Override public boolean onBackPressed(boolean invoked){if(web!=null&&web.canGoBack()){if(invoked)web.goBack();return false;}return super.onBackPressed(invoked);}
-    @Override public void onPause(){super.onPause();if(web!=null)web.onPause();CookieManager.getInstance().flush();}
-    @Override public void onResume(){super.onResume();if(web!=null)web.onResume();refreshTheme();}
-    @Override public void onFragmentDestroy(){if(fileChooser!=null){fileChooser.onReceiveValue(null);fileChooser=null;}if(web!=null){web.stopLoading();AndroidUtilities.removeFromParent(web);web.destroy();web=null;}super.onFragmentDestroy();}
+    @Override public void onPause(){draftWatching=false;AndroidUtilities.cancelRunOnUIThread(draftWatcher);super.onPause();if(web!=null)web.onPause();CookieManager.getInstance().flush();}
+    @Override public void onResume(){super.onResume();if(web!=null)web.onResume();refreshTheme();if(!draftWatching){draftWatching=true;draftWatcher.run();}}
+    @Override public void onFragmentDestroy(){draftWatching=false;AndroidUtilities.cancelRunOnUIThread(draftWatcher);if(fileChooser!=null){fileChooser.onReceiveValue(null);fileChooser=null;}if(web!=null){web.stopLoading();AndroidUtilities.removeFromParent(web);web.destroy();web=null;}super.onFragmentDestroy();}
 }

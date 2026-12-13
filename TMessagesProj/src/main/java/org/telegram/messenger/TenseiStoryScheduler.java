@@ -183,7 +183,8 @@ public final class TenseiStoryScheduler {
                 }
                 String peer = entry.tenseiCrossPost ? "Your Profile" : (entry.peer == null ? "Your Profile" : "the selected story profile or channel");
                 String targets = crossPostTargets == null || crossPostTargets.isEmpty() ? "" :
-                        " Then send the same story directly to " + crossPostTargets.size() + " selected groups or channels.";
+                        " Then send the photo or video to " + crossPostTargets.size() + " selected groups or channels.";
+                if (entry.tenseiCrossPostX) targets += " An X draft will be prepared; open X to review and tap Post yourself.";
                 flow.show(new AlertDialog.Builder(activity).setTitle("Confirm Scheduled Story")
                     .setMessage("Publish to " + peer + " at " + DateFormat.getDateTimeInstance().format(new Date(when)) + " using the privacy settings selected in the editor?" + targets + " A private copy will be kept until you remove it or publication succeeds. Network and battery restrictions can delay publication.")
                     .setPositiveButton("Schedule", (confirm, which) -> {
@@ -257,6 +258,7 @@ public final class TenseiStoryScheduler {
                 p.setProperty("random", Long.toString(random)); p.setProperty("state", "Pending");
                 p.setProperty("albums", albums);
                 p.setProperty("cross_post", Boolean.toString(original.tenseiCrossPost && !targets.isEmpty()));
+                p.setProperty("cross_post_x", Boolean.toString(original.tenseiCrossPostX));
                 p.setProperty("cross_targets", targetList(targets));
                 p.setProperty("screenshots", Boolean.toString(screenshots)); p.setProperty("pinned", Boolean.toString(pinned));
                 write(id, p); schedule(id, when); log(p);
@@ -319,6 +321,7 @@ public final class TenseiStoryScheduler {
                 entry.draftThumbFile = copy(entry.draftThumbFile, StoryEntry.makeCacheFile(account, false));
                 entry.tenseiScheduleId = id; entry.tenseiScheduleOwner = owner; entry.tenseiScheduleRandomId = Long.parseLong(p.getProperty("random"));
                 entry.tenseiCrossPost = Boolean.parseBoolean(p.getProperty("cross_post", "false"));
+                entry.tenseiCrossPostX = Boolean.parseBoolean(p.getProperty("cross_post_x", "false"));
                 entry.tenseiCrossPostTargets = parseTargets(p.getProperty("cross_targets", ""));
                 if (entry.tenseiCrossPost) {
                     entry.peer = new TLRPC.TL_inputPeerSelf();
