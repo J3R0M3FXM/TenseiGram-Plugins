@@ -23,7 +23,8 @@ public class ComposerTest {
   denied(()->store.save(id,123,p));denied(()->store.copyMedia(id,123,new ByteArrayInputStream(original),false));denied(()->store.delete(id,123));
   check(new ComposerDraftStore(root).read(id,123).getProperty("state").startsWith("submitted"));
   String empty=store.create(123);store.delete(empty,123);denied(()->store.read(empty,123));
-  for(int i=0;i<23;i++)store.create(123);denied(()->store.create(123));
+  for(int i=0;i<24;i++)store.create(123);denied(()->store.create(123));
+  denied(()->store.clearSubmitted(id,999));store.clearSubmitted(id,123);denied(()->store.read(id,123));
   System.out.println("PASS: private atomic drafts, media copy interruption, restart recovery, owner isolation and no submitted-record replay");
  }
 }''')

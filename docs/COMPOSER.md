@@ -34,10 +34,11 @@ chooses when to publish it manually. JPEG/PNG/WebP attachments retain the correc
 Save Draft stores caption entities, media/video metadata, audience, destinations, and selected time
 in private storage per Telegram account slot and actual owner ID. Saved Drafts can reopen or delete
 unsubmitted drafts. Leaving the screen also saves an in-progress draft. The bounded store retains
-up to 24 records and limits media to 128 MiB per file / 512 MiB total (story copies require extra room).
+up to 24 active drafts and limits media to 128 MiB per file / 512 MiB total (story copies require extra room).
 
 Before invoking any sending API, the record becomes submitted and is never replayed automatically.
 This is a queue handoff, not confirmation of delivery. If the app stops during handoff, inspect native
 messages, scheduled messages, Story Queue and X Drafts before composing again. Submitted records
-retain their media to avoid breaking pending native uploads. No live customer/group posts are used
+retain their media to avoid breaking pending native uploads. They can be cleared explicitly after
+confirming that native uploads and scheduled posts have finished. No live customer/group posts are used
 for automated testing.

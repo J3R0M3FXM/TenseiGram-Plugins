@@ -20,8 +20,10 @@ public final class ComposerDraftStore {
 
   public synchronized String create(long owner) throws IOException {
     if (owner <= 0) throw new IOException("Sign in first");
-    if (list(owner).size() >= 24)
-      throw new IOException("Remove an old composer record first (24 maximum)");
+    int active = 0;
+    for (String id : list(owner))
+      if ("draft".equals(read(id, owner).getProperty("state"))) active++;
+    if (active >= 24) throw new IOException("Remove an old composer draft first (24 maximum)");
     String id = UUID.randomUUID().toString().replace("-", "");
     Properties p = new Properties();
     p.setProperty("owner", "" + owner);
@@ -123,6 +125,17 @@ public final class ComposerDraftStore {
     Properties p = read(id, owner);
     if (!"draft".equals(p.getProperty("state")))
       throw new IOException("Submitted records retain media for Telegram's upload queue");
+    remove(id);
+  }
+
+  /** Only called after an explicit confirmation that all native uploads/schedules are finished. */
+  public synchronized void clearSubmitted(String id, long owner) throws IOException {
+    if (!read(id, owner).getProperty("state", "").startsWith("submitted"))
+      throw new IOException("This is not a submitted record");
+    remove(id);
+  }
+
+  private void remove(String id) {
     File d = dir(id);
     File[] files = d.listFiles();
     if (files != null) for (File f : files) f.delete();

@@ -535,11 +535,40 @@ public class PostComposerActivity extends BaseFragment {
                       new AlertDialog.Builder(getContext())
                           .setTitle("Composer Draft")
                           .setItems(
-                              new String[] {"Open", "Delete Draft"},
+                              new String[] {"Open", "Delete / Clear Record"},
                               (a, b) -> {
                                 if (b == 0) load(id);
                                 else
                                   try {
+                                    if (!"draft"
+                                        .equals(store.read(id, owner).getProperty("state"))) {
+                                      showDialog(
+                                          new AlertDialog.Builder(getContext())
+                                              .setTitle("Clear Completed Record?")
+                                              .setMessage(
+                                                  "Only clear this after all Telegram uploads and"
+                                                      + " scheduled posts have finished. Removing"
+                                                      + " its source media earlier can break"
+                                                      + " pending uploads. This does not delete"
+                                                      + " messages on Telegram or posts on X.")
+                                              .setPositiveButton(
+                                                  "Uploads Finished — Clear",
+                                                  (confirm, which) -> {
+                                                    try {
+                                                      store.clearSubmitted(id, owner);
+                                                      Toast.makeText(
+                                                              getContext(),
+                                                              "Record cleared",
+                                                              Toast.LENGTH_SHORT)
+                                                          .show();
+                                                    } catch (Exception e) {
+                                                      error(e);
+                                                    }
+                                                  })
+                                              .setNegativeButton("Keep Record", null)
+                                              .create());
+                                      return;
+                                    }
                                     store.delete(id, owner);
                                     Toast.makeText(
                                             getContext(), "Draft removed", Toast.LENGTH_SHORT)
