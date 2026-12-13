@@ -18,12 +18,31 @@ public final class TenseiXCrossPost {
     private static final HashSet<String> preparing=new HashSet<>(),openWhenReady=new HashSet<>();
     public static synchronized XPostDraftStore store(){if(store==null)store=new XPostDraftStore(new File(ApplicationLoader.getFilesDirFixed(),"cache/x-crossposts"));return store;}
     private static boolean owns(XPostDraftStore.Draft d){return UserConfig.getInstance(d.account).getClientUserId()==d.owner;}
+    public static String prepareLocal(int account, File file, boolean video, String caption, boolean open) {
+        TL_stories.TL_storyItem item = new TL_stories.TL_storyItem();
+        item.id = 1 + Utilities.random.nextInt(Integer.MAX_VALUE - 1);
+        item.dialogId = Long.MIN_VALUE;
+        item.caption = caption;
+        item.attachPath = file.getAbsolutePath();
+        StoryEntry entry = new StoryEntry(account); entry.caption = caption; entry.isVideo = video;
+        String mime = video ? "video/mp4" : "image/jpeg";
+        try (FileInputStream in = new FileInputStream(file)) {
+            byte[] header = new byte[12]; int n = in.read(header);
+            if (!video && n >= 8 && header[0] == (byte)137 && header[1] == 80 && header[2] == 78 && header[3] == 71) mime = "image/png";
+            else if (!video && n >= 12 && header[0] == 82 && header[1] == 73 && header[2] == 70 && header[3] == 70 && header[8] == 87 && header[9] == 69 && header[10] == 66 && header[11] == 80) mime = "image/webp";
+        } catch (IOException e) { FileLog.e(e); }
+        return prepareWithMime(account, item, entry, open, mime);
+    }
     public static String prepare(int account,TL_stories.StoryItem story,StoryEntry entry,boolean open){
+        return prepareWithMime(account,story,entry,open,(entry.isVideo||story.media!=null&&story.media.document!=null)?"video/mp4":"image/jpeg");
+    }
+    private static String prepareWithMime(int account,TL_stories.StoryItem story,StoryEntry entry,boolean open,String mime){
         long owner=UserConfig.getInstance(account).getClientUserId();if(owner==0)return null;
         try{
             String caption=story.caption!=null?story.caption:entry.caption==null?"":entry.caption.toString();
-            XPostDraftStore.Draft d=store().create(account,owner,story.dialogId==0?owner:story.dialogId,story.id,caption,(entry.isVideo||story.media!=null&&story.media.document!=null)?"video/mp4":"image/jpeg");
+            XPostDraftStore.Draft d=store().create(account,owner,story.dialogId==0?owner:story.dialogId,story.id,caption,mime);
             if("closed".equals(d.state))return d.id;
+            if(story.dialogId==Long.MIN_VALUE)store().source(d,story.attachPath);
             if(open)openWhenReady.add(d.id);
             if("ready".equals(d.state)){ready(d);return d.id;}
             if("closed".equals(d.state)||!preparing.add(d.id))return d.id;
@@ -31,7 +50,7 @@ public final class TenseiXCrossPost {
         }catch(Exception error){FileLog.e(error);notice("Could not prepare the X draft. Check draft storage in the X tab.");return null;}
     }
     public static void openWhenReady(String id,int account){if(id==null)return;openWhenReady.add(id);XPostDraftStore.Draft d=store().get(id,account,UserConfig.getInstance(account).getClientUserId());if(d!=null&&"ready".equals(d.state))ready(d);}
-    public static void retry(XPostDraftStore.Draft d){if(d==null||!owns(d)||!preparing.add(d.id))return;resolve(d);}
+    public static void retry(XPostDraftStore.Draft d){if(d==null||!owns(d)||!preparing.add(d.id))return;if(d.peer==Long.MIN_VALUE){try{File source=new File(d.source);File allowed=new File(ApplicationLoader.getFilesDirFixed(),"composer");if(source.getCanonicalPath().startsWith(allowed.getCanonicalPath()+File.separator)&&copyIfPresent(d,source))return;}catch(Exception e){FileLog.e(e);}failed(d);return;}resolve(d);}
     private static void begin(XPostDraftStore.Draft d,TL_stories.StoryItem story){
         if(!owns(d)){preparing.remove(d.id);return;}
         if(story.attachPath!=null&&copyIfPresent(d,new File(story.attachPath)))return;

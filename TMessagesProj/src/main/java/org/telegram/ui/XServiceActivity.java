@@ -183,7 +183,7 @@ public class XServiceActivity extends BaseFragment {
     }
     private void injectCompose(){
         XPostDraftStore.Draft d=composeDraft;if(web==null||d==null||!ownsDraft(d)||!"ready".equals(d.state)||!XWebPolicy.isXPage(web.getUrl())||d.id.equals(injectedDraft)||composeScript.isEmpty())return;
-        try{JSONObject config=new JSONObject();config.put("id",d.id);config.put("mediaUrl",mediaUrl(d));config.put("mime",d.mime);config.put("name","video/mp4".equals(d.mime)?"cross-post.mp4":"cross-post.jpg");config.put("caption",d.caption);web.evaluateJavascript(composeScript+";window.OneGramXCompose&&window.OneGramXCompose("+config.toString()+");",null);injectedDraft=d.id;}catch(Exception error){FileLog.e(error);}
+        try{JSONObject config=new JSONObject();config.put("id",d.id);config.put("mediaUrl",mediaUrl(d));config.put("mime",d.mime);config.put("name",TenseiXCrossPost.store().media(d).getName());config.put("caption",d.caption);web.evaluateJavascript(composeScript+";window.OneGramXCompose&&window.OneGramXCompose("+config.toString()+");",null);injectedDraft=d.id;}catch(Exception error){FileLog.e(error);}
     }
     private boolean route(Uri uri,boolean mainFrame,boolean gesture){
         if("onegram-x-download".equals(uri.getScheme())){

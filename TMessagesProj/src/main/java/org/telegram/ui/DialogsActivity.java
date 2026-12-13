@@ -13578,16 +13578,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private void showNewThreadMenu() {
         BottomSheet.Builder builder = new BottomSheet.Builder(getParentActivity());
-        builder.setItems(new CharSequence[]{"New Channel", "New Group", "New Post"},
-                new int[]{R.drawable.msg_channel_create, R.drawable.outline_groups_24, R.drawable.msg_stories_add},
+        builder.setItems(new CharSequence[]{"New Chat", "New Group", "New Channel", "New Community", "Composer"},
+                new int[]{R.drawable.msg_contacts, R.drawable.outline_groups_24, R.drawable.msg_channel_create, R.drawable.outline_groups_24, R.drawable.msg_stories_add},
                 (dialog, which) -> {
-                    if (which == 0) {
-                        presentFragment(new ChannelCreateActivity(new Bundle()));
-                    } else if (which == 1) {
-                        presentFragment(new GroupCreateActivity(new Bundle()));
-                    } else {
-                        showNewPostMenu();
-                    }
+                    BaseFragment next;
+                    if (which == 0) next = new ComposerTargetsActivity(0, null, null);
+                    else if (which == 1) next = new GroupCreateActivity(new Bundle());
+                    else if (which == 2) next = new ChannelCreateActivity(new Bundle());
+                    else if (which == 3) next = new org.telegram.ui.community.CommunityCreateActivity(new Bundle());
+                    else next = new PostComposerActivity();
+                    next.setCurrentAccount(currentAccount);
+                    presentFragment(next);
                 });
         showDialog(builder.create());
     }

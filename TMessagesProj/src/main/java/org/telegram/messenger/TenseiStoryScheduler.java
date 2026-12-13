@@ -210,6 +210,13 @@ public final class TenseiStoryScheduler {
             dialog.show();
         }
     }
+    public static void enqueueComposer(Activity activity, int account, StoryEntry entry, CharSequence caption, long when, Runnable saved) {
+        if (!supports(entry) || !TenseiStoryQueuePolicy.validTime(when, System.currentTimeMillis())) {
+            alert(activity, "Choose supported media and a future story publication time.");
+            return;
+        }
+        enqueue(activity, account, entry, caption, when, new ArrayList<>(), saved);
+    }
     private static void enqueue(Activity a, int account, StoryEntry original, CharSequence caption, long when,
                                 ArrayList<Long> crossPostTargets, Runnable saved) {
         // Freeze serializable fields on UI thread without StoryEntry.copy(), which can copy a large file synchronously.
