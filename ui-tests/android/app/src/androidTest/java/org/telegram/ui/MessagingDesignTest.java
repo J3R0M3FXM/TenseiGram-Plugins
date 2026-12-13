@@ -139,6 +139,7 @@ public class MessagingDesignTest {
       scenario.onActivity(
           a -> {
             android.widget.ScrollView scroll = (android.widget.ScrollView) a.composer.getChildAt(0);
+            scroll.setSmoothScrollingEnabled(false);
             assertTrue(scroll.canScrollVertically(1));
             scroll.fullScroll(View.FOCUS_DOWN);
           });
