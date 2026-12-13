@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Private GitHub release queue -> validated Termux worktrees -> scoped TGCloud push."""
+import argparse,fcntl,hashlib,json,os,re,shutil,subprocess,tarfile,tempfile,time
+from pathlib import Path,PurePosixPath
+
+REPO='J3R0M3FXM/TenseiGram-Plugins'
+CHANNEL='deploy/tgcloud-validated'
+APP='app8830494959'
+CLI=['npm','exec','--offline','--yes','--package=@tgcloud/cli','--','tgcloud']
+ALLOWED=('app/','lib/','public/','src/','scripts/','docs/','tgcloud/endpoints/','tgcloud/lib/','tgcloud/tasks/')
+ROOT_FILES={'package.json','package-lock.json','bun.lock','bun.lockb','index.html','vite.config.ts','tsconfig.json','tsconfig.miniapp.json','postcss.config.mjs'}
+
+class Blocked(Exception):pass
+
+def run(args,cwd=None,check=True):
+    p=subprocess.run([str(x) for x in args],cwd=cwd,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=1800)
+    if check and p.returncode:raise Blocked('Command failed: '+str(args[0])+' '+str(args[1])+'. Inspect the command locally; no raw credential-bearing output was published.')
+    return p
+
+def text(args,cwd=None):return run(args,cwd).stdout.decode().strip()
+def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+
+def safe_path(name):
+    p=PurePosixPath(name)
+    if not name or p.is_absolute() or str(p)!=name or '..' in p.parts or any(x.startswith('.') for x in p.parts) or '\\' in name:raise Blocked('Unsafe release path')
+    return name
+
+def source_path(name):
+    safe_path(name)
+    if name not in ROOT_FILES and not name.startswith(ALLOWED):raise Blocked('Source path is outside the release allowlist')
+    return name
+
+def regular_tree(root):
+    if root.is_symlink():raise Blocked('Symlinked asset root')
+    result={}
+    for p in root.rglob('*'):
+        if p.is_symlink():raise Blocked('Symlink in release tree')
+        if p.is_file():result[p.relative_to(root).as_posix()]=digest(p)
+    return result
+
+def unpack(archive,dest):
+    with tarfile.open(archive) as t:
+        members=t.getmembers()
+        if len(members)>5000 or sum(m.size for m in members)>200*1024*1024:raise Blocked('Release archive exceeds limits')
+        prefix=None
+        for m in members:
+            parts=PurePosixPath(m.name).parts
+            if not parts:raise Blocked('Empty archive path')
+            if prefix is None:prefix=parts[0]
+            if parts[0]!=prefix:raise Blocked('Mixed archive roots')
+            if len(parts)==1:
+                if not m.isdir():raise Blocked('Invalid archive root')
+                continue
+            name='/'.join(parts[1:]);safe_path(name)
+            if not(m.isdir() or m.isfile()) or not(name=='manifest.json' or name.startswith(('source/','dist/'))):raise Blocked('Unexpected archive entry')
+            p=dest/name
+            if m.isdir():p.mkdir(parents=True,exist_ok=True)
+            else:
+                p.parent.mkdir(parents=True,exist_ok=True)
+                with t.extractfile(m) as src,p.open('wb') as out:shutil.copyfileobj(src,out)
+
+def manifest(root):
+    m=json.loads((root/'manifest.json').read_text())
+    if m.get('version')!=1 or m.get('appId')!=APP or not re.fullmatch('[0-9a-f]{40}',m.get('baseCommit','')):raise Blocked('Invalid release identity')
+    sources=m.get('sources',{});assets=m.get('assets',{})
+    if not isinstance(sources,dict) or not isinstance(assets,dict) or not assets or 'index.html' not in assets:raise Blocked('Incomplete release manifest')
+    wanted={}
+    for name,item in sources.items():
+        source_path(name)
+        if not isinstance(item,dict) or not re.fullmatch('[0-9a-f]{64}',item.get('sha256','')) or (item.get('before') is not None and not re.fullmatch('[0-9a-f]{64}',item['before'])):raise Blocked('Invalid source hash')
+        wanted[name]=item['sha256']
+    for name,h in assets.items():
+        safe_path(name)
+        if not re.fullmatch('[0-9a-f]{64}',h):raise Blocked('Invalid asset hash')
+    if regular_tree(root/'source')!=wanted or regular_tree(root/'dist')!=assets:raise Blocked('Release checksums do not match')
+    return m
+
+def no_symlink(root,name):
+    p=root
+    for part in PurePosixPath(name).parts:
+        p=p/part
+        if p.is_symlink():raise Blocked('Local path traverses a symlink')
+        if p.exists() and p!=root/name and not p.is_dir():raise Blocked('Local parent is not a directory')
+    if p.exists() and not p.is_file():raise Blocked('Local source target is not a regular file')
+    return p
+
+def head(p):return text(['git','rev-parse','HEAD'],p)
+def clean(p):return not text(['git','status','--porcelain'],p)
+
+def common(p):
+    value=Path(text(['git','rev-parse','--git-common-dir'],p))
+    return (p/value).resolve() if not value.is_absolute() else value.resolve()
+
+def save(path,obj):
+    tmp=path.with_suffix('.tmp');tmp.write_text(json.dumps(obj,indent=2)+'\n');tmp.replace(path)
+
+class Agent:
+    def __init__(self,home):
+        self.home=home;self.sandbox=home/'Prime-TGCloud-Sandbox';self.checkout=home/'Prime-TGCloud-Checkout'
+        self.state=home/'.local/state/prime-tgcloud-deploy';self.state.mkdir(parents=True,exist_ok=True);os.chmod(self.state,0o700)
+    def status(self,state,**extra):
+        snapshot={}
+        for label,project in [('sandbox',self.sandbox),('checkout',self.checkout)]:
+            try:snapshot[label]={'commit':head(project),'clean':clean(project)}
+            except Exception:snapshot[label]={'available':False}
+        data={'state':state,'appId':APP,'time':int(time.time()),'worktrees':snapshot,**extra};save(self.state/'status.json',data)
+        # Only operational metadata; never include CLI stdout, credentials or environment.
+        run(['gh','variable','set','PRIME_TERMUX_DEPLOY_STATUS','--repo',REPO,'--body',json.dumps(data)],check=False)
+        print(json.dumps(data),flush=True)
+    def preflight(self):
+        for p in (self.sandbox,self.checkout):
+            if not p.is_dir():raise Blocked('Missing expected Termux project folder')
+            if not clean(p):raise Blocked('Worktree contains local changes; preserving them')
+        if common(self.sandbox)!=common(self.checkout):raise Blocked('Sandbox and Checkout must share their Git repository')
+        if head(self.sandbox)!=head(self.checkout):raise Blocked('Sandbox and Checkout must first be reconciled to the same reviewed commit')
+        # The installed CLI reads its own saved credentials; this agent never reads them.
+        self.ensure_app()
+    def ensure_app(self):
+        output=text(CLI+['status'],self.checkout)
+        if APP not in output:raise Blocked('Checkout CLI is not linked to the expected TGCloud app')
+    def pending_deploy(self,pending):
+        if head(self.sandbox)!=pending['commit'] or head(self.checkout)!=pending['commit'] or not clean(self.sandbox) or not clean(self.checkout):raise Blocked('Worktrees changed after validation')
+        if regular_tree(self.checkout/'dist')!=pending['assets']:raise Blocked('Checkout assets changed after validation')
+        self.ensure_app()
+        self.status('deploying',release=pending['release'],commit=pending['commit'])
+        run(CLI+['push','dist/']+pending['modules'],self.checkout)
+        save(self.state/'completed.json',{'release':pending['release'],'commit':pending['commit']})
+        (self.state/'pending.json').unlink()
+        self.status('deployed',release=pending['release'],commit=pending['commit'])
+    def once(self):
+        pending=self.state/'pending.json'
+        if pending.exists():
+            p=json.loads(pending.read_text())
+            if p.get('phase')!='deploy':raise Blocked('Interrupted preparation; recovery files retained at '+str(self.state))
+            self.pending_deploy(p);return
+        self.preflight()
+        response=run(['gh','api',f'repos/{REPO}/git/ref/heads/{CHANNEL}'],check=False)
+        if response.returncode:
+            # Verify repo access separately; an absent queue is normal, an auth failure is not.
+            run(['gh','api',f'repos/{REPO}'])
+            self.status('waiting_for_release',commit=head(self.checkout));return
+        sha=json.loads(response.stdout)['object']['sha']
+        if not re.fullmatch('[0-9a-f]{40}',sha):raise Blocked('Invalid queue commit')
+        done=self.state/'completed.json'
+        if done.exists() and json.loads(done.read_text())['release']==sha:return
+        folder=self.state/'releases'/sha;folder.mkdir(parents=True,exist_ok=True)
+        archive=folder/'release.tar.gz'
+        if not (folder/'payload').exists():
+            with archive.open('wb') as out:
+                p=subprocess.run(['gh','api',f'repos/{REPO}/tarball/{sha}'],stdout=out,stderr=subprocess.DEVNULL,timeout=300)
+            if p.returncode:raise Blocked('Could not download release')
+            temp=folder/'unpacking'
+            if temp.exists():shutil.rmtree(temp)
+            temp.mkdir();unpack(archive,temp);temp.rename(folder/'payload')
+        payload=folder/'payload';m=manifest(payload)
+        if head(self.sandbox)!=m['baseCommit']:raise Blocked('Release base differs from phone source; preserving local work')
+        for root in (self.sandbox,self.checkout):
+            for name,item in m['sources'].items():
+                if digest(no_symlink(root,name))!=item.get('before'):raise Blocked('Source baseline mismatch: '+name)
+        save(pending,{'phase':'validation','release':sha,'baseCommit':m['baseCommit']})
+        self.status('validating',release=sha)
+        if (self.sandbox/'dist').exists():shutil.copytree(self.sandbox/'dist',folder/'sandbox-dist-before',dirs_exist_ok=True)
+        try:
+            for name in m['sources']:
+                dest=no_symlink(self.sandbox,name);dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(payload/'source'/name,dest)
+            run(['npm','run','validate:miniapp'],self.sandbox)
+            if regular_tree(self.sandbox/'dist')!=m['assets']:raise Blocked('Sandbox build differs from the reviewed release assets')
+            for name,item in m['sources'].items():
+                if digest(self.sandbox/name)!=item['sha256']:raise Blocked('Validated source changed unexpectedly')
+            # Commit reviewed source paths only; generated dist stays subject to the project's ignore rules.
+            if m['sources']:run(['git','add','--',*m['sources']],self.sandbox)
+            staged=set(text(['git','diff','--cached','--name-only'],self.sandbox).splitlines())
+            if not staged.issubset(m['sources']):raise Blocked('Unexpected staged paths after validation')
+            if staged:run(['git','commit','-m','Apply validated TGCloud release '+sha[:12]],self.sandbox)
+            if not clean(self.sandbox):raise Blocked('Validation produced unexpected worktree changes')
+        except Exception:
+            # Preserve diagnostics and files for recovery; do not guess which local edits can be discarded.
+            self.status('validation_failed',release=sha,recovery=str(folder));raise
+        commit=head(self.sandbox)
+        save(pending,{'phase':'promotion','release':sha,'commit':commit})
+        if head(self.checkout)!=m['baseCommit'] or not clean(self.checkout):raise Blocked('Checkout changed during validation')
+        run(['git','merge','--ff-only',commit],self.checkout)
+        if (self.checkout/'dist').exists():(self.checkout/'dist').rename(folder/'checkout-dist-before')
+        shutil.copytree(self.sandbox/'dist',self.checkout/'dist')
+        modules=['tgcloud/'+name.removeprefix('tgcloud/') for name in m['sources'] if name.startswith('tgcloud/')]
+        p={'phase':'deploy','release':sha,'commit':commit,'assets':m['assets'],'modules':modules};save(pending,p)
+        self.pending_deploy(p)
+
+def main():
+    parser=argparse.ArgumentParser();parser.add_argument('--once',action='store_true');parser.add_argument('--home',type=Path,default=Path.home());args=parser.parse_args()
+    agent=Agent(args.home)
+    with (agent.state/'lock').open('w') as lock:
+        try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:raise SystemExit('Agent already running')
+        while True:
+            try:agent.once()
+            except Exception as error:agent.status('blocked',reason=str(error) if isinstance(error,Blocked) else type(error).__name__)
+            if args.once:break
+            time.sleep(60)
+if __name__=='__main__':main()

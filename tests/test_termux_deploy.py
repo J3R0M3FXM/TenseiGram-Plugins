@@ -1,0 +1,103 @@
+import importlib.util,io,json,subprocess,tarfile,tempfile,unittest
+from pathlib import Path
+from unittest.mock import patch
+P=Path(__file__).resolve().parents[1]/'scripts/termux-deploy/agent.py'
+spec=importlib.util.spec_from_file_location('deploy_agent',P);a=importlib.util.module_from_spec(spec);spec.loader.exec_module(a)
+
+class TermuxDeployTest(unittest.TestCase):
+    def test_archive_rejects_traversal_links_and_hidden_state(self):
+        for name,kind in [('repo/../outside',tarfile.REGTYPE),('repo/source/.tgcloud/credentials',tarfile.REGTYPE),('repo/dist/link',tarfile.SYMTYPE)]:
+            with self.subTest(name=name),tempfile.TemporaryDirectory() as tmp:
+                p=Path(tmp);archive=p/'x.tar'
+                with tarfile.open(archive,'w') as t:
+                    d=tarfile.TarInfo('repo');d.type=tarfile.DIRTYPE;t.addfile(d)
+                    f=tarfile.TarInfo(name);f.type=kind;f.size=0;f.linkname='/outside';t.addfile(f,io.BytesIO(b''))
+                with self.assertRaises(a.Blocked):a.unpack(archive,p/'payload')
+    def fixture(self,tmp):
+        home=Path(tmp);sandbox=home/'Prime-TGCloud-Sandbox';sandbox.mkdir();checkout=home/'Prime-TGCloud-Checkout'
+        def git(*args,cwd=sandbox):return subprocess.check_output(['git',*args],cwd=cwd,stderr=subprocess.DEVNULL).decode().strip()
+        git('init','-b','sandbox');git('config','user.name','Fixture');git('config','user.email','fixture@example.test')
+        (sandbox/'.gitignore').write_text('dist/\n.tgcloud/\n');(sandbox/'app').mkdir();(sandbox/'app/view.ts').write_text('old')
+        git('add','.');git('commit','-m','baseline');base=git('rev-parse','HEAD');git('worktree','add','-b','checkout',str(checkout))
+        agent=a.Agent(home);sha='b'*40;payload=agent.state/'releases'/sha/'payload';(payload/'source/app').mkdir(parents=True);(payload/'dist').mkdir()
+        (payload/'source/app/view.ts').write_text('new');(payload/'source/tgcloud/lib').mkdir(parents=True);(payload/'source/tgcloud/lib/shared.js').write_text('export const value=1;')
+        (payload/'dist/index.html').write_text('validated')
+        m={'version':1,'appId':a.APP,'baseCommit':base,'sources':{'app/view.ts':{'before':a.digest(sandbox/'app/view.ts'),'sha256':a.digest(payload/'source/app/view.ts')},'tgcloud/lib/shared.js':{'before':None,'sha256':a.digest(payload/'source/tgcloud/lib/shared.js')}},'assets':a.regular_tree(payload/'dist')}
+        (payload/'manifest.json').write_text(json.dumps(m))
+        return agent,payload,sha,m
+    def test_validated_promotion_exact_assets_scoped_push_and_idempotency(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,payload,sha,m=self.fixture(tmp);real_run=a.run;calls=[]
+            def fake(args,cwd=None,check=True):
+                calls.append(args)
+                if args[0]=='git':return real_run(args,cwd,check)
+                if args[:2]==['gh','api']:return subprocess.CompletedProcess(args,0,json.dumps({'object':{'sha':sha}}).encode(),b'')
+                if args==['npm','run','validate:miniapp']:
+                    import shutil;shutil.copytree(payload/'dist',agent.sandbox/'dist',dirs_exist_ok=True)
+                return subprocess.CompletedProcess(args,0,a.APP.encode(),b'')
+            with patch.object(a,'run',fake),patch.object(agent,'status'):
+                agent.once();agent.once()
+            self.assertEqual(a.head(agent.sandbox),a.head(agent.checkout));self.assertTrue(a.clean(agent.checkout))
+            self.assertEqual(a.regular_tree(agent.checkout/'dist'),m['assets'])
+            pushes=[c for c in calls if 'push' in c];self.assertEqual(pushes,[a.CLI+['push','dist/','tgcloud/lib/shared.js']])
+            self.assertEqual(json.loads((agent.state/'completed.json').read_text())['release'],sha)
+            self.assertFalse((agent.state/'pending.json').exists())
+    def test_failed_push_retries_without_rebuilding_and_rechecks_app(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,payload,sha,m=self.fixture(tmp);real_run=a.run;calls=[];fail=[True];app=[a.APP]
+            def fake(args,cwd=None,check=True):
+                calls.append(args)
+                if args[0]=='git':return real_run(args,cwd,check)
+                if args[:2]==['gh','api']:return subprocess.CompletedProcess(args,0,json.dumps({'object':{'sha':sha}}).encode(),b'')
+                if args==['npm','run','validate:miniapp']:
+                    import shutil;shutil.copytree(payload/'dist',agent.sandbox/'dist',dirs_exist_ok=True)
+                if 'push' in args and fail[0]:raise a.Blocked('simulated network failure')
+                return subprocess.CompletedProcess(args,0,app[0].encode(),b'')
+            with patch.object(a,'run',fake),patch.object(agent,'status'):
+                with self.assertRaises(a.Blocked):agent.once()
+                self.assertTrue((agent.state/'pending.json').exists());app[0]='app999'
+                with self.assertRaises(a.Blocked):agent.once()
+                app[0]=a.APP;fail[0]=False;agent.once()
+            self.assertEqual(calls.count(['npm','run','validate:miniapp']),1)
+            self.assertTrue((agent.state/'completed.json').exists())
+    def test_dirty_worktree_and_changed_release_hash_never_deploy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,payload,sha,m=self.fixture(tmp)
+            (agent.checkout/'local-work.txt').write_text('keep this')
+            with self.assertRaises(a.Blocked):agent.preflight()
+            self.assertEqual((agent.checkout/'local-work.txt').read_text(),'keep this')
+            (payload/'dist/index.html').write_text('tampered')
+            with self.assertRaises(a.Blocked):a.manifest(payload)
+    def test_local_symlinks_and_directory_targets_are_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);(root/'app').symlink_to('/tmp',target_is_directory=True)
+            with self.assertRaises(a.Blocked):a.no_symlink(root,'app/view.ts')
+            (root/'directory').mkdir()
+            with self.assertRaises(a.Blocked):a.no_symlink(root,'directory')
+
+class InstallerTest(unittest.TestCase):
+    def test_pinned_install_uses_existing_projects_and_creates_supervised_worker(self):
+        import os,shutil,sys
+        with tempfile.TemporaryDirectory(prefix='termux setup ') as tmp:
+            root=Path(tmp);home=root/'home';prefix=root/'prefix';bins=prefix/'bin';bins.mkdir(parents=True)
+            home.mkdir();(home/'Prime-TGCloud-Sandbox').mkdir();(home/'Prime-TGCloud-Checkout').mkdir()
+            (prefix/'etc/profile.d').mkdir(parents=True)
+            (prefix/'etc/profile.d/start-services.sh').write_text('mkdir -p "$PREFIX/var/service/prime-tgcloud-deploy/supervise"\nmkfifo "$PREFIX/var/service/prime-tgcloud-deploy/supervise/ok"\n')
+            programs={'pkg':'exit 0','npm':'exit 0','sv':'echo fixture-service-started','gh':'''if [ "$1" = api ]; then
+ printf "print('fixture worker')\\n"
+fi
+exit 0'''}
+            for name,body in programs.items():
+                file=bins/name;file.write_text('#!/bin/sh\n'+body+'\n');file.chmod(0o700)
+            (bins/'python').symlink_to(sys.executable)
+            env=dict(os.environ,HOME=str(home),PREFIX=str(prefix),PATH=str(bins)+':'+os.environ['PATH'])
+            result=subprocess.run(['bash',str(P.parent/'install.sh'),'c'*40],env=env,capture_output=True,text=True,timeout=30)
+            self.assertEqual(result.returncode,0,result.stderr)
+            agent=home/'.local/share/prime-tgcloud-deploy/agent.py'
+            self.assertIn('fixture worker',agent.read_text())
+            self.assertEqual((agent.parent/'installer-commit').read_text().strip(),'c'*40)
+            service=prefix/'var/service/prime-tgcloud-deploy'
+            self.assertFalse((service/'down').exists());self.assertIn(str(agent),(service/'run').read_text())
+            self.assertFalse((home/'Prime-TGCloud-Checkout/.tgcloud').exists())
+
+if __name__=='__main__':unittest.main()
