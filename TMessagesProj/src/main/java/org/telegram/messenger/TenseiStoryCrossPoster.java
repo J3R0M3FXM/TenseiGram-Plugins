@@ -130,11 +130,11 @@ public final class TenseiStoryCrossPoster {
         if (story.dialogId == 0) story.dialogId = owner;
         AndroidUtilities.runOnUIThread(() -> {
             if (UserConfig.getInstance(account).getClientUserId() != owner) return;
-            if (hasOrdinaryMedia(story)) {
+            if (hasOrdinaryMedia(story) && story.caption != null) {
                 sendMedia(account, owner, story, clean);
                 return;
             }
-            // Some publication responses contain only the story ID. Resolve its media once;
+            // Some publication responses contain only the story ID or omit caption metadata. Resolve once;
             // never substitute a forwarded-story card or retry an uncertain send.
             TL_stories.TL_stories_getStoriesByID request = new TL_stories.TL_stories_getStoriesByID();
             request.peer = MessagesController.getInstance(account).getInputPeer(story.dialogId);

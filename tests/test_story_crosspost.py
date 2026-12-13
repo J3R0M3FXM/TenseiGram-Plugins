@@ -41,9 +41,12 @@ public class CrossPostTest {
   for(SendMessagesHelper.SendMessageParams item:SendMessagesHelper.sent){check(item.photo==p.media.photo&&item.document==null&&item.sendingStory==null&&item.parentObject==p&&item.caption.equals(p.caption));check(item.entities!=p.entities&&item.entities.get(0)==p.entities.get(0));}
   check(SendMessagesHelper.sent.get(0).entities!=SendMessagesHelper.sent.get(1).entities);
   check(ConnectionsManager.instance.requests==0);
-  SendMessagesHelper.sent.clear();TL_stories.StoryItem video=new TL_stories.StoryItem();video.media=new TL_stories.Media();video.media.document=new TLRPC.TL_document();sendToTargets(0,video,targets());
+  SendMessagesHelper.sent.clear();TL_stories.StoryItem video=new TL_stories.StoryItem();video.media=new TL_stories.Media();video.media.document=new TLRPC.TL_document();video.caption="";sendToTargets(0,video,targets());
   check(SendMessagesHelper.sent.size()==2);for(SendMessagesHelper.SendMessageParams item:SendMessagesHelper.sent)check(item.document==video.media.document&&item.photo==null&&item.sendingStory==null&&item.caption.equals(""));
-  SendMessagesHelper.sent.clear();TL_stories.StoryItem missing=new TL_stories.StoryItem();missing.id=88;sendToTargets(0,missing,targets());check(SendMessagesHelper.sent.isEmpty()&&ConnectionsManager.instance.requests==1);check(ConnectionsManager.instance.request.id.equals(Arrays.asList(88))&&ConnectionsManager.instance.request.peer.equals(42L));
+  SendMessagesHelper.sent.clear();TL_stories.StoryItem partial=photo(66);partial.caption=null;sendToTargets(0,partial,targets());check(SendMessagesHelper.sent.isEmpty());
+  TL_stories.TL_stories_stories metadata=new TL_stories.TL_stories_stories();metadata.stories.add(photo(66));ConnectionsManager.instance.callback.done(metadata,null);check(SendMessagesHelper.sent.size()==2&&SendMessagesHelper.sent.get(0).caption.equals("Photo caption"));
+  int requestsBefore=ConnectionsManager.instance.requests;
+  SendMessagesHelper.sent.clear();TL_stories.StoryItem missing=new TL_stories.StoryItem();missing.id=88;sendToTargets(0,missing,targets());check(SendMessagesHelper.sent.isEmpty()&&ConnectionsManager.instance.requests==requestsBefore+1);check(ConnectionsManager.instance.request.id.equals(Arrays.asList(88))&&ConnectionsManager.instance.request.peer.equals(42L));
   TL_stories.TL_stories_stories response=new TL_stories.TL_stories_stories();response.stories.add(photo(99));TL_stories.StoryItem resolved=photo(88);response.stories.add(resolved);ConnectionsManager.instance.callback.done(response,null);
   check(SendMessagesHelper.sent.size()==2&&SendMessagesHelper.sent.get(0).parentObject==resolved&&resolved.dialogId==42);
   SendMessagesHelper.sent.clear();sendToTargets(0,missing,targets());int notices=Toast.shown;ConnectionsManager.instance.callback.done(null,new Object());check(Toast.shown==notices+1&&SendMessagesHelper.sent.isEmpty());
