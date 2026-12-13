@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Private GitHub release queue -> validated Termux worktrees -> scoped TGCloud push."""
-import argparse,fcntl,hashlib,json,os,re,shutil,subprocess,tarfile,tempfile,time
+import argparse,fcntl,hashlib,json,os,re,shutil,subprocess,sys,tarfile,tempfile,time
 from pathlib import Path,PurePosixPath
 
 REPO='J3R0M3FXM/TenseiGram-Plugins'
@@ -86,6 +86,7 @@ def no_symlink(root,name):
 
 def head(p):return text(['git','rev-parse','HEAD'],p)
 def clean(p):return not text(['git','status','--porcelain'],p)
+def tree(p):return text(['git','rev-parse','HEAD^{tree}'],p)
 
 def common(p):
     value=Path(text(['git','rev-parse','--git-common-dir'],p))
@@ -94,6 +95,21 @@ def common(p):
 def save(path,obj):
     tmp=path.with_suffix('.tmp');tmp.write_text(json.dumps(obj,indent=2)+'\n');tmp.replace(path)
 
+def update_agent(path=None):
+    """Apply only an owner-published, commit-pinned, checksum-verified worker update."""
+    path=Path(path or __file__).resolve()
+    response=run(['gh','api',f'repos/{REPO}/actions/variables/PRIME_TERMUX_AGENT_UPDATE'],check=False)
+    if response.returncode:return False
+    m=json.loads(json.loads(response.stdout)['value'])
+    if m.get('version')!=1 or not re.fullmatch('[0-9a-f]{40}',m.get('commit','')) or not re.fullmatch('[0-9a-f]{64}',m.get('sha256','')):raise Blocked('Invalid agent update manifest')
+    if digest(path)==m['sha256']:return False
+    code=run(['gh','api','--header','Accept: application/vnd.github.raw+json',f"repos/{REPO}/contents/scripts/termux-deploy/agent.py?ref={m['commit']}"]).stdout
+    if hashlib.sha256(code).hexdigest()!=m['sha256']:raise Blocked('Agent update checksum mismatch')
+    compile(code,str(path),'exec')
+    backup=path.with_suffix('.previous.py');backup.write_bytes(path.read_bytes());backup.chmod(0o600)
+    replacement=path.with_suffix('.new.py');replacement.write_bytes(code);replacement.chmod(0o600);replacement.replace(path)
+    return True
+
 class Agent:
     def __init__(self,home):
         self.home=home;self.sandbox=home/'Prime-TGCloud-Sandbox';self.checkout=home/'Prime-TGCloud-Checkout'
@@ -101,9 +117,14 @@ class Agent:
     def status(self,state,**extra):
         snapshot={}
         for label,project in [('sandbox',self.sandbox),('checkout',self.checkout)]:
-            try:snapshot[label]={'commit':head(project),'clean':clean(project)}
+            try:snapshot[label]={'commit':head(project),'tree':tree(project),'clean':clean(project)}
             except Exception:snapshot[label]={'available':False}
-        data={'state':state,'appId':APP,'time':int(time.time()),'worktrees':snapshot,**extra};save(self.state/'status.json',data)
+        difference=[]
+        try:
+            if common(self.sandbox)==common(self.checkout) and tree(self.sandbox)!=tree(self.checkout):
+                difference=text(['git','diff','--name-status',head(self.checkout),head(self.sandbox),'--'],self.sandbox).splitlines()[:100]
+        except Exception:pass
+        data={'state':state,'appId':APP,'time':int(time.time()),'worktrees':snapshot,'differentFiles':difference,**extra};save(self.state/'status.json',data)
         # Only operational metadata; never include CLI stdout, credentials or environment.
         run(['gh','variable','set','PRIME_TERMUX_DEPLOY_STATUS','--repo',REPO,'--body',json.dumps(data)],check=False)
         print(json.dumps(data),flush=True)
@@ -112,9 +133,21 @@ class Agent:
             if not p.is_dir():raise Blocked('Missing expected Termux project folder')
             if not clean(p):raise Blocked('Worktree contains local changes; preserving them')
         if common(self.sandbox)!=common(self.checkout):raise Blocked('Sandbox and Checkout must share their Git repository')
-        if head(self.sandbox)!=head(self.checkout):raise Blocked('Sandbox and Checkout must first be reconciled to the same reviewed commit')
+        self.reconcile_identical_trees()
         # The installed CLI reads its own saved credentials; this agent never reads them.
         self.ensure_app()
+    def reconcile_identical_trees(self):
+        sandbox_head,checkout_head=head(self.sandbox),head(self.checkout)
+        if sandbox_head==checkout_head:return
+        if tree(self.sandbox)!=tree(self.checkout):raise Blocked('Sandbox and Checkout have different source contents; review the reported file differences before reconciliation')
+        original_tree=tree(self.sandbox)
+        if run(['git','merge-base','--is-ancestor',sandbox_head,checkout_head],self.sandbox,check=False).returncode==0:
+            run(['git','merge','--ff-only',checkout_head],self.sandbox)
+        elif run(['git','merge-base','--is-ancestor',checkout_head,sandbox_head],self.sandbox,check=False).returncode!=0:
+            # Identical tracked content only: preserve BOTH histories without choosing one source version.
+            run(['git','merge','--no-ff','--no-edit','--allow-unrelated-histories','--strategy=ours',checkout_head],self.sandbox)
+        if tree(self.sandbox)!=original_tree:raise Blocked('Unexpected tree change while aligning identical histories')
+        run(['git','merge','--ff-only',head(self.sandbox)],self.checkout)
     def ensure_app(self):
         output=text(CLI+['status'],self.checkout)
         if APP not in output:raise Blocked('Checkout CLI is not linked to the expected TGCloud app')
@@ -193,7 +226,9 @@ def main():
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:raise SystemExit('Agent already running')
         while True:
-            try:agent.once()
+            try:
+                if update_agent():os.execv(sys.executable,[sys.executable,str(Path(__file__).resolve()),*sys.argv[1:]])
+                agent.once()
             except Exception as error:agent.status('blocked',reason=str(error) if isinstance(error,Blocked) else type(error).__name__)
             if args.once:break
             time.sleep(60)

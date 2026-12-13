@@ -11,10 +11,12 @@ Expected worktrees:
 - `$HOME/Prime-TGCloud-Sandbox`
 - `$HOME/Prime-TGCloud-Checkout`
 
-Both must be clean, share their Git repository, and start at the same reviewed commit.
+Both must be clean and share their Git repository. Identical tracked file trees with different
+commit histories are aligned automatically without changing files or dropping either history.
+Different source contents remain blocked and their filenames are reported for review.
 An installer receipt alone does not prove TGCloud access or a live deployment. The agent publishes
 `PRIME_TERMUX_DEPLOY_STATUS` as a private repository Actions variable. It includes operational
-state, worktree commit IDs/clean status, release ID and sanitized errors; never credentials,
+state, worktree commit/tree IDs and clean status, differing filenames, release ID and sanitized errors; never credentials,
 raw CLI output, customer records, or the owner's shell history.
 
 ## Installation
@@ -91,3 +93,15 @@ an old public Prime-Commercial main branch for the owner's current worktrees.
 Tests use temporary local Git worktrees and a fake CLI, never the live bot or customer data.
 Run `python3 -m unittest discover -s tests -p test_termux_deploy.py -v` and
 `bash -n scripts/termux-deploy/install.sh`.
+
+## Worker maintenance
+
+After this worker version is installed, its code can be updated without another Termux copy/paste.
+The controller sets the private repository variable `PRIME_TERMUX_AGENT_UPDATE` to a reviewed
+manifest: `{"version":1,"commit":"<40-hex pinned commit>","sha256":"<64-hex worker file hash>"}`.
+The worker accepts only its fixed repository and worker path, verifies the complete downloaded
+file hash and Python syntax, saves the prior code locally, atomically replaces itself, and restarts.
+No update occurs when the variable is absent or the file is already current. A bad manifest/hash
+blocks replacement. The manifest and commit must be reviewed by the repository owner/controller;
+this uses the same private repository trust boundary as publishing an approved application release.
+The original bootstrap worker did not have this maintenance hook and needs one installer refresh.

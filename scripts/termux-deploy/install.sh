@@ -7,7 +7,9 @@ umask 077
 revision=${1:?A pinned installer commit is required}
 [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid commit'; exit 1; }
 repo=J3R0M3FXM/TenseiGram-Plugins
-pkg install -y python git gh termux-services
+if ! command -v python >/dev/null || ! command -v git >/dev/null || ! command -v gh >/dev/null || ! command -v sv >/dev/null; then
+  pkg install -y python git gh termux-services
+fi
 command -v npm >/dev/null || { echo 'Install nodejs-lts in Termux first.'; exit 1; }
 gh auth status --hostname github.com >/dev/null 2>&1 || gh auth login --hostname github.com
 for project in Prime-TGCloud-Sandbox Prime-TGCloud-Checkout; do

@@ -100,4 +100,42 @@ exit 0'''}
             self.assertFalse((service/'down').exists());self.assertIn(str(agent),(service/'run').read_text())
             self.assertFalse((home/'Prime-TGCloud-Checkout/.tgcloud').exists())
 
+
+class AgentUpgradeTest(unittest.TestCase):
+    def test_identical_contents_with_different_histories_align_without_file_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,payload,sha,m=TermuxDeployTest().fixture(tmp)
+            for project in [agent.sandbox,agent.checkout]:a.run(['git','commit','--allow-empty','-m',project.name],project)
+            before=a.tree(agent.sandbox);self.assertNotEqual(a.head(agent.sandbox),a.head(agent.checkout))
+            with patch.object(agent,'ensure_app'):agent.preflight()
+            self.assertEqual(a.head(agent.sandbox),a.head(agent.checkout));self.assertEqual(a.tree(agent.checkout),before)
+            self.assertTrue(a.clean(agent.sandbox));self.assertTrue(a.clean(agent.checkout))
+    def test_different_source_contents_are_preserved_and_not_auto_merged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,payload,sha,m=TermuxDeployTest().fixture(tmp)
+            (agent.checkout/'app/view.ts').write_text('checkout-only work')
+            a.run(['git','add','.'],agent.checkout);a.run(['git','commit','-m','preserved checkout work'],agent.checkout)
+            before=[a.head(agent.sandbox),a.head(agent.checkout)]
+            with self.assertRaises(a.Blocked):agent.preflight()
+            self.assertEqual([a.head(agent.sandbox),a.head(agent.checkout)],before)
+            self.assertEqual((agent.checkout/'app/view.ts').read_text(),'checkout-only work')
+    def test_agent_update_is_pinned_verified_and_syntax_checked_before_replacement(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'agent.py';path.write_text('old = True\n');code=b'new = True\n'
+            manifest={'version':1,'commit':'c'*40,'sha256':a.hashlib.sha256(code).hexdigest()};calls=[]
+            def fake(args,cwd=None,check=True):
+                calls.append(args)
+                body=json.dumps({'value':json.dumps(manifest)}).encode() if len(calls)==1 else code
+                return subprocess.CompletedProcess(args,0,body,b'')
+            with patch.object(a,'run',fake):self.assertTrue(a.update_agent(path))
+            self.assertEqual(path.read_bytes(),code);self.assertEqual(path.with_suffix('.previous.py').read_text(),'old = True\n')
+            self.assertIn('?ref='+'c'*40,calls[-1][-1])
+            calls.clear();manifest['sha256']='0'*64
+            with patch.object(a,'run',fake),self.assertRaises(a.Blocked):a.update_agent(path)
+            self.assertEqual(path.read_bytes(),code)
+            good=path.read_bytes();code=b'def broken('
+            calls.clear();manifest['sha256']=a.hashlib.sha256(code).hexdigest()
+            with patch.object(a,'run',fake),self.assertRaises(SyntaxError):a.update_agent(path)
+            self.assertEqual(path.read_bytes(),good)
+
 if __name__=='__main__':unittest.main()
