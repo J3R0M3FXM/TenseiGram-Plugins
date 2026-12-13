@@ -45,8 +45,10 @@ public final class ComposerSurface extends FrameLayout {
     colors = palette;
     ScrollView scroll = new ScrollView(c);
     scroll.setFillViewport(true);
-    scroll.setClipToPadding(false);
-    scroll.setVerticalScrollBarEnabled(false);
+    scroll.setClipToPadding(true);
+    scroll.setVerticalScrollBarEnabled(true);
+    scroll.setVerticalFadingEdgeEnabled(true);
+    scroll.setFadingEdgeLength(dp(c, 12));
     addView(scroll, new FrameLayout.LayoutParams(-1, -1));
     content = new LinearLayout(c);
     content.setOrientation(1);
@@ -185,7 +187,11 @@ public final class ComposerSurface extends FrameLayout {
     dock.addOnLayoutChangeListener(
         (v, l, t, r, b, ol, ot, or, ob) -> {
           int height = b - t;
-          if (scroll.getPaddingBottom() != height) scroll.setPadding(0, 0, 0, height);
+          FrameLayout.LayoutParams viewport = (FrameLayout.LayoutParams) scroll.getLayoutParams();
+          if (viewport.bottomMargin != height) {
+            viewport.bottomMargin = height;
+            scroll.setLayoutParams(viewport);
+          }
         });
     setColors(palette);
   }
