@@ -10,7 +10,8 @@ import java.util.*;
 import org.telegram.messenger.*;
 import org.telegram.tgnet.*;
 import org.telegram.ui.ActionBar.*;
-import org.telegram.ui.Components.*;
+import org.telegram.ui.Components.ComposerDraftStore;
+import org.telegram.ui.Components.EditTextCaption;
 import org.telegram.ui.Stories.recorder.StoryEntry;
 
 /** One explicit submission, optional story, and independent normal-message destinations. */
