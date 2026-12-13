@@ -105,3 +105,12 @@ No update occurs when the variable is absent or the file is already current. A b
 blocks replacement. The manifest and commit must be reviewed by the repository owner/controller;
 this uses the same private repository trust boundary as publishing an approved application release.
 The original bootstrap worker did not have this maintenance hook and needs one installer refresh.
+
+## Owner-requested equalizer removal (2026-12-13)
+
+The owner explicitly requested removing the abandoned equalizer files. One preflight maintenance
+step removes only `equalizer-android/` and `.github/workflows/build-equalizer-apk.yml` from the two
+active worktrees, commits tracked removals, and preserves both histories. It moves the exact
+paths (including ignored equalizer build files) into the agent's external local recovery directory.
+A receipt prevents repeating this operation. Other app files, workflows, credentials and live
+TGCloud assets are untouched. The usual identical-tree history alignment runs afterward.

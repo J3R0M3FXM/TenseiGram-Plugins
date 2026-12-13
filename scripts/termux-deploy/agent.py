@@ -6,6 +6,7 @@ from pathlib import Path,PurePosixPath
 REPO='J3R0M3FXM/TenseiGram-Plugins'
 CHANNEL='deploy/tgcloud-validated'
 APP='app8830494959'
+COMMIT_GIT=['git','-c','user.name=OneGram Deployment Agent','-c','user.email=onegram-deploy@localhost']
 CLI=['npm','exec','--offline','--yes','--package=@tgcloud/cli','--','tgcloud']
 ALLOWED=('app/','lib/','public/','src/','scripts/','docs/','tgcloud/endpoints/','tgcloud/lib/','tgcloud/tasks/')
 ROOT_FILES={'package.json','package-lock.json','bun.lock','bun.lockb','index.html','vite.config.ts','tsconfig.json','tsconfig.miniapp.json','postcss.config.mjs'}
@@ -117,7 +118,7 @@ class Agent:
     def status(self,state,**extra):
         snapshot={}
         for label,project in [('sandbox',self.sandbox),('checkout',self.checkout)]:
-            try:snapshot[label]={'commit':head(project),'tree':tree(project),'clean':clean(project)}
+            try:snapshot[label]={'commit':head(project),'tree':tree(project),'clean':clean(project),'equalizerPresent':(project/'equalizer-android').exists(),'equalizerWorkflowPresent':(project/'.github/workflows/build-equalizer-apk.yml').exists()}
             except Exception:snapshot[label]={'available':False}
         difference=[]
         try:
@@ -133,9 +134,35 @@ class Agent:
             if not p.is_dir():raise Blocked('Missing expected Termux project folder')
             if not clean(p):raise Blocked('Worktree contains local changes; preserving them')
         if common(self.sandbox)!=common(self.checkout):raise Blocked('Sandbox and Checkout must share their Git repository')
+        self.remove_equalizer_once()
         self.reconcile_identical_trees()
         # The installed CLI reads its own saved credentials; this agent never reads them.
         self.ensure_app()
+    def remove_equalizer_once(self):
+        # Owner-authorized cleanup, 2026-12-13. Exact scope; never a generic git clean/reset.
+        receipt=self.state/'equalizer-removal-20261213.json'
+        if receipt.exists():return
+        removed=[]
+        targets=['equalizer-android','.github/workflows/build-equalizer-apk.yml']
+        for label,project in [('sandbox',self.sandbox),('checkout',self.checkout)]:
+            tracked=text(['git','ls-files','--',*targets],project).splitlines()
+            existing=[name for name in targets if (project/name).exists() or (project/name).is_symlink()]
+            if not tracked and not existing:continue
+            recovery=self.state/'recovery'/('equalizer-'+label+'-'+head(project))
+            recovery.mkdir(parents=True,exist_ok=True)
+            # Move the exact folders/files out of the active worktree; ignored build artifacts
+            # are preserved here too. Nothing outside these two approved paths is removed.
+            for name in existing:
+                dest=recovery/name;dest.parent.mkdir(parents=True,exist_ok=True)
+                if dest.exists() or dest.is_symlink():raise Blocked('Equalizer recovery destination already exists')
+                shutil.move(str(project/name),str(dest))
+            if tracked:
+                run(['git','rm','-r','--ignore-unmatch','--',*targets],project)
+                staged=set(text(['git','diff','--cached','--name-only'],project).splitlines())
+                if not all(name.startswith('equalizer-android/') or name==targets[1] for name in staged):raise Blocked('Unexpected staged files during equalizer cleanup')
+                run(COMMIT_GIT+['commit','-m','Remove abandoned equalizer project and its build workflow'],project)
+            removed.append({'worktree':label,'commit':head(project),'trackedFiles':len(tracked),'recovery':str(recovery)})
+        save(receipt,{'completedAt':int(time.time()),'removed':removed})
     def reconcile_identical_trees(self):
         sandbox_head,checkout_head=head(self.sandbox),head(self.checkout)
         if sandbox_head==checkout_head:return
@@ -145,7 +172,7 @@ class Agent:
             run(['git','merge','--ff-only',checkout_head],self.sandbox)
         elif run(['git','merge-base','--is-ancestor',checkout_head,sandbox_head],self.sandbox,check=False).returncode!=0:
             # Identical tracked content only: preserve BOTH histories without choosing one source version.
-            run(['git','merge','--no-ff','--no-edit','--allow-unrelated-histories','--strategy=ours',checkout_head],self.sandbox)
+            run(COMMIT_GIT+['merge','--no-ff','--no-edit','--allow-unrelated-histories','--strategy=ours',checkout_head],self.sandbox)
         if tree(self.sandbox)!=original_tree:raise Blocked('Unexpected tree change while aligning identical histories')
         run(['git','merge','--ff-only',head(self.sandbox)],self.checkout)
     def ensure_app(self):
@@ -204,7 +231,7 @@ class Agent:
             if m['sources']:run(['git','add','--',*m['sources']],self.sandbox)
             staged=set(text(['git','diff','--cached','--name-only'],self.sandbox).splitlines())
             if not staged.issubset(m['sources']):raise Blocked('Unexpected staged paths after validation')
-            if staged:run(['git','commit','-m','Apply validated TGCloud release '+sha[:12]],self.sandbox)
+            if staged:run(COMMIT_GIT+['commit','-m','Apply validated TGCloud release '+sha[:12]],self.sandbox)
             if not clean(self.sandbox):raise Blocked('Validation produced unexpected worktree changes')
         except Exception:
             # Preserve diagnostics and files for recovery; do not guess which local edits can be discarded.

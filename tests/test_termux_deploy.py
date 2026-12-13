@@ -138,4 +138,35 @@ class AgentUpgradeTest(unittest.TestCase):
             with patch.object(a,'run',fake),self.assertRaises(SyntaxError):a.update_agent(path)
             self.assertEqual(path.read_bytes(),good)
 
+
+class EqualizerRemovalTest(unittest.TestCase):
+    def test_owner_cleanup_preserves_other_app_files_and_ignored_recovery(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,payload,sha,m=TermuxDeployTest().fixture(tmp)
+            root=agent.sandbox
+            (root/'.gitignore').write_text((root/'.gitignore').read_text()+'equalizer-android/build/\n')
+            (root/'.github/workflows').mkdir(parents=True)
+            (root/'.github/workflows/keep.yml').write_text('keep workflow')
+            a.run(['git','add','.'],root);a.run(['git','commit','-m','shared fixture config'],root)
+            a.run(['git','merge','--ff-only',a.head(root)],agent.checkout)
+            (root/'equalizer-android/app').mkdir(parents=True)
+            (root/'equalizer-android/app/source.java').write_text('equalizer source')
+            (root/'.github/workflows/build-equalizer-apk.yml').write_text('abandoned workflow')
+            a.run(['git','add','.'],root);a.run(['git','commit','-m','equalizer addition'],root)
+            (root/'equalizer-android/build').mkdir();(root/'equalizer-android/build/cached.apk').write_bytes(b'cache')
+            self.assertTrue(a.clean(root))
+            with patch.object(agent,'ensure_app'):agent.preflight()
+            for project in (root,agent.checkout):
+                self.assertFalse((project/'equalizer-android').exists())
+                self.assertFalse((project/'.github/workflows/build-equalizer-apk.yml').exists())
+                self.assertEqual((project/'.github/workflows/keep.yml').read_text(),'keep workflow')
+                self.assertEqual((project/'app/view.ts').read_text(),'old')
+                self.assertTrue(a.clean(project))
+            self.assertEqual(a.head(root),a.head(agent.checkout))
+            recovery=list((agent.state/'recovery').rglob('cached.apk'))
+            self.assertEqual(len(recovery),1);self.assertEqual(recovery[0].read_bytes(),b'cache')
+            head=a.head(root)
+            with patch.object(agent,'ensure_app'):agent.preflight()
+            self.assertEqual(a.head(root),head)
+
 if __name__=='__main__':unittest.main()
