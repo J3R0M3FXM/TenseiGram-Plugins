@@ -114,3 +114,8 @@ active worktrees, commits tracked removals, and preserves both histories. It mov
 paths (including ignored equalizer build files) into the agent's external local recovery directory.
 A receipt prevents repeating this operation. Other app files, workflows, credentials and live
 TGCloud assets are untouched. The usual identical-tree history alignment runs afterward.
+
+The first successful preflight also runs one authenticated `tgcloud fetch` in Checkout to verify
+actual TGCloud API access. This reads cloud state and refreshes the CLI's private snapshot; it does
+not deploy code or migrate data. A local receipt avoids repeating this setup-time fetch on every
+release/poll. The status variable distinguishes this verified read from a merely saved login.

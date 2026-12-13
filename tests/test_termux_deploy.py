@@ -40,6 +40,7 @@ class TermuxDeployTest(unittest.TestCase):
             self.assertEqual(a.head(agent.sandbox),a.head(agent.checkout));self.assertTrue(a.clean(agent.checkout))
             self.assertEqual(a.regular_tree(agent.checkout/'dist'),m['assets'])
             pushes=[c for c in calls if 'push' in c];self.assertEqual(pushes,[a.CLI+['push','dist/','tgcloud/lib/shared.js']])
+            self.assertEqual(calls.count(a.CLI+['fetch']),1)
             self.assertEqual(json.loads((agent.state/'completed.json').read_text())['release'],sha)
             self.assertFalse((agent.state/'pending.json').exists())
     def test_failed_push_retries_without_rebuilding_and_rechecks_app(self):

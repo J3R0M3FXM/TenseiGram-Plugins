@@ -125,7 +125,7 @@ class Agent:
             if common(self.sandbox)==common(self.checkout) and tree(self.sandbox)!=tree(self.checkout):
                 difference=text(['git','diff','--name-status',head(self.checkout),head(self.sandbox),'--'],self.sandbox).splitlines()[:100]
         except Exception:pass
-        data={'state':state,'appId':APP,'time':int(time.time()),'worktrees':snapshot,'differentFiles':difference,**extra};save(self.state/'status.json',data)
+        data={'state':state,'appId':APP,'time':int(time.time()),'worktrees':snapshot,'differentFiles':difference,'tgcloudAccessVerified':(self.state/'tgcloud-authenticated.json').exists(),**extra};save(self.state/'status.json',data)
         # Only operational metadata; never include CLI stdout, credentials or environment.
         run(['gh','variable','set','PRIME_TERMUX_DEPLOY_STATUS','--repo',REPO,'--body',json.dumps(data)],check=False)
         print(json.dumps(data),flush=True)
@@ -178,6 +178,12 @@ class Agent:
     def ensure_app(self):
         output=text(CLI+['status'],self.checkout)
         if APP not in output:raise Blocked('Checkout CLI is not linked to the expected TGCloud app')
+        receipt=self.state/'tgcloud-authenticated.json'
+        if not receipt.exists():
+            self.status('checking_tgcloud_access')
+            # One setup-time authenticated read; no code deployment, migration or data writes.
+            run(CLI+['fetch'],self.checkout)
+            save(receipt,{'appId':APP,'verifiedAt':int(time.time())})
     def pending_deploy(self,pending):
         if head(self.sandbox)!=pending['commit'] or head(self.checkout)!=pending['commit'] or not clean(self.sandbox) or not clean(self.checkout):raise Blocked('Worktrees changed after validation')
         if regular_tree(self.checkout/'dist')!=pending['assets']:raise Blocked('Checkout assets changed after validation')
