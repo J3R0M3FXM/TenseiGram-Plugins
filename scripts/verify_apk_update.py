@@ -3,7 +3,7 @@
 import json,os,re,subprocess,sys
 from pathlib import Path
 new=Path(sys.argv[1]).resolve()
-baseline_run='48983453703'
+baseline_run='49059891772'
 out=Path('.private/baseline')
 subprocess.run(['gh','run','download',baseline_run,'--repo','J3R0M3FXM/TenseiGram-Plugins','--name','TenseiGram-Plugin-Lab-ARM64','--dir',str(out)],check=True)
 old=next(out.rglob('*.apk'))

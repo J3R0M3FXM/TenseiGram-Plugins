@@ -1,6 +1,8 @@
 package org.telegram.messenger;
 
 import android.app.Activity;
+import android.widget.Toast;
+import org.telegram.tgnet.ConnectionsManager;
 
 import androidx.collection.LongSparseArray;
 
@@ -14,8 +16,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 
 /**
- * Publishes a story on the owner's profile and then sends that story to chats
- * as a story message.  The target picker is deliberately restricted to groups
+ * Publishes a story on the owner's profile and then sends its photo/video to chats
+ * as an ordinary media message, without a forwarded-story wrapper.  The target picker is deliberately restricted to groups
  * and channels; it is also usable before a scheduled story has been uploaded.
  */
 public final class TenseiStoryCrossPoster {
@@ -123,21 +125,67 @@ public final class TenseiStoryCrossPoster {
         if (clean.isEmpty()) {
             return;
         }
-        long owner = UserConfig.getInstance(account).getClientUserId();
-        if (story.dialogId == 0) {
-            story.dialogId = owner;
-        }
+        final long owner = UserConfig.getInstance(account).getClientUserId();
+        if (owner == 0) return;
+        if (story.dialogId == 0) story.dialogId = owner;
         AndroidUtilities.runOnUIThread(() -> {
-            for (Long target : clean) {
-                if (target == null || target >= 0) {
-                    continue;
-                }
-                SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(
-                        null, target, null, null, null, true, null, null, null, true, 0, 0, null, false);
-                params.sendingStory = story;
-                SendMessagesHelper.getInstance(account).sendMessage(params);
+            if (UserConfig.getInstance(account).getClientUserId() != owner) return;
+            if (hasOrdinaryMedia(story)) {
+                sendMedia(account, owner, story, clean);
+                return;
             }
+            // Some publication responses contain only the story ID. Resolve its media once;
+            // never substitute a forwarded-story card or retry an uncertain send.
+            TL_stories.TL_stories_getStoriesByID request = new TL_stories.TL_stories_getStoriesByID();
+            request.peer = MessagesController.getInstance(account).getInputPeer(story.dialogId);
+            request.id.add(story.id);
+            if (request.peer == null) { shareFailed(); return; }
+            ConnectionsManager.getInstance(account).sendRequest(request, (response, error) ->
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (UserConfig.getInstance(account).getClientUserId() != owner) return;
+                    if (error == null && response instanceof TL_stories.TL_stories_stories) {
+                        TL_stories.TL_stories_stories result = (TL_stories.TL_stories_stories) response;
+                        MessagesController.getInstance(account).putUsers(result.users, false);
+                        MessagesController.getInstance(account).putChats(result.chats, false);
+                        for (TL_stories.StoryItem resolved : result.stories) {
+                            if (resolved.id == story.id && hasOrdinaryMedia(resolved)) {
+                                resolved.dialogId = story.dialogId;
+                                sendMedia(account, owner, resolved, clean);
+                                return;
+                            }
+                        }
+                    }
+                    shareFailed();
+                }));
         });
+    }
+
+    private static boolean hasOrdinaryMedia(TL_stories.StoryItem story) {
+        return story.media != null && (story.media.photo instanceof TLRPC.TL_photo
+                || story.media.document instanceof TLRPC.TL_document);
+    }
+
+    private static void sendMedia(int account, long owner, TL_stories.StoryItem story, ArrayList<Long> targets) {
+        if (UserConfig.getInstance(account).getClientUserId() != owner) return;
+        for (Long target : targets) {
+            String caption = story.caption == null ? "" : story.caption;
+            ArrayList<TLRPC.MessageEntity> entities = story.entities == null ? null : new ArrayList<>(story.entities);
+            SendMessagesHelper.SendMessageParams params;
+            if (story.media.photo instanceof TLRPC.TL_photo) {
+                params = SendMessagesHelper.SendMessageParams.of((TLRPC.TL_photo) story.media.photo,
+                        null, target, null, null, caption, entities, null, null, true, 0, 0, 0, story, false);
+            } else {
+                params = SendMessagesHelper.SendMessageParams.of((TLRPC.TL_document) story.media.document,
+                        null, null, target, null, null, caption, entities, null, null, true, 0, 0, 0, story, null, false);
+            }
+            // parentObject is for Telegram file-reference refresh only. sendingStory stays null.
+            SendMessagesHelper.getInstance(account).sendMessage(params);
+        }
+    }
+
+    private static void shareFailed() {
+        Toast.makeText(ApplicationLoader.applicationContext,
+                "Story published, but its media could not be shared to chats.", Toast.LENGTH_LONG).show();
     }
 
     private static ArrayList<Long> cleanTargets(ArrayList<Long> targets) {
