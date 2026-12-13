@@ -9,6 +9,10 @@ import java.util.*;
 import org.telegram.messenger.*;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.*;
+import org.telegram.ui.Components.AvatarDrawable;
+import org.telegram.ui.Components.BackupImageView;
+import org.telegram.ui.Components.composer.ContactListSurface;
+import org.telegram.ui.Components.composer.MessagingUi;
 
 /** Account-bound contact/group/channel multi-selection, also used by New Chat. */
 public class ComposerTargetsActivity extends BaseFragment
@@ -21,7 +25,9 @@ public class ComposerTargetsActivity extends BaseFragment
   private final boolean newChat;
   private final Selection callback;
   private final LinkedHashSet<Long> selected = new LinkedHashSet<>();
-  private LinearLayout rows;
+  private ContactListSurface surface;
+  private BaseAdapter adapter;
+  private final ArrayList<Long> visibleIds = new ArrayList<>();
   private EditText search;
   private long owner;
 
@@ -53,6 +59,17 @@ public class ComposerTargetsActivity extends BaseFragment
     refresh();
   }
 
+  private MessagingUi.Colors palette() {
+    return new MessagingUi.Colors(
+        getThemedColor(Theme.key_windowBackgroundGray),
+        getThemedColor(Theme.key_windowBackgroundWhite),
+        getThemedColor(Theme.key_windowBackgroundWhiteBlackText),
+        getThemedColor(Theme.key_windowBackgroundWhiteGrayText),
+        getThemedColor(Theme.key_divider),
+        getThemedColor(Theme.key_windowBackgroundGray),
+        getThemedColor(Theme.key_windowBackgroundWhiteBlueText));
+  }
+
   @Override
   public View createView(Context c) {
     actionBar.setTitle(
@@ -67,39 +84,123 @@ public class ComposerTargetsActivity extends BaseFragment
             if (id == -1) finishFragment();
           }
         });
-    LinearLayout body = new LinearLayout(c);
-    body.setOrientation(1);
-    body.setPadding(AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12), 0);
-    body.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
-    search = new EditText(c);
-    search.setSingleLine();
-    search.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-    search.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
-    search.setHint("Search name, @handle or user ID");
-    body.addView(search, new LinearLayout.LayoutParams(-1, AndroidUtilities.dp(56)));
-    if (newChat) {
-      Button find = new Button(c);
-      find.setText("Open Handle / ID");
-      find.setOnClickListener(v -> resolve());
-      body.addView(find);
-    }
-    ScrollView scroll = new ScrollView(c);
-    rows = new LinearLayout(c);
-    rows.setOrientation(1);
-    scroll.addView(rows);
-    body.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-    if (!newChat) {
-      Button done = new Button(c);
-      done.setText("Use Selected Destinations");
-      done.setOnClickListener(
-          v -> {
-            if (owns()) {
-              callback.accept(new ArrayList<>(selected));
-              finishFragment();
+    surface =
+        new ContactListSurface(
+            c,
+            newChat,
+            newChat ? "Contacts" : kind == 0 ? "Chats" : kind == 1 ? "Groups" : "Channels",
+            palette(),
+            this::resolve,
+            () -> {
+              if (owns()) {
+                callback.accept(new ArrayList<>(selected));
+                finishFragment();
+              }
+            });
+    search = surface.search;
+    adapter =
+        new BaseAdapter() {
+          public int getCount() {
+            return visibleIds.isEmpty() ? 1 : visibleIds.size();
+          }
+
+          public Object getItem(int position) {
+            return visibleIds.isEmpty() ? null : visibleIds.get(position);
+          }
+
+          public long getItemId(int position) {
+            return visibleIds.isEmpty() ? 0 : visibleIds.get(position);
+          }
+
+          @Override
+          public int getViewTypeCount() {
+            return 2;
+          }
+
+          @Override
+          public int getItemViewType(int position) {
+            return visibleIds.isEmpty() ? 1 : 0;
+          }
+
+          @Override
+          public boolean isEnabled(int position) {
+            return !visibleIds.isEmpty();
+          }
+
+          public View getView(int position, View recycled, ViewGroup parent) {
+            if (visibleIds.isEmpty()) {
+              TextView empty =
+                  MessagingUi.text(
+                      c,
+                      search.length() == 0 ? "No contacts to show" : "No matching contacts",
+                      15,
+                      false);
+              empty.setPadding(
+                  AndroidUtilities.dp(20),
+                  AndroidUtilities.dp(32),
+                  AndroidUtilities.dp(20),
+                  AndroidUtilities.dp(32));
+              empty.setGravity(Gravity.CENTER);
+              empty.setTextColor(palette().muted);
+              return empty;
             }
-          });
-      body.addView(done);
-    }
+            long id = visibleIds.get(position);
+            TLRPC.User user = id > 0 ? getMessagesController().getUser(id) : null;
+            TLRPC.Chat chat = id < 0 ? getMessagesController().getChat(-id) : null;
+            ContactListSurface.ContactRow row =
+                recycled instanceof ContactListSurface.ContactRow
+                    ? (ContactListSurface.ContactRow) recycled
+                    : new ContactListSurface.ContactRow(c);
+            String name =
+                user != null
+                    ? UserObject.getUserName(user)
+                    : chat != null ? chat.title : "Telegram contact";
+            if (name == null || name.trim().isEmpty()) name = "Telegram contact";
+            String handle = user != null ? user.username : chat != null ? chat.username : null;
+            String detail =
+                handle != null && !handle.isEmpty()
+                    ? "@" + handle
+                    : user != null
+                        ? LocaleController.formatUserStatus(currentAccount, user)
+                        : kind == 2 ? "Channel" : "Group";
+            if (search.getText().toString().trim().matches("[0-9]+")) detail = "ID " + Math.abs(id);
+            row.bind(
+                name,
+                detail,
+                !newChat,
+                selected.contains(id),
+                position < visibleIds.size() - 1,
+                palette());
+            BackupImageView avatar;
+            if (row.avatar.getChildCount() > 0
+                && row.avatar.getChildAt(0) instanceof BackupImageView)
+              avatar = (BackupImageView) row.avatar.getChildAt(0);
+            else {
+              row.avatar.removeAllViews();
+              avatar = new BackupImageView(c);
+              avatar.setRoundRadius(AndroidUtilities.dp(22));
+              row.avatar.addView(avatar, new FrameLayout.LayoutParams(-1, -1));
+            }
+            AvatarDrawable drawable = new AvatarDrawable();
+            if (user != null) drawable.setInfo(currentAccount, user);
+            else if (chat != null) drawable.setInfo(currentAccount, chat);
+            avatar.getImageReceiver().setCurrentAccount(currentAccount);
+            avatar.setForUserOrChat(user != null ? user : chat, drawable);
+            return row;
+          }
+        };
+    surface.list.setAdapter(adapter);
+    surface.list.setOnItemClickListener(
+        (parent, view, position, id) -> {
+          if (visibleIds.isEmpty() || !owns()) return;
+          long target = visibleIds.get(position);
+          if (newChat) open(target);
+          else {
+            if (!selected.add(target)) selected.remove(target);
+            adapter.notifyDataSetChanged();
+            surface.setCount(visibleIds.size(), selected.size());
+          }
+        });
     search.addTextChangedListener(
         new TextWatcher() {
           public void beforeTextChanged(CharSequence s, int a, int count, int after) {}
@@ -110,9 +211,18 @@ public class ComposerTargetsActivity extends BaseFragment
 
           public void afterTextChanged(Editable e) {}
         });
-    fragmentView = body;
+    fragmentView = surface;
     refresh();
-    return body;
+    return surface;
+  }
+
+  @Override
+  public void onResume() {
+    super.onResume();
+    if (surface != null) {
+      surface.setColors(palette());
+      refresh();
+    }
   }
 
   private boolean owns() {
@@ -132,55 +242,29 @@ public class ComposerTargetsActivity extends BaseFragment
   }
 
   private void refresh() {
-    if (rows == null || !owns()) return;
-    rows.removeAllViews();
+    if (surface == null || !owns()) return;
     TreeMap<String, Long> items = new TreeMap<>();
     LinkedHashSet<Long> ids = new LinkedHashSet<>();
-    for (TLRPC.Dialog d : getMessagesController().dialogsServerOnly) ids.add(d.id);
+    String query = search.getText().toString().trim().replace("@", "").toLowerCase(Locale.ROOT);
+    if (!newChat || !query.isEmpty())
+      for (TLRPC.Dialog dialog : getMessagesController().dialogsServerOnly) ids.add(dialog.id);
     if (kind == 0)
       for (TLRPC.TL_contact contact : getContactsController().contacts) ids.add(contact.user_id);
     ids.addAll(selected);
-    String query = search.getText().toString().trim().replace("@", "").toLowerCase(Locale.ROOT);
     for (long id : ids) {
-      TLRPC.User u = id > 0 ? getMessagesController().getUser(id) : null;
+      TLRPC.User user = id > 0 ? getMessagesController().getUser(id) : null;
       TLRPC.Chat chat = id < 0 ? getMessagesController().getChat(-id) : null;
-      if (!accepts(kind, id, chat) || u != null && u.deleted) continue;
-      String name =
-          id > 0
-              ? (u == null ? "User " + id : UserObject.getUserName(u))
-              : (chat == null ? "" : chat.title);
-      String handle = u != null ? u.username : chat != null ? chat.username : null;
+      if (!accepts(kind, id, chat) || id > 0 && (user == null || user.deleted)) continue;
+      String name = user != null ? UserObject.getUserName(user) : chat.title;
+      String handle = user != null ? user.username : chat.username;
       if (!(name + " " + handle + " " + Math.abs(id)).toLowerCase(Locale.ROOT).contains(query))
         continue;
       items.put(name.toLowerCase(Locale.ROOT) + "\u0000" + id, id);
     }
-    for (long id : items.values()) {
-      TLRPC.User u = id > 0 ? getMessagesController().getUser(id) : null;
-      TLRPC.Chat chat = id < 0 ? getMessagesController().getChat(-id) : null;
-      String name = id > 0 ? (u == null ? "User " + id : UserObject.getUserName(u)) : chat.title;
-      TextView row = newChat ? new TextView(getContext()) : new CheckBox(getContext());
-      row.setText(name + "\n" + Math.abs(id));
-      row.setTextSize(16);
-      row.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-      row.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12));
-      rows.addView(row, new LinearLayout.LayoutParams(-1, -2));
-      if (newChat) row.setOnClickListener(v -> open(id));
-      else {
-        CheckBox check = (CheckBox) row;
-        check.setChecked(selected.contains(id));
-        check.setOnCheckedChangeListener(
-            (b, checked) -> {
-              if (checked) selected.add(id);
-              else selected.remove(id);
-            });
-      }
-    }
-    if (items.isEmpty()) {
-      TextView empty = new TextView(getContext());
-      empty.setText("No matching destinations");
-      empty.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
-      rows.addView(empty);
-    }
+    visibleIds.clear();
+    visibleIds.addAll(items.values());
+    surface.setCount(visibleIds.size(), selected.size());
+    if (adapter != null) adapter.notifyDataSetChanged();
   }
 
   private void open(long id) {
@@ -211,7 +295,7 @@ public class ComposerTargetsActivity extends BaseFragment
                       + " choose a contact.")
               .setPositiveButton("OK", null)
               .create());
-    } else if (value.replace("@", "").matches("[A-Za-z0-9_]{4,32}")) {
+    } else if (value.replace("@", "").matches("[A-Za-z0-9_]{1,32}")) {
       getMessagesController().openByUserName(value.replace("@", ""), this, 1);
     }
   }

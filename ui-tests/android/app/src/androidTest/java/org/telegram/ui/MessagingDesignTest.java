@@ -1,0 +1,121 @@
+package org.telegram.ui;
+
+import static org.junit.Assert.*;
+
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.view.View;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import java.io.*;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+@RunWith(AndroidJUnit4.class)
+public class MessagingDesignTest {
+  private ActivityScenario<MessagingDesignCheckActivity> open(
+      String screen, boolean dark, float scale) {
+    Intent i =
+        new Intent(
+            InstrumentationRegistry.getInstrumentation().getTargetContext(),
+            MessagingDesignCheckActivity.class);
+    i.putExtra("screen", screen);
+    i.putExtra("dark", dark);
+    i.putExtra("fontScale", scale);
+    return ActivityScenario.launch(i);
+  }
+
+  private void screenshot(MessagingDesignCheckActivity activity, String name) {
+    try {
+      File dir = new File(activity.getExternalFilesDir(null), "screenshots");
+      assertTrue(dir.mkdirs() || dir.isDirectory());
+      View decor = activity.getWindow().getDecorView();
+      Bitmap image =
+          Bitmap.createBitmap(decor.getWidth(), decor.getHeight(), Bitmap.Config.ARGB_8888);
+      decor.draw(new android.graphics.Canvas(image));
+      try (FileOutputStream out = new FileOutputStream(new File(dir, name + ".png"))) {
+        assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, out));
+      }
+      image.recycle();
+    } catch (IOException e) {
+      throw new AssertionError(e);
+    }
+  }
+
+  @Test
+  public void composerActionsAndSelectionsUseActualProductionSurface() {
+    try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("composer", false, 1f)) {
+      InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+      scenario.onActivity(
+          a -> {
+            assertTrue(a.composer.post.getWidth() > a.composer.getWidth() * .8);
+            assertTrue(a.composer.myStory.isChecked());
+            assertFalse(a.composer.xPost.isChecked());
+            a.composer.post.performClick();
+            a.composer.schedule.performClick();
+            a.composer.save.performClick();
+            a.composer.destinations.get(2).performClick();
+            a.composer.audience.performClick();
+            assertEquals(1, a.posted);
+            assertEquals(1, a.scheduled);
+            assertEquals(1, a.saved);
+            assertEquals(2, a.selectedKind);
+            assertEquals(1, a.composer.audience.getSelectedItemPosition());
+            assertTrue(a.composer.destinations.get(2).subtitle.getText().toString().contains("2"));
+            assertTrue(a.composer.post.getBottom() <= a.composer.getHeight());
+          });
+    }
+  }
+
+  @Test
+  public void captureLightAndDarkComposerWithoutClippedPrimaryAction() {
+    for (boolean dark : new boolean[] {false, true})
+      try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("composer", dark, 1f)) {
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(
+            a -> {
+              int[] root = new int[2], post = new int[2];
+              a.composer.getLocationOnScreen(root);
+              a.composer.post.getLocationOnScreen(post);
+              assertTrue(post[1] >= root[1]);
+              assertTrue(post[1] + a.composer.post.getHeight() <= root[1] + a.composer.getHeight());
+              assertEquals(View.VISIBLE, a.composer.post.getVisibility());
+              assertTrue(a.composer.destinations.get(0).getWidth() > 0);
+              screenshot(a, dark ? "composer-dark" : "composer-light");
+            });
+      }
+  }
+
+  @Test
+  public void contactsShowAvatarRowsAndIntegratedSearchInBothThemes() {
+    for (boolean dark : new boolean[] {false, true})
+      try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("contacts", dark, 1f)) {
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(
+            a -> {
+              assertEquals(8, a.contacts.list.getAdapter().getCount());
+              assertTrue(a.contacts.searchAction.getWidth() > 0);
+              assertEquals("8", a.contacts.count.getText().toString());
+              assertTrue(a.contacts.list.getChildCount() > 0);
+              screenshot(a, dark ? "contacts-dark" : "contacts-light");
+            });
+      }
+  }
+
+  @Test
+  public void largerTextKeepsAllDestinationsReachableAndPostVisible() {
+    try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("composer", true, 1.4f)) {
+      InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+      scenario.onActivity(
+          a -> {
+            assertEquals(1.4f, a.composer.getResources().getConfiguration().fontScale, .01f);
+            assertTrue(a.composer.destinations.get(0).getWidth() > 0);
+            assertTrue(a.composer.destinations.get(2).getRight() <= a.composer.getWidth());
+            assertTrue(
+                a.composer.post.getHeight() >= 40 * a.getResources().getDisplayMetrics().density);
+            screenshot(a, "composer-large-text");
+          });
+    }
+  }
+}

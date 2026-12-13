@@ -42,3 +42,22 @@ messages, scheduled messages, Story Queue and X Drafts before composing again. S
 retain their media to avoid breaking pending native uploads. They can be cleared explicitly after
 confirming that native uploads and scheduled posts have finished. No live customer/group posts are used
 for automated testing.
+
+## Native visual design (13.2.21)
+
+The approved compact layout now uses shared native view classes, not default Android form buttons.
+`ComposerSurface` owns the editor card, media tile, inline formatting toolbar, three destination
+cards, My Story/X switch rows, and fixed posting dock. Saved drafts are accessed from the action-bar
+folder. A bounded background thumbnail decode previews the chosen attachment without loading a
+full-resolution photo into the UI thread. Post/save/schedule still call the existing guarded flow.
+
+`ContactListSurface` provides a rounded integrated search field and a recycled ListView of avatar
+rows. Production binds real Telegram photos through BackupImageView with an explicit account;
+names and handles/last-seen text have separate typography. Numeric IDs remain searchable and are
+shown as secondary context only during numeric search. Blank New Chat search lists actual contacts;
+search also includes known non-contact user dialogs. Group/channel multi-selection uses the same
+rows with compact circular selection indicators and a prominent selected-count confirmation.
+
+The Android harness loads these exact production layout classes with offline example identities.
+It verifies action routing, selection feedback, light/dark appearance, larger text, and primary-action
+bounds, and exports native rendered previews in the UI-check artifact. It does not make test posts.

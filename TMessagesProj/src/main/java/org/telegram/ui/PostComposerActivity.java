@@ -12,6 +12,8 @@ import org.telegram.tgnet.*;
 import org.telegram.ui.ActionBar.*;
 import org.telegram.ui.Components.ComposerDraftStore;
 import org.telegram.ui.Components.EditTextCaption;
+import org.telegram.ui.Components.composer.ComposerSurface;
+import org.telegram.ui.Components.composer.MessagingUi;
 import org.telegram.ui.Stories.recorder.StoryEntry;
 
 /** One explicit submission, optional story, and independent normal-message destinations. */
@@ -22,15 +24,16 @@ public class PostComposerActivity extends BaseFragment {
   private long owner;
   private boolean busy, submitted, discarded;
   private EditTextCaption caption;
-  private CheckBox myStory, xPost;
-  private Spinner audience;
-  private Button mediaButton, scheduleButton;
+  private android.widget.Switch myStory, xPost;
+  private ComposerSurface.AudienceChoice audience;
+  private TextView mediaButton, scheduleButton;
+  private ComposerSurface surface;
+  private String previewKey;
   private TextView status;
   private Properties record = new Properties();
   private SendMessagesHelper.SendingMediaInfo media;
   private int scheduledAt;
   private final ArrayList<LinkedHashSet<Long>> targets = new ArrayList<>();
-  private final ArrayList<Button> targetButtons = new ArrayList<>();
 
   public PostComposerActivity() {
     for (int i = 0; i < 3; i++) targets.add(new LinkedHashSet<>());
@@ -53,56 +56,35 @@ public class PostComposerActivity extends BaseFragment {
     return AndroidUtilities.dp(n);
   }
 
-  private Button button(Context c, LinearLayout parent, String text, Runnable action) {
-    Button b = new Button(c);
-    b.setText(text);
-    b.setAllCaps(false);
-    b.setTextSize(15);
-    parent.addView(b, new LinearLayout.LayoutParams(-1, dp(48)));
-    b.setOnClickListener(
-        v -> {
-          if (owns() && !busy) action.run();
-        });
-    return b;
-  }
-
-  private TextView label(Context c, LinearLayout parent, String text) {
-    TextView t = new TextView(c);
-    t.setText(text);
-    t.setTextSize(16);
-    t.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-    t.setPadding(0, dp(8), 0, dp(4));
-    parent.addView(t);
-    return t;
+  private MessagingUi.Colors palette() {
+    return new MessagingUi.Colors(
+        getThemedColor(Theme.key_windowBackgroundGray),
+        getThemedColor(Theme.key_windowBackgroundWhite),
+        getThemedColor(Theme.key_windowBackgroundWhiteBlackText),
+        getThemedColor(Theme.key_windowBackgroundWhiteGrayText),
+        getThemedColor(Theme.key_divider),
+        getThemedColor(Theme.key_windowBackgroundGray),
+        getThemedColor(Theme.key_windowBackgroundWhiteBlueText));
   }
 
   @Override
   public View createView(Context c) {
     actionBar.setTitle("Composer");
     actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+    actionBar.createMenu().addItem(1, R.drawable.msg_folders).setContentDescription("Saved drafts");
     actionBar.setActionBarMenuOnItemClick(
         new ActionBar.ActionBarMenuOnItemClick() {
           @Override
           public void onItemClick(int id) {
             if (id == -1) onBackPressed(true);
+            else if (id == 1 && !busy && owns()) drafts();
           }
         });
-    ScrollView scroll = new ScrollView(c);
-    scroll.setFillViewport(true);
-    scroll.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
-    LinearLayout box = new LinearLayout(c);
-    box.setOrientation(1);
-    box.setGravity(Gravity.CENTER_VERTICAL);
-    box.setPadding(dp(16), dp(12), dp(16), dp(20));
-    scroll.addView(box, new ScrollView.LayoutParams(-1, -1));
-    fragmentView = scroll;
-    mediaButton = button(c, box, "Media · Choose photo or video", this::pickMedia);
-    label(c, box, "Caption");
     caption = new EditTextCaption(c, getResourceProvider());
     caption.setTextSize(17);
-    caption.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-    caption.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
-    caption.setHint("Write a caption or message…");
+    caption.setTextColor(palette().text);
+    caption.setHintTextColor(palette().muted);
+    caption.setHint("Write a caption…");
     caption.setGravity(Gravity.TOP);
     caption.setMinLines(3);
     caption.setMaxLines(8);
@@ -110,96 +92,173 @@ public class PostComposerActivity extends BaseFragment {
         android.text.InputType.TYPE_CLASS_TEXT
             | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
             | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-    box.addView(caption, new LinearLayout.LayoutParams(-1, -2));
-    HorizontalScrollView formatScroll = new HorizontalScrollView(c);
-    formatScroll.setHorizontalScrollBarEnabled(false);
-    LinearLayout formats = new LinearLayout(c);
-    formatScroll.addView(formats);
-    box.addView(formatScroll, new LinearLayout.LayoutParams(-1, dp(44)));
-    String[] names = {"Format ▾", "• Bullets", "1. Numbered", "Link"};
-    for (int i = 0; i < names.length; i++) {
-      final int n = i;
-      Button b = new Button(c);
-      b.setText(names[i]);
-      b.setAllCaps(false);
-      b.setTextSize(13);
-      formats.addView(b, new LinearLayout.LayoutParams(-2, -1));
-      b.setOnClickListener(
-          v -> {
-            if (!submitted) {
-              if (n == 0) format();
-              else if (n == 1 || n == 2) list(n == 2);
-              else caption.makeSelectedUrl();
-            }
-          });
-    }
-    myStory = new CheckBox(c);
-    myStory.setText("My Story");
-    myStory.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-    box.addView(myStory);
-    audience = new Spinner(c);
-    audience.setAdapter(
-        new ArrayAdapter<>(
+    previewKey = null;
+    surface =
+        new ComposerSurface(
             c,
-            android.R.layout.simple_spinner_dropdown_item,
-            new String[] {
-              "Story audience: My Contacts",
-              "Story audience: Everyone",
-              "Story audience: Close Friends"
-            }));
-    box.addView(audience, new LinearLayout.LayoutParams(-1, dp(44)));
-    audience.setVisibility(View.GONE);
-    myStory.setOnCheckedChangeListener(
-        (b, checked) -> audience.setVisibility(checked ? View.VISIBLE : View.GONE));
-    label(c, box, "Cross Post");
-    String[] types = {"Chat", "Groups", "Channel"};
-    for (int i = 0; i < 3; i++) {
-      final int kind = i;
-      targetButtons.add(
-          button(
-              c,
-              box,
-              types[i] + " · Select destinations",
-              () -> {
-                if (!submitted) {
-                  ComposerTargetsActivity picker =
-                      new ComposerTargetsActivity(
-                          kind,
-                          targets.get(kind),
-                          ids -> {
-                            targets.get(kind).clear();
-                            targets.get(kind).addAll(ids);
-                            updateLabels();
-                          });
-                  picker.setCurrentAccount(currentAccount);
-                  presentFragment(picker);
+            caption,
+            palette(),
+            new ComposerSurface.Actions() {
+              private boolean allowed() {
+                return owns() && !busy && !submitted;
+              }
+
+              public void media() {
+                if (allowed()) pickMedia();
+              }
+
+              public void format(int action) {
+                if (!allowed()) return;
+                switch (action) {
+                  case 0:
+                    caption.makeSelectedBold();
+                    break;
+                  case 1:
+                    caption.makeSelectedItalic();
+                    break;
+                  case 2:
+                    caption.makeSelectedMono();
+                    break;
+                  case 3:
+                    list(false);
+                    break;
+                  case 4:
+                    list(true);
+                    break;
+                  case 5:
+                    caption.makeSelectedUrl();
+                    break;
+                  default:
+                    PostComposerActivity.this.format();
                 }
-              }));
-    }
-    xPost = new CheckBox(c);
-    xPost.setText("X · Prepare draft for manual review and Post");
-    xPost.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-    box.addView(xPost);
-    status = label(c, box, "Choose destinations. My Story is optional.");
-    status.setTextSize(13);
-    button(c, box, "Post Now", () -> confirm(0));
-    scheduleButton = button(c, box, "Schedule ▾", this::chooseSchedule);
-    button(c, box, "Save Draft", () -> save(false));
-    button(c, box, "Saved Drafts", this::drafts);
+              }
+
+              public void destination(int kind) {
+                if (!allowed()) return;
+                ComposerTargetsActivity picker =
+                    new ComposerTargetsActivity(
+                        kind,
+                        targets.get(kind),
+                        ids -> {
+                          targets.get(kind).clear();
+                          targets.get(kind).addAll(ids);
+                          updateLabels();
+                        });
+                picker.setCurrentAccount(currentAccount);
+                presentFragment(picker);
+              }
+
+              public void post() {
+                if (allowed()) confirm(0);
+              }
+
+              public void schedule() {
+                if (allowed()) chooseSchedule();
+              }
+
+              public void save() {
+                if (allowed()) PostComposerActivity.this.save(false);
+              }
+
+              public void audience() {
+                if (!allowed()) return;
+                showDialog(
+                    new AlertDialog.Builder(getContext())
+                        .setTitle("Story audience")
+                        .setItems(
+                            new String[] {"My Contacts", "Everyone", "Close Friends"},
+                            (dialog, which) -> audience.setSelection(which))
+                        .create());
+              }
+            });
+    myStory = surface.myStory;
+    xPost = surface.xPost;
+    audience = surface.audience;
+    mediaButton = surface.mediaTitle;
+    scheduleButton = surface.schedule;
+    status = surface.status;
+    myStory.setOnCheckedChangeListener(
+        (button, checked) -> {
+          audience.setAlpha(checked ? 1f : .65f);
+        });
+    audience.setAlpha(myStory.isChecked() ? 1f : .65f);
+    fragmentView = surface;
     updateLabels();
     if (draftId != null) load(draftId);
-    return scroll;
+    return surface;
   }
 
   private void updateLabels() {
-    String[] names = {"Chat", "Groups", "Channel"};
-    for (int i = 0; i < targetButtons.size(); i++)
-      targetButtons.get(i).setText(names[i] + " · " + targets.get(i).size() + " selected");
-    if (mediaButton != null)
-      mediaButton.setText(
-          media == null
-              ? "Media · Choose photo or video"
-              : (media.isVideo ? "Video" : "Photo") + " · Tap to replace or remove");
+    if (surface == null) return;
+    for (int i = 0; i < 3; i++) surface.setDestinationCount(i, targets.get(i).size());
+    mediaButton.setText(
+        media == null ? "Add photo or video" : media.isVideo ? "Video attached" : "Photo attached");
+    surface.mediaSubtitle.setText(media == null ? "One attachment" : "Tap to replace or remove");
+    if (media == null) {
+      previewKey = null;
+      surface.setAttachmentPreview(null);
+      return;
+    }
+    String key = media.path + ":" + new File(media.path).lastModified();
+    if (key.equals(previewKey)) return;
+    previewKey = key;
+    final String path = media.path;
+    final boolean video = media.isVideo;
+    final ComposerSurface current = surface;
+    Utilities.globalQueue.postRunnable(
+        () -> {
+          android.graphics.Bitmap bitmap = null;
+          try {
+            if (video)
+              bitmap =
+                  android.media.ThumbnailUtils.createVideoThumbnail(
+                      path, android.provider.MediaStore.Images.Thumbnails.MINI_KIND);
+            else {
+              android.graphics.BitmapFactory.Options options =
+                  new android.graphics.BitmapFactory.Options();
+              options.inJustDecodeBounds = true;
+              android.graphics.BitmapFactory.decodeFile(path, options);
+              options.inSampleSize = 1;
+              while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 768)
+                options.inSampleSize *= 2;
+              options.inJustDecodeBounds = false;
+              bitmap = android.graphics.BitmapFactory.decodeFile(path, options);
+              if (bitmap != null) {
+                android.util.Pair<Integer, Integer> rotation =
+                    AndroidUtilities.getImageOrientation(path);
+                if (rotation.first != 0 || rotation.second != 0) {
+                  android.graphics.Matrix matrix = new android.graphics.Matrix();
+                  matrix.postScale(rotation.second == 1 ? -1 : 1, rotation.second == 2 ? -1 : 1);
+                  matrix.postRotate(rotation.first);
+                  android.graphics.Bitmap corrected =
+                      android.graphics.Bitmap.createBitmap(
+                          bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+                  if (corrected != bitmap) bitmap.recycle();
+                  bitmap = corrected;
+                }
+              }
+            }
+          } catch (Exception error) {
+            FileLog.e(error);
+          }
+          final android.graphics.Bitmap image = bitmap;
+          AndroidUtilities.runOnUIThread(
+              () -> {
+                if (owns() && surface == current && key.equals(previewKey))
+                  current.setAttachmentPreview(image);
+                else if (image != null) image.recycle();
+              });
+        });
+  }
+
+  @Override
+  public void onResume() {
+    super.onResume();
+    if (surface != null) {
+      surface.setColors(palette());
+      caption.setTextColor(palette().text);
+      caption.setHintTextColor(palette().muted);
+    }
   }
 
   private void format() {
@@ -379,7 +438,7 @@ public class PostComposerActivity extends BaseFragment {
                     media.coverPath = cover;
                     media.canDeleteAfter = false;
                     updateLabels();
-                    status.setText("Media ready. Save Draft to keep caption and destinations.");
+                    status.setText("");
                     save(true);
                   });
             } catch (Exception e) {
