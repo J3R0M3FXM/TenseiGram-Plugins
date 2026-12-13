@@ -210,15 +210,20 @@ public final class TenseiStoryScheduler {
             dialog.show();
         }
     }
-    public static void enqueueComposer(Activity activity, int account, StoryEntry entry, CharSequence caption, long when, Runnable saved) {
+    public static void enqueueComposer(Activity activity, int account, StoryEntry entry, CharSequence caption, long when, Runnable saved, Runnable failed) {
         if (!supports(entry) || !TenseiStoryQueuePolicy.validTime(when, System.currentTimeMillis())) {
             alert(activity, "Choose supported media and a future story publication time.");
+            failed.run();
             return;
         }
-        enqueue(activity, account, entry, caption, when, new ArrayList<>(), saved);
+        enqueue(activity, account, entry, caption, when, new ArrayList<>(), saved, failed);
     }
     private static void enqueue(Activity a, int account, StoryEntry original, CharSequence caption, long when,
                                 ArrayList<Long> crossPostTargets, Runnable saved) {
+        enqueue(a, account, original, caption, when, crossPostTargets, saved, () -> {});
+    }
+    private static void enqueue(Activity a, int account, StoryEntry original, CharSequence caption, long when,
+                                ArrayList<Long> crossPostTargets, Runnable saved, Runnable failed) {
         // Freeze serializable fields on UI thread without StoryEntry.copy(), which can copy a large file synchronously.
         CharSequence old = original.caption;
         original.caption = caption;
@@ -227,7 +232,7 @@ public final class TenseiStoryScheduler {
         long owner = UserConfig.getInstance(account).getClientUserId();
         ArrayList<Long> targets = crossPostTargets == null ? new ArrayList<>() : new ArrayList<>(crossPostTargets);
         long target = original.tenseiCrossPost || original.peer == null || original.peer instanceof TLRPC.TL_inputPeerSelf ? owner : DialogObject.getPeerDialogId(original.peer);
-        if (owner == 0) { alert(a, "Sign in before scheduling."); return; }
+        if (owner == 0) { alert(a, "Sign in before scheduling."); failed.run(); return; }
         boolean screenshots = original.allowScreenshots, pinned = original.pinned;
         String albums = original.albums == null ? "" : TextUtils.join(",", original.albums);
         AlertDialog progress = new AlertDialog(a, AlertDialog.ALERT_TYPE_SPINNER);
@@ -273,7 +278,7 @@ public final class TenseiStoryScheduler {
             } catch (Exception ex) {
                 if (id != 0) { scheduler().cancel(id); remove(folder(id)); }
                 final String message = ex instanceof IOException ? ex.getMessage() : "Could not save this story. The editor has been kept open.";
-                AndroidUtilities.runOnUIThread(() -> { progress.dismiss(); alert(a, message); });
+                AndroidUtilities.runOnUIThread(() -> { progress.dismiss(); alert(a, message); failed.run(); });
             }
         });
     }

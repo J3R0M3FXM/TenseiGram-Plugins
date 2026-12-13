@@ -854,6 +854,9 @@ public class PostComposerActivity extends BaseFragment {
   private void submitReady(int date, LinkedHashSet<Long> destinations, StoryEntry story) {
     if (busy || submitted || !owns()) return;
     try {
+      if (date > 0 && date * 1000L < System.currentTimeMillis() + 60000)
+        throw new IOException(
+            "The selected time is too close or has passed. Choose a new schedule before posting.");
       freeze();
       record.setProperty("state", "submitted — check native queues");
       record.setProperty("submittedAt", "" + System.currentTimeMillis());
@@ -918,6 +921,12 @@ public class PostComposerActivity extends BaseFragment {
               () -> {
                 busy = false;
                 finishFragment();
+              },
+              () -> {
+                busy = false;
+                status.setText(
+                    "The story could not be scheduled. Chat messages may already be queued; review"
+                        + " their native queues before composing again.");
               });
           return;
         }
