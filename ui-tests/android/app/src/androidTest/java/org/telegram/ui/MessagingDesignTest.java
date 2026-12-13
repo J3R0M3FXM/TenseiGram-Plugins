@@ -131,4 +131,30 @@ public class MessagingDesignTest {
           });
     }
   }
+
+  @Test
+  public void lowerSettingsRemainReachableAboveTheFixedDock() {
+    try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("composer", true, 1.4f)) {
+      InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+      scenario.onActivity(
+          a -> {
+            android.widget.ScrollView scroll = (android.widget.ScrollView) a.composer.getChildAt(0);
+            assertTrue(scroll.canScrollVertically(1));
+            scroll.fullScroll(View.FOCUS_DOWN);
+          });
+      InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+      scenario.onActivity(
+          a -> {
+            int[] toggle = new int[2], schedule = new int[2], root = new int[2];
+            a.composer.xPost.getLocationOnScreen(toggle);
+            a.composer.schedule.getLocationOnScreen(schedule);
+            a.composer.getLocationOnScreen(root);
+            assertTrue(toggle[1] >= root[1]);
+            assertTrue(toggle[1] + a.composer.xPost.getHeight() <= schedule[1]);
+            a.composer.xPost.performClick();
+            assertTrue(a.composer.xPost.isChecked());
+            screenshot(a, "composer-large-text-scrolled");
+          });
+    }
+  }
 }
