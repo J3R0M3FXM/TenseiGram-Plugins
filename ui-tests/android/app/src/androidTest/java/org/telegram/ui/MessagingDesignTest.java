@@ -158,4 +158,24 @@ public class MessagingDesignTest {
           });
     }
   }
+
+  @Test
+  public void xGlyphIncludesBothCrossingDiagonals() {
+    android.content.Context context =
+        InstrumentationRegistry.getInstrumentation().getTargetContext();
+    org.telegram.ui.Components.composer.MessagingUi.Glyph glyph =
+        new org.telegram.ui.Components.composer.MessagingUi.Glyph(
+            context, "x", android.graphics.Color.WHITE, 24);
+    Bitmap bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888);
+    glyph.setBounds(0, 0, 96, 96);
+    glyph.draw(new android.graphics.Canvas(bitmap));
+    for (int[] point : new int[][] {{80, 16}, {16, 80}}) {
+      int ink = 0;
+      for (int y = point[1] - 3; y <= point[1] + 3; y++)
+        for (int x = point[0] - 3; x <= point[0] + 3; x++)
+          if (android.graphics.Color.alpha(bitmap.getPixel(x, y)) > 0) ink++;
+      assertTrue("X must include both diagonals", ink > 4);
+    }
+    bitmap.recycle();
+  }
 }

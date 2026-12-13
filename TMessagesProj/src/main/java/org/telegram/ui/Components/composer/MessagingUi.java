@@ -170,7 +170,8 @@ public final class MessagingUi {
           path(canvas, 12, 8, 12, 16);
           break;
         case "x":
-          path(canvas, 4, 3, 19, 21, 15, 21, 3, 3, 7, 3, 21, 21);
+          path(canvas, 3, 3, 7, 3, 21, 21, 17, 21, 3, 3);
+          path(canvas, 21, 3, 3, 21);
           break;
         case "link":
           canvas.rotate(-38, 12, 12);
