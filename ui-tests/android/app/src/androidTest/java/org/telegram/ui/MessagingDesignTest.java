@@ -74,6 +74,14 @@ public class MessagingDesignTest {
                       .getText()
                       .toString());
               assertTrue(a.schedulePicker.hour.getSelectedView().getHeight() > 0);
+              for (android.widget.Spinner spinner :
+                  new android.widget.Spinner[] {a.schedulePicker.hour, a.schedulePicker.minute}) {
+                android.widget.TextView value = (android.widget.TextView) spinner.getSelectedView();
+                assertTrue(
+                    "Selected time must fit its visible drawing area",
+                    value.getWidth() - value.getTotalPaddingLeft() - value.getTotalPaddingRight()
+                        >= value.getPaint().measureText(value.getText().toString()));
+              }
               assertTrue(a.schedulePicker.zoneLabel.getText().toString().contains("Asia/Manila"));
               java.util.Calendar selected =
                   java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Manila"));

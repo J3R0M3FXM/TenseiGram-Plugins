@@ -73,6 +73,7 @@ public final class ComposerScheduleView extends LinearLayout {
     column.addView(label);
     Spinner spinner = new Spinner(c, Spinner.MODE_DROPDOWN);
     spinner.setContentDescription(title);
+    spinner.setPadding(0, 0, 0, 0);
     spinner.setBackground(shape(c, colors.field, colors.line, 10));
     spinner.setPopupBackgroundDrawable(shape(c, colors.surface, colors.line, 10));
     spinner.setAdapter(
