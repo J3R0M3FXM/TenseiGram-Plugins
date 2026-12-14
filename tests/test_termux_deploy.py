@@ -196,3 +196,25 @@ class SourceReviewTest(unittest.TestCase):
             with patch.object(a,'run',side_effect=run),patch.object(a.subprocess,'run',side_effect=upload):agent.review_source();agent.review_source()
             self.assertEqual(len(uploads),1);self.assertEqual(a.base64.b64decode(uploads[0]['content']),b'export const title="Invoice";')
             self.assertEqual(list(reported[0]['files']),[name]);self.assertEqual(reported[0]['baseCommit'],a.head(agent.checkout))
+
+class FrontendInventoryTest(unittest.TestCase):
+    def test_inventory_excludes_api_hidden_and_backend_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,_,_,_=TermuxDeployTest().fixture(tmp)
+            for name in ['app/api/private.ts','app/.private.ts','lib/view.ts','tgcloud/lib/auth.js','index.html']:
+                p=agent.sandbox/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text('fixture')
+            a.run(['git','add','.'],agent.sandbox);a.run(['git','commit','-m','inputs'],agent.sandbox)
+            a.run(['git','merge','--ff-only',a.head(agent.sandbox)],agent.checkout)
+            original=a.run;uploads=[];reports=[]
+            def run(args,cwd=None,check=True):
+                if args[:2]==['gh','api']:return subprocess.CompletedProcess(args,0,json.dumps({'value':json.dumps({'nonce':'inventory123','paths':['index.html'],'frontendInventory':True})}).encode(),b'')
+                if args[:2]==['gh','variable']:reports.append(json.loads(args[-1]));return subprocess.CompletedProcess(args,0,b'',b'')
+                return original(args,cwd,check)
+            original_subprocess=subprocess.run
+            def upload(args,**kwargs):
+                if args[:2]==['gh','api']:
+                    uploads.append(a.base64.b64decode(json.loads(kwargs['input'])['content']));return subprocess.CompletedProcess(args,0,json.dumps({'sha':'c'*40}).encode(),b'')
+                return original_subprocess(args,**kwargs)
+            with patch.object(a,'run',side_effect=run),patch.object(a.subprocess,'run',side_effect=upload):agent.review_source()
+            inventory=json.loads(uploads[-1]);self.assertEqual(set(inventory),{'app/view.ts','lib/view.ts','index.html'})
+            self.assertEqual(reports[-1]['frontendInventory']['files'],3)

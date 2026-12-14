@@ -204,6 +204,7 @@ class Agent:
           'tgcloud/endpoints/manageProducts.js','tgcloud/lib/pos-pricing.js',
           'app/components/cart-context.tsx','app/page.tsx','lib/catalog-revision.ts',
           'lib/pos-recipient.ts','tgcloud/lib/product-price-update.js','scripts/validate-miniapp.mjs',
+          'index.html','vite.config.ts','package.json','package-lock.json','tsconfig.miniapp.json','postcss.config.mjs',
         }
         response=run(['gh','api',f'repos/{REPO}/actions/variables/PRIME_TERMUX_SOURCE_REQUEST'],check=False)
         if response.returncode or not response.stdout.strip():return
@@ -226,7 +227,25 @@ class Agent:
             sha=json.loads(result.stdout).get('sha','')
             if not re.fullmatch('[a-f0-9]{40}',sha):raise Blocked('Invalid source review blob')
             files[name]={'blob':sha,'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)}
-        report={'nonce':nonce,'baseCommit':head(self.checkout),'tree':tree(self.checkout),'time':int(time.time()),'files':files}
+        inventory=None
+        if request.get('frontendInventory') is True:
+            # Hashes of tracked build inputs only. No environment, CLI state, runtime
+            # data or backend/auth source is included in this metadata snapshot.
+            entries={}
+            names=text(['git','ls-tree','-r','--name-only','HEAD','--','app','lib','public','src','scripts',*sorted(ROOT_FILES)],self.checkout).splitlines()
+            for name in names:
+                if name.startswith('app/api/') or any(part.startswith('.') for part in PurePosixPath(name).parts):continue
+                source_path(name)
+                data=run(['git','show','HEAD:'+name],self.checkout).stdout
+                entries[name]={'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)}
+            data=json.dumps(entries,sort_keys=True).encode()
+            if len(data)>1024*1024:raise Blocked('Frontend inventory exceeds limit')
+            result=subprocess.run(['gh','api','--method','POST',f'repos/{REPO}/git/blobs','--input','-'],input=json.dumps({'content':base64.b64encode(data).decode(),'encoding':'base64'}).encode(),capture_output=True,timeout=60)
+            if result.returncode:raise Blocked('Could not export frontend inventory')
+            sha=json.loads(result.stdout).get('sha','')
+            if not re.fullmatch('[a-f0-9]{40}',sha):raise Blocked('Invalid inventory blob')
+            inventory={'blob':sha,'sha256':hashlib.sha256(data).hexdigest(),'files':len(entries)}
+        report={'nonce':nonce,'baseCommit':head(self.checkout),'tree':tree(self.checkout),'time':int(time.time()),'files':files,'frontendInventory':inventory}
         result=run(['gh','variable','set','PRIME_TERMUX_SOURCE_RESPONSE','--repo',REPO,'--body',json.dumps(report)],check=False)
         if result.returncode:raise Blocked('Could not report scoped source review')
         save(receipt,report)
