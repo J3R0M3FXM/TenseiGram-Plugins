@@ -171,3 +171,28 @@ class EqualizerRemovalTest(unittest.TestCase):
             self.assertEqual(a.head(root),head)
 
 if __name__=='__main__':unittest.main()
+
+class SourceReviewTest(unittest.TestCase):
+    def test_private_paths_are_rejected_and_only_requested_tracked_source_is_exported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,_,_,_=TermuxDeployTest().fixture(tmp)
+            forbidden={'nonce':'review123','paths':['tgcloud/lib/auth.js']}
+            with patch.object(a,'run',return_value=subprocess.CompletedProcess([],0,json.dumps({'value':json.dumps(forbidden)}).encode(),b'')):
+                with self.assertRaises(a.Blocked):agent.review_source()
+            name='lib/pos-invoice-image.ts';(agent.sandbox/'lib').mkdir();(agent.sandbox/name).write_text('export const title="Invoice";')
+            subprocess.run(['git','add',name],cwd=agent.sandbox,check=True,capture_output=True)
+            subprocess.run(['git','commit','-m','invoice source'],cwd=agent.sandbox,check=True,capture_output=True)
+            subprocess.run(['git','merge','--ff-only',str(a.head(agent.sandbox))],cwd=agent.checkout,check=True,capture_output=True)
+            original=a.run;reported=[]
+            def run(args,cwd=None,check=True):
+                if args[:2]==['gh','api']:return subprocess.CompletedProcess(args,0,json.dumps({'value':json.dumps({'nonce':'review123','paths':[name]})}).encode(),b'')
+                if args[:2]==['gh','variable']:reported.append(json.loads(args[-1]));return subprocess.CompletedProcess(args,0,b'',b'')
+                return original(args,cwd,check)
+            original_subprocess=subprocess.run;uploads=[]
+            def upload(args,**kwargs):
+                if args[:2]==['gh','api']:
+                    uploads.append(json.loads(kwargs['input']));return subprocess.CompletedProcess(args,0,json.dumps({'sha':'c'*40}).encode(),b'')
+                return original_subprocess(args,**kwargs)
+            with patch.object(a,'run',side_effect=run),patch.object(a.subprocess,'run',side_effect=upload):agent.review_source();agent.review_source()
+            self.assertEqual(len(uploads),1);self.assertEqual(a.base64.b64decode(uploads[0]['content']),b'export const title="Invoice";')
+            self.assertEqual(list(reported[0]['files']),[name]);self.assertEqual(reported[0]['baseCommit'],a.head(agent.checkout))
