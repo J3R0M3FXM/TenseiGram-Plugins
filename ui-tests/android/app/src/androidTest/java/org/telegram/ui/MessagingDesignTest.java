@@ -57,12 +57,44 @@ public class MessagingDesignTest {
   }
 
   @Test
+  public void selectedScheduleTimeIsReadableAndKeepsManilaTime() {
+    for (boolean dark : new boolean[] {false, true})
+      try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("schedule", dark, 1.4f)) {
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(
+            a -> {
+              assertEquals(
+                  "23",
+                  ((android.widget.TextView) a.schedulePicker.hour.getSelectedView())
+                      .getText()
+                      .toString());
+              assertEquals(
+                  "30",
+                  ((android.widget.TextView) a.schedulePicker.minute.getSelectedView())
+                      .getText()
+                      .toString());
+              assertTrue(a.schedulePicker.hour.getSelectedView().getHeight() > 0);
+              assertTrue(a.schedulePicker.zoneLabel.getText().toString().contains("Asia/Manila"));
+              java.util.Calendar selected =
+                  java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Manila"));
+              selected.setTimeInMillis(a.schedulePicker.selectedTime());
+              assertEquals(23, selected.get(java.util.Calendar.HOUR_OF_DAY));
+              assertEquals(30, selected.get(java.util.Calendar.MINUTE));
+              screenshot(a, dark ? "schedule-dark" : "schedule-light");
+            });
+      }
+  }
+
+  @Test
   public void composerActionsAndSelectionsUseActualProductionSurface() {
     try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("composer", false, 1f)) {
       InstrumentationRegistry.getInstrumentation().waitForIdleSync();
       scenario.onActivity(
           a -> {
-            assertTrue(a.composer.post.getWidth() > a.composer.getWidth() * .8);
+            assertTrue(a.composer.post.getWidth() > a.composer.getWidth() * .25);
+            assertEquals(a.composer.post.getTop(), a.composer.schedule.getTop());
+            assertEquals(a.composer.schedule.getTop(), a.composer.save.getTop());
+            assertTrue(Math.abs(a.composer.post.getWidth() - a.composer.save.getWidth()) <= 2);
             assertTrue(a.composer.myStory.isChecked());
             assertFalse(a.composer.xPost.isChecked());
             a.composer.post.performClick();

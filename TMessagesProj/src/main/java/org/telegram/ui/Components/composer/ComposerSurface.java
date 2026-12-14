@@ -162,28 +162,27 @@ public final class ComposerSurface extends FrameLayout {
     dock.setOrientation(1);
     dock.setPadding(dp(c, 12), dp(c, 8), dp(c, 12), dp(c, 12));
     addView(dock, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-    LinearLayout secondary = new LinearLayout(c);
-    secondary.setGravity(Gravity.CENTER_VERTICAL);
-    dock.addView(secondary, new LinearLayout.LayoutParams(-1, -2));
-    secondary.setMinimumHeight(dp(c, 44));
-    schedule = action(c, "Schedule", "clock", palette, false);
-    schedule.setTextSize(14);
-    secondary.addView(schedule, new LinearLayout.LayoutParams(-2, -2));
-    schedule.setOnClickListener(v -> actions.schedule());
-    Space space = new Space(c);
-    secondary.addView(space, new LinearLayout.LayoutParams(0, 1, 1));
-    save = text(c, "Save draft", 14, true);
-    save.setGravity(Gravity.CENTER);
-    save.setMinWidth(dp(c, 88));
-    save.setPadding(dp(c, 8), 0, dp(c, 8), 0);
-    secondary.addView(save, new LinearLayout.LayoutParams(-2, dp(c, 48)));
-    save.setOnClickListener(v -> actions.save());
-    save.setFocusable(true);
-    post = action(c, "Post now", "send", palette, true);
-    LinearLayout.LayoutParams postParams = new LinearLayout.LayoutParams(-1, -2);
-    postParams.topMargin = dp(c, 8);
-    dock.addView(post, postParams);
+    LinearLayout actionsRow = new LinearLayout(c);
+    actionsRow.setGravity(Gravity.CENTER_VERTICAL);
+    actionsRow.setBaselineAligned(false);
+    dock.addView(actionsRow, new LinearLayout.LayoutParams(-1, -2));
+    post = action(c, "Post now", null, palette, true);
+    schedule = action(c, "Schedule", null, palette, false);
+    save = action(c, "Save draft", null, palette, false);
+    TextView[] buttons = {post, schedule, save};
+    for (int i = 0; i < buttons.length; i++) {
+      TextView button = buttons[i];
+      button.setTextSize(14);
+      button.setSingleLine();
+      button.setEllipsize(android.text.TextUtils.TruncateAt.END);
+      button.setPadding(dp(c, 5), dp(c, 8), dp(c, 5), dp(c, 8));
+      LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
+      if (i > 0) p.leftMargin = dp(c, 6);
+      actionsRow.addView(button, p);
+    }
     post.setOnClickListener(v -> actions.post());
+    schedule.setOnClickListener(v -> actions.schedule());
+    save.setOnClickListener(v -> actions.save());
     dock.addOnLayoutChangeListener(
         (v, l, t, r, b, ol, ot, or, ob) -> {
           int height = b - t;
@@ -264,9 +263,9 @@ public final class ComposerSurface extends FrameLayout {
     }
     for (Destination d : destinations) d.refresh(p);
     save.setTextColor(p.blue);
-    save.setBackground(ripple(c, Color.TRANSPARENT, 0, 10, p.blue));
+    save.setBackground(ripple(c, p.surface, p.line, 12, p.blue));
     schedule.setTextColor(p.text);
-    setActionText(schedule, "Schedule", "clock", p.text);
+    schedule.setText("Schedule");
     schedule.setBackground(ripple(c, p.surface, p.line, 12, p.blue));
     post.setBackground(ripple(c, p.blue, 0, 14, p.blue));
   }
@@ -290,7 +289,13 @@ public final class ComposerSurface extends FrameLayout {
 
   public static final class AudienceChoice extends TextView {
     private int selection;
-    private final String[] values = {"Contacts", "Everyone", "Close Friends"};
+    private final String[] values = {"Contacts", "Everyone", "Close Friends", "Everyone Except"};
+    private int excludedCount;
+
+    public void setExcludedCount(int count) {
+      excludedCount = count;
+      setSelection(selection);
+    }
 
     AudienceChoice(Context c) {
       super(c);
@@ -310,8 +315,8 @@ public final class ComposerSurface extends FrameLayout {
     }
 
     public void setSelection(int i) {
-      selection = Math.max(0, Math.min(2, i));
-      setText(values[selection] + "  ›");
+      selection = Math.max(0, Math.min(3, i));
+      setText(values[selection] + (selection == 3 ? " (" + excludedCount + ")" : "") + "  ›");
       setContentDescription("Story audience: " + values[selection] + ". Change audience");
     }
   }

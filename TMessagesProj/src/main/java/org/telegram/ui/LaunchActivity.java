@@ -6862,6 +6862,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onDestroy() {
+        PrimeServiceActivity.clearActivitySessions(this);
         isActive = false;
         activeInstanceCount--;
         unregisterReceiver(batteryReceiver);
@@ -6975,6 +6976,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         com.exteragram.messenger.plugins.PluginsController.getInstance().onAppEvent("app_resume");
         super.onResume();
         isResumed = true;
+        org.telegram.messenger.TenseiStoryScheduler.onAppForeground();
         pipActivityHandler.onResume();
         if (onResumeStaticCallback != null) {
             onResumeStaticCallback.run();
@@ -7169,6 +7171,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @SuppressWarnings("unchecked")
     public void didReceivedNotification(int id, final int account, Object... args) {
         if (id == NotificationCenter.appDidLogout) {
+            PrimeServiceActivity.clearAccountSessions(account);
             switchToAvailableAccountOrLogout();
         } else if (id == NotificationCenter.openBoostForUsersDialog) {
             long dialogId = (long) args[0];

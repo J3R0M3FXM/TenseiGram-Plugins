@@ -30,6 +30,12 @@ public class ComposerTargetsActivity extends BaseFragment
   private final ArrayList<Long> visibleIds = new ArrayList<>();
   private EditText search;
   private long owner;
+  private String selectionTitle;
+
+  public ComposerTargetsActivity setSelectionTitle(String title) {
+    selectionTitle = title;
+    return this;
+  }
 
   public ComposerTargetsActivity(int kind, Collection<Long> ids, Selection callback) {
     this.kind = kind;
@@ -73,9 +79,11 @@ public class ComposerTargetsActivity extends BaseFragment
   @Override
   public View createView(Context c) {
     actionBar.setTitle(
-        newChat
-            ? "New Chat"
-            : kind == 0 ? "Select Chats" : kind == 1 ? "Select Groups" : "Select Channels");
+        selectionTitle != null
+            ? selectionTitle
+            : newChat
+                ? "New Chat"
+                : kind == 0 ? "Select Chats" : kind == 1 ? "Select Groups" : "Select Channels");
     actionBar.setBackButtonImage(R.drawable.ic_ab_back);
     actionBar.setActionBarMenuOnItemClick(
         new ActionBar.ActionBarMenuOnItemClick() {

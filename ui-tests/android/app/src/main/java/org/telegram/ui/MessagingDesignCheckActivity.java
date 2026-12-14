@@ -14,6 +14,7 @@ import org.telegram.ui.Components.composer.*;
 /** Offline fixtures for the actual production surfaces. No account login or network posting. */
 public class MessagingDesignCheckActivity extends Activity {
   public ComposerSurface composer;
+  public ComposerScheduleView schedulePicker;
   public ContactListSurface contacts;
   public EditText editor;
   public int posted, saved, scheduled, media, formatting;
@@ -52,6 +53,16 @@ public class MessagingDesignCheckActivity extends Activity {
     setContentView(root);
     String mode = getIntent().getStringExtra("screen");
     boolean chat = "contacts".equals(mode);
+    if ("schedule".equals(mode)) {
+      java.util.TimeZone zone = java.util.TimeZone.getTimeZone("Asia/Manila");
+      java.util.Calendar initial = java.util.Calendar.getInstance(zone);
+      initial.set(java.util.Calendar.HOUR_OF_DAY, 23);
+      initial.set(java.util.Calendar.MINUTE, 30);
+      schedulePicker = new ComposerScheduleView(this, p, initial.getTimeInMillis(), zone);
+      root.addView(schedulePicker, new LinearLayout.LayoutParams(-1, -2));
+      return;
+    }
+
     LinearLayout header = new LinearLayout(this);
     header.setGravity(Gravity.CENTER_VERTICAL);
     header.setPadding(dp(this, 12), 0, dp(this, 16), 0);

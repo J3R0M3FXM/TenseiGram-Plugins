@@ -12,6 +12,7 @@ import org.telegram.tgnet.*;
 import org.telegram.ui.ActionBar.*;
 import org.telegram.ui.Components.ComposerDraftStore;
 import org.telegram.ui.Components.EditTextCaption;
+import org.telegram.ui.Components.composer.ComposerScheduleView;
 import org.telegram.ui.Components.composer.ComposerSurface;
 import org.telegram.ui.Components.composer.MessagingUi;
 import org.telegram.ui.Stories.recorder.StoryEntry;
@@ -33,6 +34,8 @@ public class PostComposerActivity extends BaseFragment {
   private Properties record = new Properties();
   private SendMessagesHelper.SendingMediaInfo media;
   private int scheduledAt;
+  private final LinkedHashSet<Long> storyExcluded = new LinkedHashSet<>();
+  private String scheduleZone = TimeZone.getDefault().getID();
   private final ArrayList<LinkedHashSet<Long>> targets = new ArrayList<>();
 
   public PostComposerActivity() {
@@ -77,7 +80,19 @@ public class PostComposerActivity extends BaseFragment {
           @Override
           public void onItemClick(int id) {
             if (id == -1) onBackPressed(true);
-            else if (id == 1 && !busy && owns()) drafts();
+            else if (id == 1 && !busy && owns())
+              showDialog(
+                  new AlertDialog.Builder(getContext())
+                      .setTitle("Posts and drafts")
+                      .setItems(
+                          new String[] {"Saved drafts", "Scheduled stories", "Publication history"},
+                          (dialog, which) -> {
+                            if (which == 0) drafts();
+                            else if (which == 1)
+                              TenseiStoryScheduler.showQueue(getParentActivity());
+                            else TenseiStoryScheduler.showHistory(getParentActivity());
+                          })
+                      .create());
           }
         });
     caption = new EditTextCaption(c, getResourceProvider());
@@ -166,8 +181,29 @@ public class PostComposerActivity extends BaseFragment {
                     new AlertDialog.Builder(getContext())
                         .setTitle("Story audience")
                         .setItems(
-                            new String[] {"My Contacts", "Everyone", "Close Friends"},
-                            (dialog, which) -> audience.setSelection(which))
+                            new String[] {
+                              "My Contacts", "Everyone", "Close Friends", "Everyone Except"
+                            },
+                            (dialog, which) -> {
+                              if (which != 3) {
+                                audience.setSelection(which);
+                                return;
+                              }
+                              ComposerTargetsActivity picker =
+                                  new ComposerTargetsActivity(
+                                          0,
+                                          storyExcluded,
+                                          ids -> {
+                                            storyExcluded.clear();
+                                            for (long id : ids)
+                                              if (id != owner) storyExcluded.add(id);
+                                            audience.setExcludedCount(storyExcluded.size());
+                                            audience.setSelection(3);
+                                          })
+                                      .setSelectionTitle("Everyone Except");
+                              picker.setCurrentAccount(currentAccount);
+                              presentFragment(picker);
+                            })
                         .create());
               }
             });
@@ -504,6 +540,8 @@ public class PostComposerActivity extends BaseFragment {
     record.setProperty("audience", "" + audience.getSelectedItemPosition());
     record.setProperty("x", "" + xPost.isChecked());
     record.setProperty("schedule", "" + scheduledAt);
+    record.setProperty("scheduleZone", scheduleZone);
+    record.setProperty("storyExcluded", join(storyExcluded));
     for (int i = 0; i < 3; i++) record.setProperty("targets" + i, join(targets.get(i)));
     record.setProperty("media", media == null ? "" : media.path);
     record.setProperty("video", "" + (media != null && media.isVideo));
@@ -656,8 +694,14 @@ public class PostComposerActivity extends BaseFragment {
       caption.setText(text());
       myStory.setChecked(Boolean.parseBoolean(p.getProperty("story")));
       xPost.setChecked(Boolean.parseBoolean(p.getProperty("x")));
+      storyExcluded.clear();
+      String excluded = p.getProperty("storyExcluded", "");
+      if (!excluded.isEmpty())
+        for (String value : excluded.split(",")) storyExcluded.add(Long.parseLong(value));
+      audience.setExcludedCount(storyExcluded.size());
       audience.setSelection(Integer.parseInt(p.getProperty("audience", "0")));
       scheduledAt = Integer.parseInt(p.getProperty("schedule", "0"));
+      scheduleZone = p.getProperty("scheduleZone", TimeZone.getDefault().getID());
       for (int i = 0; i < 3; i++) {
         targets.get(i).clear();
         String values = p.getProperty("targets" + i, "");
@@ -687,55 +731,37 @@ public class PostComposerActivity extends BaseFragment {
     }
   }
 
+  private String scheduleTime(long millis) {
+    java.text.SimpleDateFormat f =
+        new java.text.SimpleDateFormat("EEE, MMM d yyyy · HH:mm z", Locale.getDefault());
+    f.setTimeZone(TimeZone.getTimeZone(scheduleZone));
+    return f.format(new Date(millis)) + " (" + scheduleZone + ")";
+  }
+
   private void chooseSchedule() {
     if (submitted) return;
-    Calendar date = Calendar.getInstance();
-    date.add(Calendar.MINUTE, 5);
-    LinearLayout row = new LinearLayout(getContext());
-    row.setPadding(dp(12), dp(12), dp(12), dp(12));
-    Spinner day = new Spinner(getContext()),
-        hour = new Spinner(getContext()),
-        minute = new Spinner(getContext());
-    String[] days = new String[7], hours = new String[24], minutes = new String[60];
-    for (int i = 0; i < 7; i++) {
-      Calendar c = Calendar.getInstance();
-      c.add(Calendar.DAY_OF_YEAR, i);
-      days[i] =
-          new java.text.SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(c.getTime());
-    }
-    for (int i = 0; i < 24; i++) hours[i] = String.format(Locale.ROOT, "%02d h", i);
-    for (int i = 0; i < 60; i++) minutes[i] = String.format(Locale.ROOT, "%02d m", i);
-    day.setAdapter(
-        new ArrayAdapter<>(getContext(), android.R.layout.simple_spinner_dropdown_item, days));
-    hour.setAdapter(
-        new ArrayAdapter<>(getContext(), android.R.layout.simple_spinner_dropdown_item, hours));
-    minute.setAdapter(
-        new ArrayAdapter<>(getContext(), android.R.layout.simple_spinner_dropdown_item, minutes));
-    day.setSelection(
-        date.get(Calendar.DAY_OF_YEAR) == Calendar.getInstance().get(Calendar.DAY_OF_YEAR) ? 0 : 1);
-    hour.setSelection(date.get(Calendar.HOUR_OF_DAY));
-    minute.setSelection(date.get(Calendar.MINUTE));
-    row.addView(day, new LinearLayout.LayoutParams(0, dp(56), 2));
-    row.addView(hour, new LinearLayout.LayoutParams(0, dp(56), 1));
-    row.addView(minute, new LinearLayout.LayoutParams(0, dp(56), 1));
+    ComposerScheduleView fields =
+        new ComposerScheduleView(
+            getContext(),
+            palette(),
+            scheduledAt * 1000L > System.currentTimeMillis() + 60000
+                ? scheduledAt * 1000L
+                : System.currentTimeMillis() + 5 * 60000,
+            TimeZone.getTimeZone(scheduleZone));
     showDialog(
         new AlertDialog.Builder(getContext())
-            .setTitle("Schedule · Device Time Zone")
-            .setView(row)
+            .setTitle("Schedule post")
+            .setView(fields)
             .setPositiveButton(
-                "Review Schedule",
-                (d, n) -> {
-                  Calendar c = Calendar.getInstance();
-                  c.add(Calendar.DAY_OF_YEAR, day.getSelectedItemPosition());
-                  c.set(Calendar.HOUR_OF_DAY, hour.getSelectedItemPosition());
-                  c.set(Calendar.MINUTE, minute.getSelectedItemPosition());
-                  c.set(Calendar.SECOND, 0);
-                  c.set(Calendar.MILLISECOND, 0);
-                  if (c.getTimeInMillis() < System.currentTimeMillis() + 60000) {
+                "Review schedule",
+                (dialog, which) -> {
+                  long when = fields.selectedTime();
+                  if (when < System.currentTimeMillis() + 60000) {
                     error(new IOException("Choose at least one minute in the future"));
                     return;
                   }
-                  scheduledAt = (int) (c.getTimeInMillis() / 1000);
+                  scheduledAt = (int) (when / 1000);
+                  status.setText("Selected: " + scheduleTime(when));
                   confirm(scheduledAt);
                 })
             .setNegativeButton("Cancel", null)
@@ -795,10 +821,7 @@ public class PostComposerActivity extends BaseFragment {
           throw new IOException(
               "This story cannot be scheduled. Choose an unmodified photo or video.");
       }
-      String when =
-          date == 0
-              ? "now"
-              : java.text.DateFormat.getDateTimeInstance().format(new Date(date * 1000L));
+      String when = date == 0 ? "now" : scheduleTime(date * 1000L);
       String message =
           "Queue "
               + destinations.size()
@@ -884,7 +907,24 @@ public class PostComposerActivity extends BaseFragment {
     if (entry.width <= 0 || entry.height <= 0)
       throw new IOException("Cannot read story dimensions");
     entry.setupMatrix();
-    if (audience.getSelectedItemPosition() == 1)
+    if (audience.getSelectedItemPosition() == 3) {
+      if (!storyExcluded.isEmpty()) {
+        TLRPC.TL_inputPrivacyValueDisallowUsers exclude =
+            new TLRPC.TL_inputPrivacyValueDisallowUsers();
+        for (long id : storyExcluded) {
+          TLRPC.User user = getMessagesController().getUser(id);
+          if (user == null || user.deleted)
+            throw new IOException(
+                "Review the Everyone Except list before posting; an excluded user is unavailable");
+          TLRPC.InputUser input = getMessagesController().getInputUser(id);
+          if (input == null || input instanceof TLRPC.TL_inputUserEmpty)
+            throw new IOException("Cannot resolve an excluded user. Review story audience first.");
+          exclude.users.add(input);
+        }
+        entry.privacyRules.add(exclude);
+      }
+      entry.privacyRules.add(new TLRPC.TL_inputPrivacyValueAllowAll());
+    } else if (audience.getSelectedItemPosition() == 1)
       entry.privacyRules.add(new TLRPC.TL_inputPrivacyValueAllowAll());
     else if (audience.getSelectedItemPosition() == 2)
       entry.privacyRules.add(new TLRPC.TL_inputPrivacyValueAllowCloseFriends());

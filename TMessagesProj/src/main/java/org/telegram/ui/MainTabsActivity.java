@@ -1034,7 +1034,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 PrimeServiceActivity.MODE_ADMIN.equals(startParam)
                         ? PrimeServiceActivity.MODE_ADMIN
                         : PrimeServiceActivity.MODE_SHOP);
-        if (!presentFragment(new PrimeServiceActivity(args))) {
+        PrimeServiceActivity service = new PrimeServiceActivity(args);
+        service.setCurrentAccount(currentAccount);
+        if (!presentFragment(service)) {
             BaseFragment fragment = getCurrentVisibleFragment();
             if (fragment != null) {
                 BulletinFactory.of(fragment).createErrorBulletin(getString(R.string.PrimeServiceUnavailable)).show();
