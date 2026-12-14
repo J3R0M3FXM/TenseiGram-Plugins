@@ -84,6 +84,7 @@ run('node', ['scripts/test-sms-evidence-ui.mjs'], 'late SMS matching while an or
 run('node', ['scripts/test-checkout-delivery-quotes.mjs'], 'stable checkout quote and promo totals');
 run('node', ['scripts/test-checkout-safety.mjs'], 'checkout/inventory/loyalty/recovery safety');
 run('node', ['scripts/test-orders-pending-payments.mjs'], 'Orders pending payments and verified POS invoice confirmation');
+run('node', ['scripts/test-pos-recipient.mjs'], 'new customer Telegram ID and native handle lookup');
 run('node', ['scripts/test-pos-invoice-ui.mjs'], 'rendered unpaid POS invoice flow');
 run('node', ['scripts/test-pos-invoice-image.mjs'], 'POS invoice image and configured QR');
 run('node', ['scripts/test-pos-invoice-delivery.mjs'], 'POS invoice delivery and payment confirmation');

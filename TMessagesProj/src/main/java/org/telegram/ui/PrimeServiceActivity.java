@@ -54,6 +54,8 @@ public class PrimeServiceActivity extends BaseFragment {
   private PrimeAppAssets assets;
   private long botId, queryId;
   private int requestId, generation;
+  private int recipientRequestId;
+  private long recipientRequestedAt;
   private boolean destroyed, closingConfirmation;
   private static PrimeServiceActivity active;
   private static final RetainedServiceSessions<PrimeServiceActivity> sessions =
@@ -165,12 +167,16 @@ public class PrimeServiceActivity extends BaseFragment {
               } catch (Exception error) {
                 AndroidUtilities.runOnUIThread(() -> fail());
                 return "<!doctype html><html><body>PRIME UI bundle unavailable. Tap reconnect or"
-                           + " update OneGram.</body></html>";
+                    + " update OneGram.</body></html>";
               }
             }
 
             @Override
             protected boolean onTrustedAppEvent(String type, String data) {
+              if ("onegram_resolve_user".equals(type)) {
+                resolvePosRecipient(data);
+                return true;
+              }
               if (!"onegram_ui_state".equals(type)) return false;
               try {
                 JSONObject state = new JSONObject(data);
@@ -297,6 +303,63 @@ public class PrimeServiceActivity extends BaseFragment {
             : 0;
     web.setLayoutParams(params);
     if (status != null) status.setLayoutParams(new FrameLayout.LayoutParams(params));
+  }
+
+  private void resolvePosRecipient(String data) {
+    if (!MODE_ADMIN.equals(mode) || !ownsSession() || web == null) return;
+    try {
+      JSONObject request = new JSONObject(data);
+      String nonce = request.optString("nonce"), username = request.optString("username");
+      if (!nonce.matches("[a-zA-Z0-9_-]{8,80}") || !username.matches("[a-zA-Z][a-zA-Z0-9_]{0,31}"))
+        return;
+      long now = android.os.SystemClock.uptimeMillis();
+      if (recipientRequestId != 0 || now - recipientRequestedAt < 1000) {
+        resolvedRecipient(nonce, "", "Wait a moment, then retry the Telegram lookup.");
+        return;
+      }
+      recipientRequestedAt = now;
+      final int attempt = generation;
+      TLRPC.TL_contacts_resolveUsername req = new TLRPC.TL_contacts_resolveUsername();
+      req.username = username;
+      recipientRequestId =
+          ConnectionsManager.getInstance(currentAccount)
+              .sendRequest(
+                  req,
+                  (response, error) ->
+                      AndroidUtilities.runOnUIThread(
+                          () -> {
+                            recipientRequestId = 0;
+                            if (!ownsSession() || attempt != generation || web == null) return;
+                            if (error == null
+                                && response instanceof TLRPC.TL_contacts_resolvedPeer) {
+                              TLRPC.TL_contacts_resolvedPeer peer =
+                                  (TLRPC.TL_contacts_resolvedPeer) response;
+                              if (peer.peer != null && peer.peer.user_id > 0) {
+                                getMessagesController().putUsers(peer.users, false);
+                                resolvedRecipient(nonce, Long.toString(peer.peer.user_id), "");
+                                return;
+                              }
+                            }
+                            resolvedRecipient(
+                                nonce,
+                                "",
+                                "Telegram could not resolve this user handle. Check it or enter the"
+                                    + " numeric user ID.");
+                          }));
+    } catch (Exception ignored) {
+    }
+  }
+
+  private void resolvedRecipient(String nonce, String userId, String error) {
+    if (web == null || !ownsSession()) return;
+    try {
+      JSONObject result = new JSONObject();
+      result.put("nonce", nonce);
+      result.put("userId", userId);
+      if (!error.isEmpty()) result.put("error", error);
+      web.notifyEvent("onegram_user_resolved", result);
+    } catch (Exception ignored) {
+    }
   }
 
   private boolean failedSession;
@@ -489,6 +552,8 @@ public class PrimeServiceActivity extends BaseFragment {
     if (destroyed) return;
     destroyed = true;
     generation++;
+    if (recipientRequestId != 0)
+      ConnectionsManager.getInstance(currentAccount).cancelRequest(recipientRequestId, true);
     AndroidUtilities.cancelRunOnUIThread(keepSession);
     if (requestId != 0)
       ConnectionsManager.getInstance(currentAccount).cancelRequest(requestId, true);

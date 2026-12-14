@@ -1,4 +1,5 @@
 "use client";
+import {watchCatalogUpdates} from "@/lib/catalog-revision";
 
 import { storeStatusLabel, useStoreStatus } from '@/lib/store-status';
 import { adminDestination } from '@/lib/admin-destination';
@@ -141,6 +142,8 @@ export default function Shopfront() {
     const interval = window.setInterval(() => { void loadPublicOrderQueue(); }, 15_000);
     return () => window.clearInterval(interval);
   }, [authorized, loadPublicOrderQueue]);
+
+  useEffect(()=>authorized?watchCatalogUpdates(()=>void loadCatalog()):undefined,[authorized,loadCatalog]);
 
   // Refresh the Serverless catalog periodically.
   useEffect(() => {

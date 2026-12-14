@@ -23,3 +23,6 @@ TMessagesProj/jni/ffmpeg/build_android
 *.keystore.bak
 release_apks/
 __pycache__/
+
+prime-ui/node_modules/
+prime-ui/dist/
