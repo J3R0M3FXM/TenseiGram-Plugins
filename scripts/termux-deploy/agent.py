@@ -202,6 +202,8 @@ class Agent:
           'lib/pricing-matrix.ts','lib/pos-checkout-attempt.ts','lib/pos-draft.ts',
           'tgcloud/endpoints/createPosOrder.js','tgcloud/endpoints/sendPosInvoice.js',
           'tgcloud/endpoints/manageProducts.js','tgcloud/lib/pos-pricing.js',
+          'app/components/cart-context.tsx','app/page.tsx','lib/catalog-revision.ts',
+          'lib/pos-recipient.ts','tgcloud/lib/product-price-update.js','scripts/validate-miniapp.mjs',
         }
         response=run(['gh','api',f'repos/{REPO}/actions/variables/PRIME_TERMUX_SOURCE_REQUEST'],check=False)
         if response.returncode or not response.stdout.strip():return
