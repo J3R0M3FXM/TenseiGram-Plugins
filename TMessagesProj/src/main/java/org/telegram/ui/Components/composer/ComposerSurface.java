@@ -76,7 +76,7 @@ public final class ComposerSurface extends FrameLayout {
     mediaFrame.addView(mediaCopy, new FrameLayout.LayoutParams(-1, -1));
     mediaIcon = icon(c, "media", palette.blue, 28);
     mediaCopy.addView(mediaIcon, new LinearLayout.LayoutParams(dp(c, 32), dp(c, 32)));
-    mediaTitle = text(c, "Add photo or video", 15, true);
+    mediaTitle = text(c, "Add Photo or Video", 15, true);
     mediaTitle.setGravity(Gravity.CENTER);
     mediaCopy.addView(mediaTitle);
     mediaSubtitle = text(c, "One attachment", 12, false);
@@ -112,7 +112,7 @@ public final class ComposerSurface extends FrameLayout {
       tool.setOnClickListener(v -> actions.format(index));
       toolbar.addView(tool, new LinearLayout.LayoutParams(0, -1, 1));
     }
-    crossLabel = text(c, "Cross-post to", 13, true);
+    crossLabel = text(c, "Cross-Post To", 13, true);
     LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-1, dp(c, 32));
     labelParams.topMargin = dp(c, 4);
     content.addView(crossLabel, labelParams);
@@ -166,9 +166,9 @@ public final class ComposerSurface extends FrameLayout {
     actionsRow.setGravity(Gravity.CENTER_VERTICAL);
     actionsRow.setBaselineAligned(false);
     dock.addView(actionsRow, new LinearLayout.LayoutParams(-1, -2));
-    post = action(c, "Post now", null, palette, true);
+    post = action(c, "Post Now", null, palette, true);
     schedule = action(c, "Schedule", null, palette, false);
-    save = action(c, "Save draft", null, palette, false);
+    save = action(c, "Save Draft", null, palette, false);
     TextView[] buttons = {post, schedule, save};
     for (int i = 0; i < buttons.length; i++) {
       TextView button = buttons[i];
@@ -176,8 +176,10 @@ public final class ComposerSurface extends FrameLayout {
       button.setSingleLine();
       button.setEllipsize(android.text.TextUtils.TruncateAt.END);
       button.setPadding(dp(c, 5), dp(c, 8), dp(c, 5), dp(c, 8));
-      LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
-      if (i > 0) p.leftMargin = dp(c, 6);
+      LinearLayout.LayoutParams p =
+          new LinearLayout.LayoutParams(
+              0, dp(c, Math.max(48, 24 + 20 * c.getResources().getConfiguration().fontScale)), 1);
+      if (i > 0) p.leftMargin = dp(c, 8);
       actionsRow.addView(button, p);
     }
     post.setOnClickListener(v -> actions.post());
@@ -262,12 +264,12 @@ public final class ComposerSurface extends FrameLayout {
           new android.content.res.ColorStateList(states, new int[] {p.blue, p.line}));
     }
     for (Destination d : destinations) d.refresh(p);
-    save.setTextColor(p.blue);
+    save.setTextColor(p.text);
     save.setBackground(ripple(c, p.surface, p.line, 12, p.blue));
     schedule.setTextColor(p.text);
     schedule.setText("Schedule");
     schedule.setBackground(ripple(c, p.surface, p.line, 12, p.blue));
-    post.setBackground(ripple(c, p.blue, 0, 14, p.blue));
+    post.setBackground(ripple(c, p.blue, 0, 12, p.blue));
   }
 
   public void setAttachmentPreview(android.graphics.Bitmap bitmap) {

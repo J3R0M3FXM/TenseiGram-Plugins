@@ -449,7 +449,7 @@ public class XServiceActivity extends BaseFragment {
             else if (index == 3 && composeDraft != null) {
               final XPostDraftStore.Draft d = composeDraft;
               new AlertDialog.Builder(getParentActivity())
-                  .setTitle("Finish this OneGram draft?")
+                  .setTitle("Finish This OneGram Draft?")
                   .setMessage(
                       "Remove the local media draft from OneGram? Posts and drafts on X are not"
                           + " deleted.")
@@ -497,7 +497,7 @@ public class XServiceActivity extends BaseFragment {
               + (caption.isEmpty() ? "No caption" : caption);
     }
     new AlertDialog.Builder(getParentActivity())
-        .setTitle("OneGram drafts · Saved on this device")
+        .setTitle("OneGram Drafts · Saved on This Device")
         .setItems(
             items,
             (dialog, which) -> {

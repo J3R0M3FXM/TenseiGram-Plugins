@@ -71,7 +71,7 @@ public final class ContactListSurface extends LinearLayout {
     list.setClipToPadding(false);
     list.setPadding(0, 0, 0, dp(c, 8));
     addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
-    done = action(c, "Use selected destinations", null, p, true);
+    done = action(c, "Use Selected Destinations", null, p, true);
     if (!newChat) {
       LinearLayout.LayoutParams doneParams = new LinearLayout.LayoutParams(-1, -2);
       doneParams.setMargins(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 12));
@@ -98,7 +98,7 @@ public final class ContactListSurface extends LinearLayout {
 
   public void setCount(int count, int selected) {
     this.count.setText("" + count);
-    done.setText(selected == 0 ? "Use selected destinations" : "Use " + selected + " selected");
+    done.setText(selected == 0 ? "Use Selected Destinations" : "Use " + selected + " Selected");
   }
 
   public static final class ContactRow extends LinearLayout {

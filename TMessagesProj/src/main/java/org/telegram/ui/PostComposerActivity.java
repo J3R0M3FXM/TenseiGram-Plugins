@@ -12,8 +12,10 @@ import org.telegram.tgnet.*;
 import org.telegram.ui.ActionBar.*;
 import org.telegram.ui.Components.ComposerDraftStore;
 import org.telegram.ui.Components.EditTextCaption;
+import org.telegram.ui.Components.URLSpanReplacement;
 import org.telegram.ui.Components.composer.ComposerScheduleView;
 import org.telegram.ui.Components.composer.ComposerSurface;
+import org.telegram.ui.Components.composer.ComposerTextTools;
 import org.telegram.ui.Components.composer.MessagingUi;
 import org.telegram.ui.Stories.recorder.StoryEntry;
 
@@ -29,6 +31,7 @@ public class PostComposerActivity extends BaseFragment {
   private ComposerSurface.AudienceChoice audience;
   private TextView mediaButton, scheduleButton;
   private ComposerSurface surface;
+  private ComposerTextTools textTools;
   private String previewKey;
   private TextView status;
   private Properties record = new Properties();
@@ -74,7 +77,7 @@ public class PostComposerActivity extends BaseFragment {
   public View createView(Context c) {
     actionBar.setTitle("Composer");
     actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-    actionBar.createMenu().addItem(1, R.drawable.msg_folders).setContentDescription("Saved drafts");
+    actionBar.createMenu().addItem(1, R.drawable.msg_folders).setContentDescription("Saved Drafts");
     actionBar.setActionBarMenuOnItemClick(
         new ActionBar.ActionBarMenuOnItemClick() {
           @Override
@@ -83,9 +86,9 @@ public class PostComposerActivity extends BaseFragment {
             else if (id == 1 && !busy && owns())
               showDialog(
                   new AlertDialog.Builder(getContext())
-                      .setTitle("Posts and drafts")
+                      .setTitle("Posts and Drafts")
                       .setItems(
-                          new String[] {"Saved drafts", "Scheduled stories", "Publication history"},
+                          new String[] {"Saved Drafts", "Scheduled Stories", "Publication History"},
                           (dialog, which) -> {
                             if (which == 0) drafts();
                             else if (which == 1)
@@ -107,6 +110,7 @@ public class PostComposerActivity extends BaseFragment {
         android.text.InputType.TYPE_CLASS_TEXT
             | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
             | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+    textTools = new ComposerTextTools(caption);
     previewKey = null;
     surface =
         new ComposerSurface(
@@ -141,7 +145,7 @@ public class PostComposerActivity extends BaseFragment {
                     list(true);
                     break;
                   case 5:
-                    caption.makeSelectedUrl();
+                    link();
                     break;
                   default:
                     PostComposerActivity.this.format();
@@ -179,7 +183,7 @@ public class PostComposerActivity extends BaseFragment {
                 if (!allowed()) return;
                 showDialog(
                     new AlertDialog.Builder(getContext())
-                        .setTitle("Story audience")
+                        .setTitle("Story Audience")
                         .setItems(
                             new String[] {
                               "My Contacts", "Everyone", "Close Friends", "Everyone Except"
@@ -228,7 +232,7 @@ public class PostComposerActivity extends BaseFragment {
     if (surface == null) return;
     for (int i = 0; i < 3; i++) surface.setDestinationCount(i, targets.get(i).size());
     mediaButton.setText(
-        media == null ? "Add photo or video" : media.isVideo ? "Video attached" : "Photo attached");
+        media == null ? "Add Photo or Video" : media.isVideo ? "Video Attached" : "Photo Attached");
     surface.mediaSubtitle.setText(media == null ? "One attachment" : "Tap to replace or remove");
     if (media == null) {
       previewKey = null;
@@ -307,7 +311,8 @@ public class PostComposerActivity extends BaseFragment {
       "Strikethrough",
       "Spoiler",
       "Quote",
-      "Hyperlink"
+      "Hyperlink",
+      "Remove Link"
     };
     showDialog(
         new AlertDialog.Builder(getContext())
@@ -341,27 +346,60 @@ public class PostComposerActivity extends BaseFragment {
                       caption.makeSelectedQuote();
                       break;
                     case 8:
-                      caption.makeSelectedUrl();
+                      link();
+                      break;
+                    case 9:
+                      ComposerTextTools.removeLinks(caption);
                   }
                 })
             .create());
   }
 
   private void list(boolean numbered) {
-    Editable text = caption.getText();
-    int start = Math.max(0, Math.min(caption.getSelectionStart(), caption.getSelectionEnd())),
-        end = Math.max(start, Math.max(caption.getSelectionStart(), caption.getSelectionEnd()));
-    while (start > 0 && text.charAt(start - 1) != '\n') start--;
-    while (end < text.length() && text.charAt(end) != '\n') end++;
-    String[] lines = text.subSequence(start, end).toString().split("\n", -1);
-    int[] offsets = new int[lines.length];
-    int offset = start;
-    for (int i = 0; i < lines.length; i++) {
-      offsets[i] = offset;
-      offset += lines[i].length() + 1;
+    textTools.toggleList(numbered);
+  }
+
+  private void link() {
+    android.text.style.URLSpan[] links = ComposerTextTools.linksAtSelection(caption);
+    if (links.length == 0) {
+      caption.makeSelectedUrl();
+      return;
     }
-    for (int i = offsets.length - 1; i >= 0; i--)
-      text.insert(offsets[i], numbered ? (i + 1) + ". " : "• ");
+    showDialog(
+        new AlertDialog.Builder(getContext())
+            .setTitle("Hyperlink")
+            .setItems(
+                new String[] {"Edit Link", "Remove Link"},
+                (dialog, which) -> {
+                  if (which == 1) {
+                    ComposerTextTools.removeLinks(caption);
+                    return;
+                  }
+                  Editable text = caption.getText();
+                  int start = text.getSpanStart(links[0]), end = text.getSpanEnd(links[0]);
+                  if (start < 0 || end <= start) return;
+                  caption.showInputDialog(
+                      "Edit Link",
+                      "URL",
+                      links[0].getURL(),
+                      true,
+                      url -> {
+                        if (!owns() || busy || submitted || start < 0 || end > caption.length())
+                          return;
+                        caption.setSelection(start, end);
+                        ComposerTextTools.removeLinks(caption);
+                        if (!url.trim().isEmpty())
+                          caption
+                              .getText()
+                              .setSpan(
+                                  new URLSpanReplacement(url.trim()),
+                                  start,
+                                  end,
+                                  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        caption.invalidate();
+                      });
+                })
+            .create());
   }
 
   private void pickMedia() {
@@ -750,10 +788,10 @@ public class PostComposerActivity extends BaseFragment {
             TimeZone.getTimeZone(scheduleZone));
     showDialog(
         new AlertDialog.Builder(getContext())
-            .setTitle("Schedule post")
+            .setTitle("Schedule Post")
             .setView(fields)
             .setPositiveButton(
-                "Review schedule",
+                "Review Schedule",
                 (dialog, which) -> {
                   long when = fields.selectedTime();
                   if (when < System.currentTimeMillis() + 60000) {

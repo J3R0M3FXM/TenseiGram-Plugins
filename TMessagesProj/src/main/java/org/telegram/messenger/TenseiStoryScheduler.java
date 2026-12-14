@@ -875,11 +875,11 @@ public final class TenseiStoryScheduler {
                     .setTitle("Scheduled Stories")
                     .setMessage(
                         ids.isEmpty()
-                            ? "No Scheduled Stories for This Account. Queue limit: 15 stories and"
-                                  + " 512 MiB across all accounts. Force-stopping blocks background"
-                                  + " work until the app is opened again."
+                            ? "No scheduled stories for this account. Queue limit: 15 stories and"
+                                + " 512 MiB across all accounts. Force-stopping blocks background"
+                                + " work until the app is opened again."
                             : "Up to 15 queued stories, 512 MiB total. Telegram account limits"
-                                  + " still apply.")
+                                + " still apply.")
                     .setNeutralButton(
                         "Publication History", (dialog, which) -> showHistory(activity))
                     .setItems(
@@ -931,94 +931,24 @@ public final class TenseiStoryScheduler {
             .format(new Date(value));
   }
 
+  public static ArrayList<TenseiStoryHistory.Record> readHistory(long owner) throws IOException {
+    ArrayList<TenseiStoryHistory.Record> result = new ArrayList<>();
+    if (owner != 0)
+      for (TenseiStoryHistory.Record r : TenseiStoryHistory.read(historyFile()))
+        if (r.owner == owner) result.add(r);
+    return result;
+  }
+
+  public static void clearHistory(long owner) throws IOException {
+    if (owner != 0) TenseiStoryHistory.clear(historyFile(), owner);
+  }
+
   public static void showHistory(Activity activity) {
-    final long owner = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
-    Utilities.globalQueue.postRunnable(
-        () -> {
-          ArrayList<TenseiStoryHistory.Record> records = new ArrayList<>();
-          try {
-            for (TenseiStoryHistory.Record r : TenseiStoryHistory.read(historyFile()))
-              if (r.owner == owner) records.add(r);
-          } catch (Exception ex) {
-            AndroidUtilities.runOnUIThread(
-                () -> alert(activity, "Could Not Read Publication History"));
-            return;
-          }
-          AndroidUtilities.runOnUIThread(
-              () -> {
-                if (activity.isFinishing()
-                    || owner == 0
-                    || owner
-                        != UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId())
-                  return;
-                CharSequence[] labels = new CharSequence[records.size()];
-                for (int i = 0; i < labels.length; i++)
-                  labels[i] = records.get(i).status + "\n" + time(records.get(i).scheduled);
-                new AlertDialog.Builder(activity)
-                    .setTitle("Publication History")
-                    .setMessage(
-                        records.isEmpty()
-                            ? "No History for This Account. Logging starts with this update."
-                                  + " Completed older schedules cannot be reconstructed."
-                            : "Latest 300 records across accounts. Posting time comes from"
-                                  + " Telegram; confirmation time alone does not prove punctual"
-                                  + " publication.")
-                    .setItems(
-                        labels,
-                        (dialog, index) -> {
-                          TenseiStoryHistory.Record r = records.get(index);
-                          if (owner
-                              != UserConfig.getInstance(UserConfig.selectedAccount)
-                                  .getClientUserId()) return;
-                          String difference =
-                              r.posted > 0
-                                  ? TenseiStoryHistory.differenceSeconds(r) + " Seconds"
-                                  : "Unavailable";
-                          new AlertDialog.Builder(activity)
-                              .setTitle("Publication Details")
-                              .setMessage(
-                                  "Status: "
-                                      + r.status
-                                      + "\nScheduled For: "
-                                      + time(r.scheduled)
-                                      + "\nUpload Started: "
-                                      + time(r.started)
-                                      + "\nPosted At (Telegram): "
-                                      + time(r.posted)
-                                      + "\nConfirmed At: "
-                                      + time(r.confirmed)
-                                      + "\nTiming Difference: "
-                                      + difference
-                                      + "\nStory ID: "
-                                      + (r.storyId > 0 ? r.storyId : "Unavailable")
-                                      + (r.detail.isEmpty() ? "" : "\n" + r.detail))
-                              .setPositiveButton("OK", null)
-                              .show();
-                        })
-                    .setNegativeButton("Close", null)
-                    .setNeutralButton(
-                        "Clear History",
-                        (dialog, which) ->
-                            new AlertDialog.Builder(activity)
-                                .setTitle("Clear Publication History?")
-                                .setMessage(
-                                    "Remove this account's history only. Queued stories remain"
-                                        + " scheduled.")
-                                .setPositiveButton(
-                                    "Clear",
-                                    (confirm, w) ->
-                                        Utilities.globalQueue.postRunnable(
-                                            () -> {
-                                              try {
-                                                TenseiStoryHistory.clear(historyFile(), owner);
-                                              } catch (Exception ex) {
-                                                FileLog.e(ex);
-                                              }
-                                            }))
-                                .setNegativeButton("Cancel", null)
-                                .show())
-                    .show();
-              });
-        });
+    if (activity instanceof org.telegram.ui.LaunchActivity && !activity.isFinishing()) {
+      org.telegram.ui.PublicationHistoryActivity history =
+          new org.telegram.ui.PublicationHistoryActivity();
+      history.setCurrentAccount(UserConfig.selectedAccount);
+      ((org.telegram.ui.LaunchActivity) activity).presentFragment(history);
+    }
   }
 }

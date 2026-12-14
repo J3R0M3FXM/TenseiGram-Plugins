@@ -14,6 +14,8 @@ import org.telegram.ui.Components.composer.*;
 /** Offline fixtures for the actual production surfaces. No account login or network posting. */
 public class MessagingDesignCheckActivity extends Activity {
   public ComposerSurface composer;
+  public ComposerTextTools textTools;
+  public PublicationHistorySurface history;
   public ComposerScheduleView schedulePicker;
   public ContactListSurface contacts;
   public EditText editor;
@@ -70,12 +72,47 @@ public class MessagingDesignCheckActivity extends Activity {
     ImageView back = icon(this, "arrow", p.text, 24);
     back.setRotation(180);
     header.addView(back, new LinearLayout.LayoutParams(dp(this, 40), -1));
-    TextView title = text(this, chat ? "New Chat" : "Composer", 21, true);
+    TextView title =
+        text(
+            this,
+            "history".equals(mode) ? "Publication History" : chat ? "New Chat" : "Composer",
+            21,
+            true);
     title.setTextColor(p.text);
     header.addView(title, new LinearLayout.LayoutParams(0, -1, 1));
     if (!chat)
       header.addView(
           icon(this, "folder", p.text, 24), new LinearLayout.LayoutParams(dp(this, 40), -1));
+    if ("history".equals(mode)) {
+      history =
+          new PublicationHistorySurface(this, p, java.util.TimeZone.getTimeZone("Asia/Manila"));
+      root.addView(history, new LinearLayout.LayoutParams(-1, 0, 1));
+      java.util.ArrayList<PublicationHistorySurface.Item> items = new java.util.ArrayList<>();
+      java.util.Calendar base =
+          java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Manila"));
+      base.set(2026, 11, 13, 23, 30, 0);
+      base.set(java.util.Calendar.MILLISECOND, 0);
+      for (int i = 0; i < 3; i++) {
+        PublicationHistorySurface.Item item = new PublicationHistorySurface.Item();
+        item.key = i + 1;
+        item.scheduled = base.getTimeInMillis() - i * 86400000L;
+        item.status = i == 1 ? "Needs Review: Previous Upload Interrupted" : "Published";
+        if (i != 1) {
+          item.posted = item.scheduled + (i == 0 ? 240000 : 0);
+          item.started = item.scheduled + 1000;
+          item.confirmed = item.posted + 3000;
+          item.storyId = 42 + i;
+        }
+        item.detail =
+            i == 1
+                ? "The previous upload was interrupted. Review your published stories before trying"
+                      + " again."
+                : "";
+        items.add(item);
+      }
+      history.setItems(items);
+      return;
+    }
     if (chat) {
       contacts = new ContactListSurface(this, true, "Contacts", p, () -> {}, () -> {});
       root.addView(contacts, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -134,6 +171,7 @@ public class MessagingDesignCheckActivity extends Activity {
       editor.setGravity(Gravity.TOP);
       editor.setMinLines(3);
       editor.setMaxLines(8);
+      textTools = new ComposerTextTools(editor);
       editor.setInputType(
           android.text.InputType.TYPE_CLASS_TEXT
               | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
@@ -149,6 +187,8 @@ public class MessagingDesignCheckActivity extends Activity {
 
                 public void format(int i) {
                   formatting++;
+                  if (i == 3) textTools.toggleList(false);
+                  else if (i == 4) textTools.toggleList(true);
                 }
 
                 public void destination(int kind) {

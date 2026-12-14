@@ -57,6 +57,135 @@ public class MessagingDesignTest {
   }
 
   @Test
+  public void numberedListsContinueAndExitOnEmptyEnter() {
+    try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("composer", false, 1f)) {
+      scenario.onActivity(
+          a -> {
+            a.editor.setText("");
+            a.editor.setSelection(0);
+            a.textTools.toggleList(true);
+            for (int i = 1; i <= 11; i++) {
+              assertTrue(a.editor.getText().toString().endsWith(i + ". "));
+              a.editor.getText().append("Item");
+              a.editor.getText().append("\n");
+            }
+            assertTrue(a.editor.getText().toString().endsWith("12. "));
+            a.editor.getText().append("\n");
+            assertFalse(a.editor.getText().toString().endsWith("13. "));
+            assertTrue(a.editor.getText().toString().endsWith("\n\n"));
+            a.editor.setText("7. Custom");
+            a.editor.setSelection(a.editor.length());
+            a.editor.getText().append("\n");
+            assertEquals("7. Custom\n8. ", a.editor.getText().toString());
+            a.editor.getText().replace(10, 11, "9");
+            assertTrue(a.editor.getText().toString().endsWith("9. "));
+          });
+    }
+  }
+
+  @Test
+  public void bulletsToggleAndMiddleInsertionRenumbersFollowingItems() {
+    try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("composer", false, 1f)) {
+      scenario.onActivity(
+          a -> {
+            a.editor.setText("Alpha\nBeta");
+            a.editor.setSelection(0, a.editor.length());
+            a.textTools.toggleList(false);
+            assertEquals("• Alpha\n• Beta", a.editor.getText().toString());
+            a.editor.setSelection(0, a.editor.length());
+            a.textTools.toggleList(false);
+            assertEquals("Alpha\nBeta", a.editor.getText().toString());
+            a.editor.setSelection(a.editor.length());
+            a.editor.getText().append("\n");
+            assertEquals("Alpha\nBeta\n", a.editor.getText().toString());
+            a.editor.setText("1. First\n2. Second");
+            a.editor.setSelection(8);
+            a.editor.getText().insert(8, "\n");
+            assertEquals("1. First\n2. \n3. Second", a.editor.getText().toString());
+            a.editor.setText("• Item");
+            a.editor.setSelection(a.editor.length());
+            a.editor.getText().append("\n");
+            assertEquals("• Item\n• ", a.editor.getText().toString());
+          });
+    }
+  }
+
+  @Test
+  public void removeLinkPreservesWordsOtherLinksAndRichText() {
+    try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("composer", false, 1f)) {
+      scenario.onActivity(
+          a -> {
+            a.editor.setText("December 15, 2026 and Website");
+            android.text.Editable text = a.editor.getText();
+            android.text.style.URLSpan
+                link = new android.text.style.URLSpan("https://example.com/date"),
+                other = new android.text.style.URLSpan("https://example.com");
+            android.text.style.StyleSpan bold =
+                new android.text.style.StyleSpan(android.graphics.Typeface.BOLD);
+            text.setSpan(link, 0, 17, 33);
+            text.setSpan(other, 22, 29, 33);
+            text.setSpan(bold, 0, 17, 33);
+            a.editor.setSelection(5);
+            assertEquals(
+                1, org.telegram.ui.Components.composer.ComposerTextTools.removeLinks(a.editor));
+            assertEquals("December 15, 2026 and Website", text.toString());
+            assertEquals(-1, text.getSpanStart(link));
+            assertEquals(22, text.getSpanStart(other));
+            assertEquals(0, text.getSpanStart(bold));
+            a.editor.setSelection(18, 21);
+            assertEquals(
+                0, org.telegram.ui.Components.composer.ComposerTextTools.removeLinks(a.editor));
+          });
+    }
+  }
+
+  @Test
+  public void publicationCardsAreReadableInBothThemesAndLargeText() {
+    for (boolean dark : new boolean[] {false, true})
+      try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("history", dark, 1.4f)) {
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(
+            a -> {
+              assertTrue(hasText(a.history, "Scheduled For"));
+              assertTrue(hasText(a.history, "4 min 0 sec late"));
+              assertTrue(hasText(a.history, "23:34:00"));
+              screenshot(a, dark ? "history-dark" : "history-light");
+              a.history.filterButtons.get(2).performClick();
+              assertTrue(hasText(a.history, "Needs Review"));
+              assertFalse(hasText(a.history, "23:34:00"));
+              clickText(a.history, "View Details");
+              assertTrue(hasText(a.history, "Upload Started"));
+              assertTrue(hasText(a.history, "previous upload was interrupted"));
+            });
+      }
+  }
+
+  private boolean hasText(android.view.View view, String text) {
+    if (view instanceof android.widget.TextView
+        && ((android.widget.TextView) view).getText().toString().contains(text)) return true;
+    if (view instanceof android.view.ViewGroup) {
+      android.view.ViewGroup group = (android.view.ViewGroup) view;
+      for (int i = 0; i < group.getChildCount(); i++)
+        if (hasText(group.getChildAt(i), text)) return true;
+    }
+    return false;
+  }
+
+  private boolean clickText(android.view.View view, String text) {
+    if (view instanceof android.widget.TextView
+        && ((android.widget.TextView) view).getText().toString().equals(text)) {
+      view.performClick();
+      return true;
+    }
+    if (view instanceof android.view.ViewGroup) {
+      android.view.ViewGroup group = (android.view.ViewGroup) view;
+      for (int i = 0; i < group.getChildCount(); i++)
+        if (clickText(group.getChildAt(i), text)) return true;
+    }
+    return false;
+  }
+
+  @Test
   public void selectedScheduleTimeIsReadableAndKeepsManilaTime() {
     for (boolean dark : new boolean[] {false, true})
       try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("schedule", dark, 1.4f)) {
@@ -103,6 +232,11 @@ public class MessagingDesignTest {
             assertEquals(a.composer.post.getTop(), a.composer.schedule.getTop());
             assertEquals(a.composer.schedule.getTop(), a.composer.save.getTop());
             assertTrue(Math.abs(a.composer.post.getWidth() - a.composer.save.getWidth()) <= 2);
+            assertEquals("Post Now", a.composer.post.getText().toString());
+            assertEquals("Save Draft", a.composer.save.getText().toString());
+            assertTrue(
+                a.composer.post.getHeight()
+                    >= org.telegram.ui.Components.composer.MessagingUi.dp(a, 48));
             assertTrue(a.composer.myStory.isChecked());
             assertFalse(a.composer.xPost.isChecked());
             a.composer.post.performClick();
