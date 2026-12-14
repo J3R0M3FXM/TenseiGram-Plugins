@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Private GitHub release queue -> validated Termux worktrees -> scoped TGCloud push."""
-import argparse,fcntl,hashlib,json,os,re,shutil,subprocess,sys,tarfile,tempfile,time
+import argparse,base64,fcntl,hashlib,json,os,re,shutil,subprocess,sys,tarfile,tempfile,time
 from pathlib import Path,PurePosixPath
 
 REPO='J3R0M3FXM/TenseiGram-Plugins'
@@ -193,6 +193,42 @@ class Agent:
         save(self.state/'completed.json',{'release':pending['release'],'commit':pending['commit']})
         (self.state/'pending.json').unlink()
         self.status('deployed',release=pending['release'],commit=pending['commit'])
+    def review_source(self):
+        # Read-only source review requested by the owner/controller. Never export configuration,
+        # auth modules, runtime data, environment files, databases, or arbitrary paths.
+        allowed={
+          'app/components/admin/telegram-serverless-pos-panel.tsx','lib/pos-invoice-image.ts',
+          'app/components/admin/pricing-matrix-panel.tsx','app/components/admin/telegram-serverless-catalog-panel.tsx',
+          'lib/pricing-matrix.ts','lib/pos-checkout-attempt.ts','lib/pos-draft.ts',
+          'tgcloud/endpoints/createPosOrder.js','tgcloud/endpoints/sendPosInvoice.js',
+          'tgcloud/endpoints/manageProducts.js','tgcloud/lib/pos-pricing.js',
+        }
+        response=run(['gh','api',f'repos/{REPO}/actions/variables/PRIME_TERMUX_SOURCE_REQUEST'],check=False)
+        if response.returncode or not response.stdout.strip():return
+        envelope=json.loads(response.stdout)
+        if 'value' not in envelope:return
+        request=json.loads(envelope['value']);nonce=request.get('nonce','');paths=request.get('paths',[])
+        if not re.fullmatch('[a-zA-Z0-9_-]{8,80}',nonce) or not isinstance(paths,list) or not paths or len(paths)>len(allowed) or len(set(paths))!=len(paths) or any(p not in allowed for p in paths):raise Blocked('Invalid scoped source review request')
+        receipt=self.state/'source-review.json'
+        if receipt.exists() and json.loads(receipt.read_text()).get('nonce')==nonce:return
+        files={};total=0
+        for name in paths:
+            source_path(name)
+            found=run(['git','show','HEAD:'+name],self.checkout,check=False)
+            if found.returncode:files[name]={'missing':True};continue
+            data=found.stdout;total+=len(data)
+            if len(data)>1024*1024 or total>4*1024*1024 or b'\0' in data:raise Blocked('Source review exceeds limits')
+            payload=json.dumps({'content':base64.b64encode(data).decode(),'encoding':'base64'}).encode()
+            result=subprocess.run(['gh','api','--method','POST',f'repos/{REPO}/git/blobs','--input','-'],input=payload,capture_output=True,timeout=60)
+            if result.returncode:raise Blocked('Could not export reviewed source')
+            sha=json.loads(result.stdout).get('sha','')
+            if not re.fullmatch('[a-f0-9]{40}',sha):raise Blocked('Invalid source review blob')
+            files[name]={'blob':sha,'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)}
+        report={'nonce':nonce,'baseCommit':head(self.checkout),'tree':tree(self.checkout),'time':int(time.time()),'files':files}
+        result=run(['gh','variable','set','PRIME_TERMUX_SOURCE_RESPONSE','--repo',REPO,'--body',json.dumps(report)],check=False)
+        if result.returncode:raise Blocked('Could not report scoped source review')
+        save(receipt,report)
+
     def once(self):
         pending=self.state/'pending.json'
         if pending.exists():
@@ -200,6 +236,7 @@ class Agent:
             if p.get('phase')!='deploy':raise Blocked('Interrupted preparation; recovery files retained at '+str(self.state))
             self.pending_deploy(p);return
         self.preflight()
+        self.review_source()
         response=run(['gh','api',f'repos/{REPO}/git/ref/heads/{CHANNEL}'],check=False)
         if response.returncode:
             # Verify repo access separately; an absent queue is normal, an auth failure is not.
