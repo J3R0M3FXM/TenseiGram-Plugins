@@ -119,3 +119,9 @@ The first successful preflight also runs one authenticated `tgcloud fetch` in Ch
 actual TGCloud API access. This reads cloud state and refreshes the CLI's private snapshot; it does
 not deploy code or migrate data. A local receipt avoids repeating this setup-time fetch on every
 release/poll. The status variable distinguishes this verified read from a merely saved login.
+
+## Scoped review and failed-validation recovery
+
+Source review exports only explicitly allowed tracked application files to private Git blobs. A frontend inventory contains hashes and sizes of tracked build inputs, excluding API routes and hidden state. The controller uses these hashes to reconstruct the current normal frontend rather than deploying an older repository snapshot or native APK asset base.
+
+A failed validation never promotes or pushes the candidate. The owner/controller can request recovery through `PRIME_TERMUX_RECOVERY_REQUEST` with version 1, the exact failed release ID and its base commit. Recovery accepts only the validation phase, unchanged base commits, a clean Checkout, no staged or unrelated edits, and exact hashes for every failed candidate file. It archives the failed source/build, restores only those known files and the previous build, and retains a recovery receipt. Unknown edits remain blocked and preserved. After recovery the worker reviews the current release branch again and reruns the full existing gate.
