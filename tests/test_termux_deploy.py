@@ -224,3 +224,14 @@ class ValidationFailureMetadataTest(unittest.TestCase):
         result=subprocess.CompletedProcess([],1,b'private customer content',b'private-token\n at file:///private/device/scripts/test-pos-ui.mjs:12:3')
         with patch.object(a.subprocess,'run',return_value=result),self.assertRaises(a.Blocked) as caught:a.run(['npm','run','validate:miniapp'])
         self.assertIn('test-pos-ui.mjs',str(caught.exception));self.assertNotIn('private-token',str(caught.exception));self.assertNotIn('customer content',str(caught.exception))
+
+class GitArchiveRootDirectoriesTest(unittest.TestCase):
+    def test_regular_release_archive_accepts_source_and_dist_parent_directories(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);archive=root/'release.tar'
+            with tarfile.open(archive,'w') as output:
+                for name in ['repo','repo/source','repo/source/app','repo/dist']:
+                    item=tarfile.TarInfo(name);item.type=tarfile.DIRTYPE;output.addfile(item)
+                for name,data in [('repo/manifest.json',b'{}'),('repo/source/app/view.ts',b'view'),('repo/dist/index.html',b'page')]:
+                    item=tarfile.TarInfo(name);item.size=len(data);output.addfile(item,io.BytesIO(data))
+            a.unpack(archive,root/'out');self.assertEqual((root/'out/source/app/view.ts').read_bytes(),b'view');self.assertEqual((root/'out/dist/index.html').read_bytes(),b'page')

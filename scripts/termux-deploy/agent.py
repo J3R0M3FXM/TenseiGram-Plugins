@@ -56,7 +56,7 @@ def unpack(archive,dest):
                 if not m.isdir():raise Blocked('Invalid archive root')
                 continue
             name='/'.join(parts[1:]);safe_path(name)
-            if not(m.isdir() or m.isfile()) or not(name=='manifest.json' or name.startswith(('source/','dist/'))):raise Blocked('Unexpected archive entry')
+            if not(m.isdir() or m.isfile()) or not((m.isdir() and name in ('source','dist')) or name=='manifest.json' or name.startswith(('source/','dist/'))):raise Blocked('Unexpected archive entry')
             p=dest/name
             if m.isdir():p.mkdir(parents=True,exist_ok=True)
             else:
