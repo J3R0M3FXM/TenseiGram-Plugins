@@ -235,3 +235,34 @@ class GitArchiveRootDirectoriesTest(unittest.TestCase):
                 for name,data in [('repo/manifest.json',b'{}'),('repo/source/app/view.ts',b'view'),('repo/dist/index.html',b'page')]:
                     item=tarfile.TarInfo(name);item.size=len(data);output.addfile(item,io.BytesIO(data))
             a.unpack(archive,root/'out');self.assertEqual((root/'out/source/app/view.ts').read_bytes(),b'view');self.assertEqual((root/'out/dist/index.html').read_bytes(),b'page')
+
+class ScopedValidationRecoveryTest(unittest.TestCase):
+    def prepare(self,tmp):
+        import shutil
+        agent,payload,sha,m=TermuxDeployTest().fixture(tmp)
+        for name in m['sources']:
+            p=agent.sandbox/name;p.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(payload/'source'/name,p)
+        folder=payload.parent;(folder/'sandbox-dist-before').mkdir();(folder/'sandbox-dist-before/index.html').write_text('old build')
+        (agent.sandbox/'dist').mkdir();(agent.sandbox/'dist/index.html').write_text('failed build')
+        pending=agent.state/'pending.json';a.save(pending,{'phase':'validation','release':sha,'baseCommit':m['baseCommit']})
+        return agent,pending,folder,m
+    def call(self,agent,pending,m):
+        original=a.run
+        def fake(args,cwd=None,check=True):
+            if args[:2]==['gh','api']:return subprocess.CompletedProcess(args,0,json.dumps({'value':json.dumps({'version':1,'release':json.loads(pending.read_text())['release'],'baseCommit':m['baseCommit']})}).encode(),b'')
+            return original(args,cwd,check)
+        with patch.object(a,'run',side_effect=fake),patch.object(agent,'status'):agent.recover_failed_validation(pending)
+    def test_exact_failed_sources_are_archived_then_restored_without_touching_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,pending,folder,m=self.prepare(tmp);self.call(agent,pending,m)
+            self.assertTrue(a.clean(agent.sandbox));self.assertTrue(a.clean(agent.checkout));self.assertFalse(pending.exists())
+            self.assertEqual((agent.sandbox/'app/view.ts').read_text(),'old');self.assertFalse((agent.sandbox/'tgcloud/lib/shared.js').exists())
+            self.assertEqual((folder/'failed-validation-source/app/view.ts').read_text(),'new');self.assertEqual((folder/'failed-validation-dist/index.html').read_text(),'failed build')
+            self.assertEqual((agent.sandbox/'dist/index.html').read_text(),'old build')
+    def test_unknown_local_edits_block_recovery_and_are_preserved(self):
+        for extra in [True,False]:
+            with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
+                agent,pending,folder,m=self.prepare(tmp)
+                p=agent.sandbox/('personal-work.txt' if extra else 'app/view.ts');p.write_text('preserve this')
+                with self.assertRaises(a.Blocked):self.call(agent,pending,m)
+                self.assertEqual(p.read_text(),'preserve this');self.assertTrue(pending.exists());self.assertFalse((folder/'failed-validation-source').exists())

@@ -253,8 +253,45 @@ class Agent:
         if result.returncode:raise Blocked('Could not report scoped source review')
         save(receipt,report)
 
+    def recover_failed_validation(self,pending):
+        job=json.loads(pending.read_text())
+        if job.get('phase')!='validation':return
+        response=run(['gh','api',f'repos/{REPO}/actions/variables/PRIME_TERMUX_RECOVERY_REQUEST'],check=False)
+        if response.returncode:return
+        request=json.loads(json.loads(response.stdout)['value'])
+        if request!={'version':1,'release':job['release'],'baseCommit':job['baseCommit']}:return
+        folder=self.state/'releases'/job['release'];m=manifest(folder/'payload')
+        if m['baseCommit']!=job['baseCommit'] or head(self.sandbox)!=m['baseCommit'] or head(self.checkout)!=m['baseCommit'] or not clean(self.checkout):raise Blocked('Recovery baseline changed; preserving work')
+        changed=set(text(['git','diff','--name-only'],self.sandbox).splitlines())|set(text(['git','ls-files','--others','--exclude-standard'],self.sandbox).splitlines())
+        if not changed.issubset(m['sources']) or text(['git','diff','--cached','--name-only'],self.sandbox):raise Blocked('Unrelated edits prevent scoped validation recovery')
+        originals={}
+        for name,item in m['sources'].items():
+            path=no_symlink(self.sandbox,name)
+            if digest(path)!=item['sha256']:raise Blocked('Source changed after failed validation; preserving work: '+name)
+            old=run(['git','show',m['baseCommit']+':'+name],self.sandbox,check=False)
+            data=old.stdout if old.returncode==0 else None
+            if (hashlib.sha256(data).hexdigest() if data is not None else None)!=item['before']:raise Blocked('Recovery source hash mismatch')
+            originals[name]=data
+        backup=folder/'failed-validation-source'
+        if backup.exists():raise Blocked('Recovery evidence already exists')
+        if (self.sandbox/'dist').is_symlink():raise Blocked('Symlinked build output prevents recovery')
+        for name in originals:
+            dest=backup/name;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(self.sandbox/name,dest)
+        if (self.sandbox/'dist').exists():shutil.copytree(self.sandbox/'dist',folder/'failed-validation-dist')
+        for name,data in originals.items():
+            dest=self.sandbox/name
+            if data is None:dest.unlink()
+            else:dest.write_bytes(data)
+        if (folder/'sandbox-dist-before').exists():
+            if (self.sandbox/'dist').exists():shutil.rmtree(self.sandbox/'dist')
+            shutil.copytree(folder/'sandbox-dist-before',self.sandbox/'dist')
+        if not clean(self.sandbox):raise Blocked('Recovery left unexpected worktree changes; evidence retained')
+        save(folder/'recovery.json',{'release':job['release'],'baseCommit':m['baseCommit'],'time':int(time.time())})
+        pending.unlink();self.status('recovered_validation',release=job['release'])
+
     def once(self):
         pending=self.state/'pending.json'
+        if pending.exists():self.recover_failed_validation(pending)
         if pending.exists():
             p=json.loads(pending.read_text())
             if p.get('phase')!='deploy':raise Blocked('Interrupted preparation; recovery files retained at '+str(self.state))
