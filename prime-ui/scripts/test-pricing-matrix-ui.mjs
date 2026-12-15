@@ -20,7 +20,7 @@ await act(async()=>root.unmount());
 const testRoot=createRoot(document.getElementById('root'));let saveFails=true;let touched=[];
 const persistentApply=async(next,ids)=>{touched=ids;if(saveFails)throw Error('Backend price write rejected');};
 await act(async()=>testRoot.render(createElement(Panel,{variants,disabled:false,persisted:true,onApply:persistentApply})));
-await change('0.10 reference price','100');await change('1.00 reference price','1000');await act(async()=>button('Generate Preview').click());await change('Variant for 0.20 g','variant:0');
+await change('0.10 reference price','100');await change('1.00 reference price','1000');await act(async()=>button('Generate Preview').click());for(const node of document.querySelectorAll('select[aria-label^="Variant for"]'))await change(node.getAttribute('aria-label'),'');await change('Variant for 0.20 g','variant:0');
 await act(async()=>button('Apply and Save Prices').click());assert.match(document.body.textContent,/Backend price write rejected/);assert.equal(document.querySelectorAll('.prime-pricing-matrix__row').length,10);assert.equal(document.body.textContent.includes('Prices saved and verified'),false);
 saveFails=false;await act(async()=>button('Apply and Save Prices').click());assert.deepEqual(touched,['v1']);assert.match(document.body.textContent,/Prices saved and verified/);assert.equal(document.querySelectorAll('.prime-pricing-matrix__row').length,0);
 await act(async()=>testRoot.unmount());

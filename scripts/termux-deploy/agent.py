@@ -15,7 +15,10 @@ class Blocked(Exception):pass
 
 def run(args,cwd=None,check=True):
     p=subprocess.run([str(x) for x in args],cwd=cwd,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=1800)
-    if check and p.returncode:raise Blocked('Command failed: '+str(args[0])+' '+str(args[1])+'. Inspect the command locally; no raw credential-bearing output was published.')
+    if check and p.returncode:
+        checks=re.findall(r'scripts/(test-[a-zA-Z0-9_-]+\.mjs)',p.stderr.decode(errors='replace'))
+        detail=(' Regression: '+checks[-1]+'.') if checks else ''
+        raise Blocked('Command failed: '+str(args[0])+' '+str(args[1])+'.'+detail+' Raw command output remains on the device.')
     return p
 
 def text(args,cwd=None):return run(args,cwd).stdout.decode().strip()

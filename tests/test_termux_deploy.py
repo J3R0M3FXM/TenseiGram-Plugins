@@ -218,3 +218,9 @@ class FrontendInventoryTest(unittest.TestCase):
             with patch.object(a,'run',side_effect=run),patch.object(a.subprocess,'run',side_effect=upload):agent.review_source()
             inventory=json.loads(uploads[-1]);self.assertEqual(set(inventory),{'app/view.ts','lib/view.ts','index.html'})
             self.assertEqual(reports[-1]['frontendInventory']['files'],3)
+
+class ValidationFailureMetadataTest(unittest.TestCase):
+    def test_failure_reports_only_regression_filename_without_raw_output(self):
+        result=subprocess.CompletedProcess([],1,b'private customer content',b'private-token\n at file:///private/device/scripts/test-pos-ui.mjs:12:3')
+        with patch.object(a.subprocess,'run',return_value=result),self.assertRaises(a.Blocked) as caught:a.run(['npm','run','validate:miniapp'])
+        self.assertIn('test-pos-ui.mjs',str(caught.exception));self.assertNotIn('private-token',str(caught.exception));self.assertNotIn('customer content',str(caught.exception))
