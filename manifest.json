@@ -86,6 +86,10 @@
     "tgcloud/endpoints/createPosOrder.js": {
       "before": "cf45c57993df43f13b7981e000aa70cbe2e75ff3b6e86a0ae2c359fbca6145d5",
       "sha256": "05639a6b2afc3b5f9d703ccc4fa16c11e7b2e6f9c4156e9597f7db72b98a9f55"
+    },
+    "scripts/test-pricing-catalog.mjs": {
+      "before": "b3d04e3bdffefb670ab0c5c9fd625b4e3b839e7ac15f5f7bb7384daf078b2da5",
+      "sha256": "ed5414124c40888ebcc08a2e08a8d8d448ef03886ba970691ec95f0540ed9381"
     }
   },
   "assets": {
