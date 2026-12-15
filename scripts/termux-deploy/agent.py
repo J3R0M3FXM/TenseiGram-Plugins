@@ -13,11 +13,29 @@ ROOT_FILES={'package.json','package-lock.json','bun.lock','bun.lockb','index.htm
 
 class Blocked(Exception):pass
 
+def push_diagnostics(output):
+    lines=[]
+    for line in output.decode(errors='replace').splitlines():
+        line=re.sub(r'\x1b\[[0-9;]*m','',line).strip()
+        if not re.search(r'error|fail|unknown|invalid|usage|denied|unauthori|quota|too large|too many|HTTP [45]\d\d',line,re.I):continue
+        if re.search(r'token|secret|password|authorization|bearer|credential|api.?key',line,re.I):
+            if re.search(r'expired|invalid|unauthori|denied|missing',line,re.I):lines.append('Authentication or credential configuration error (details withheld).')
+            continue
+        line=re.sub(r'https?://[^\s]+','[URL]',line)
+        line=re.sub(r'[A-Za-z0-9_+/=-]{40,}','[opaque value]',line)
+        line=re.sub(r'\d{7,}','[number]',line)
+        line=re.sub(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}','[email]',line)
+        lines.append(line[:500])
+    return ' | '.join(lines[-5:])[:1500]
+
 def run(args,cwd=None,check=True):
     p=subprocess.run([str(x) for x in args],cwd=cwd,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=1800)
     if check and p.returncode:
         checks=re.findall(r'scripts/(test-[a-zA-Z0-9_-]+\.mjs)',p.stderr.decode(errors='replace'))
         detail=(' Regression: '+checks[-1]+'.') if checks else ''
+        if 'push' in args and 'tgcloud' in args:
+            diagnostic=push_diagnostics(p.stdout+b'\n'+p.stderr)
+            if diagnostic:detail+=' Sanitized push diagnostics: '+diagnostic
         raise Blocked('Command failed: '+str(args[0])+' '+str(args[1])+'.'+detail+' Raw command output remains on the device.')
     return p
 

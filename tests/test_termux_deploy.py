@@ -266,3 +266,9 @@ class ScopedValidationRecoveryTest(unittest.TestCase):
                 p=agent.sandbox/('personal-work.txt' if extra else 'app/view.ts');p.write_text('preserve this')
                 with self.assertRaises(a.Blocked):self.call(agent,pending,m)
                 self.assertEqual(p.read_text(),'preserve this');self.assertTrue(pending.exists());self.assertFalse((folder/'failed-validation-source').exists())
+
+class PushDiagnosticsTest(unittest.TestCase):
+    def test_actionable_error_is_retained_while_sensitive_details_are_withheld(self):
+        value=a.push_diagnostics(b'Error: unknown argument tgcloud/lib/file.js\nError: authorization Bearer secret-value\nError: invalid token abc\nHTTP 403 https://private.test?key=bad\nFailed for person@example.test 1234567890 '+b'a'*60)
+        self.assertIn('unknown argument',value);self.assertIn('HTTP 403',value)
+        for secret in ['secret-value','private.test','person@example.test','1234567890','a'*60]:self.assertNotIn(secret,value)
