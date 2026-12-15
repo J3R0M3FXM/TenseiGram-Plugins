@@ -90,6 +90,14 @@
     "scripts/test-pricing-catalog.mjs": {
       "before": "b3d04e3bdffefb670ab0c5c9fd625b4e3b839e7ac15f5f7bb7384daf078b2da5",
       "sha256": "ed5414124c40888ebcc08a2e08a8d8d448ef03886ba970691ec95f0540ed9381"
+    },
+    "scripts/test-pos-ui.mjs": {
+      "before": "4c549e976b99cb836e3fda3d44b4ce8bbb374b0d9a458d6286643a6e10ad1d6d",
+      "sha256": "0641f676161791635983b768eba310a7ae012c7d0cd47ea1c02797df2cb0bb55"
+    },
+    "scripts/test-pos-bill-retry.mjs": {
+      "before": "fd40414c355c8e95eaf4f37314accfff7c9caf9169b14c4351100eeffa155183",
+      "sha256": "3643c654647ee0bec7a46ebcad82132d0552001571e22a27ac3bf09b640de9b7"
     }
   },
   "assets": {
