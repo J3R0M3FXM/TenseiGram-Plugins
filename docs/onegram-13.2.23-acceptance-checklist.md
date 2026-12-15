@@ -1,6 +1,6 @@
 # OneGram 13.2.23 — Acceptance Checklist
 
-This is the combined scope requested on December 14, 2026. Do not publish a partial update as if the TGCloud backend had also been deployed.
+This is the combined scope requested for the December 15, 2026 update. Do not publish a partial update as if the TGCloud backend had also been deployed.
 
 - [ ] Publication History: open from Composer’s folder menu. Check All, Published and Needs Review; date/time rows must wrap, and View Details must show upload/confirmation times. Only the current account’s history appears. Clearing history must retain scheduled posts.
 - [ ] UI copy and buttons: check Post Now, Schedule, Save Draft, Edit Link and Remove Link. Titles/actions use Title Case; body/helper text uses sentence case. All three composer actions remain in one row with consistent height and spacing.
@@ -12,11 +12,18 @@ This is the combined scope requested on December 14, 2026. Do not publish a part
 - [ ] Pricing matrix: generate from 0.10 and 1.00 anchors. Review uniquely suggested existing-variant matches and choose ambiguous mappings explicitly. Apply and Save Prices must write and read back the persisted prices before showing success. New products still require Save Product.
 - [ ] Price propagation: open the Shop and POS after applying a matrix. Check the same variant’s display price, cart price and authoritative POS quote. An existing invoice retains its original saved amount. Stock, images, names and other variant settings must remain intact.
 - [ ] Bulk bases: displayed quantities 1.50 / 2.00 / 2.50 / 5.00 use net pricing bases 1.30 / 1.70 / 2.20 / 4.70. Review the displayed preview before applying actual selling prices.
+- [ ] Story audience: open My Story privacy, choose Everyone Except, select exclusions and confirm they remain selected after saving/reopening a draft.
+- [ ] Scheduler: check the visible date, hour, minute and device time zone before confirming. Compare Scheduled For with Posted At in Publication History; confirmation time is shown separately.
+- [ ] X review: open the OneGram X draft with both caption and media. Confirm the attachment appears before posting; a local OneGram draft is separate from X’s own Drafts folder. X still requires the user’s final Post action.
 - [ ] Session retention: enter a POS order, switch to Chats and return. Shop/Admin must remain loaded in the same app session; keep existing authentication and account isolation.
 - [ ] APK update: verify the package/signing key match the deployed 13.2.22 build and the version code increases. Install over the existing app without uninstalling.
 
-## Current validation notes
+## Validation and release evidence
 
-Targeted tests cover native list/link handling, guest invoice IDs/handles, invoice drawing/QR bounds, delivery notes, immutable checkout recovery, saved matrix prices, inventory/media preservation and concurrent product edits. The Android UI/compile gate must pass before APK delivery.
+- Android run 49337682995 passed all 22 UI checks, ARM64 compilation, APK native runtime checks and all 120 embedded production UI asset checks.
+- The packaged update report confirms `com.tensei.pluginlab`, version code 73255, and the same signing key as 13.2.22 (73245).
+- Local tests cover list/link behavior, guest invoice IDs/handles, invoice layout, matrix persistence, stock/media preservation and concurrent edits. The current phone POS endpoint also passed the isolated checkout/idempotency tests.
+- The normal TGCloud frontend was reconstructed from all 320 current phone frontend build-input hashes and retains its normal `/` asset base. The phone release gate must validate its full current backend and compare all 120 resulting asset hashes before promotion and deployment.
+- No real order, customer message, or product-price change was submitted during isolated tests. Test actual selling prices explicitly before pressing Apply and Save Prices.
 
-The source archive embedded in `prime-ui` omits most TGCloud modules, so its full serverless release validator cannot run end to end against that snapshot. The available canonical Sandbox’s full validator also has an existing Orders detail-error regression in an untouched component. Do not bypass either gate or deploy an old full-tree snapshot over the phone. Retrieve and reconcile the phone’s current reviewed source and run its release validation before promoting a targeted TGCloud release.
+APK SHA-256: `2bac5716e97a1a5b6002e55a8c170a25eab8b9175c529ba4d720ca2d14af412a`.
