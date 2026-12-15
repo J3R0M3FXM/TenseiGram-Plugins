@@ -93,11 +93,14 @@ import me.vkryl.android.animator.FactorAnimator;
 
 public class MainTabsActivity extends ViewPagerActivity implements NotificationCenter.NotificationCenterDelegate, FactorAnimator.Target {
 
-    public static final int TABS_COUNT = 4;
+    /** Prime services are real pager tabs, not fragments overlaid with a second nav. */
+    public static final int TABS_COUNT = 6;
     private static final int POSITION_CHATS = 0;
     private static final int POSITION_CONTACTS = 1;
     private static final int POSITION_CALLS_OR_SETTINGS = 2;
     private static final int POSITION_PROFILE = 3;
+    private static final int POSITION_SHOP = 4;
+    private static final int POSITION_ADMIN = 5;
 
     private static final int INDEX_CHATS = 0;
     private static final int INDEX_CONTACTS = 1;
@@ -979,6 +982,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             // args.putBoolean("expandPhoto", true);
             args.putBoolean("hasMainTabs", true);
             return new ProfileActivity(args);
+        } else if (position == POSITION_SHOP || position == POSITION_ADMIN) {
+            Bundle args = new Bundle();
+            args.putString(PrimeServiceActivity.ARG_MODE,
+                    position == POSITION_ADMIN
+                            ? PrimeServiceActivity.MODE_ADMIN
+                            : PrimeServiceActivity.MODE_SHOP);
+            return new PrimeServiceActivity(args);
         }
         return null;
     }
@@ -997,9 +1007,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             tab.setSelected(indexToPosition(a) == position, animated);
         }
         if (serviceTabs != null) {
-            for (GlassTabView tab : serviceTabs) {
-                tab.setSelected(false, animated);
-            }
+            serviceTabs[0].setSelected(position == POSITION_SHOP, animated);
+            serviceTabs[1].setSelected(position == POSITION_ADMIN, animated);
         }
     }
 
@@ -1016,26 +1025,20 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private void openPrimeService(String startParam, GlassTabView selectedTab) {
-        BaseFragment current = getCurrentVisibleFragment();
-        if (current instanceof PrimeServiceActivity) {
+        final int position = PrimeServiceActivity.MODE_ADMIN.equals(startParam)
+                ? POSITION_ADMIN : POSITION_SHOP;
+        if (viewPager == null || viewPager.isManualScrolling() || viewPager.isTouch()) {
             return;
         }
-        if (serviceTabs != null) {
-            for (GlassTabView tab : serviceTabs) {
-                tab.setSelected(tab == selectedTab, true);
+        if (viewPager.getCurrentPosition() == position) {
+            final BaseFragment current = getCurrentVisibleFragment();
+            if (current instanceof MainTabsActivity.TabFragmentDelegate) {
+                ((MainTabsActivity.TabFragmentDelegate) current).onParentScrollToTop();
             }
+            return;
         }
-        Bundle args = new Bundle();
-        args.putString(PrimeServiceActivity.ARG_MODE,
-                PrimeServiceActivity.MODE_ADMIN.equals(startParam)
-                        ? PrimeServiceActivity.MODE_ADMIN
-                        : PrimeServiceActivity.MODE_SHOP);
-        if (!presentFragment(new PrimeServiceActivity(args))) {
-            BaseFragment fragment = getCurrentVisibleFragment();
-            if (fragment != null) {
-                BulletinFactory.of(fragment).createErrorBulletin(getString(R.string.PrimeServiceUnavailable)).show();
-            }
-        }
+        selectTab(position, true);
+        viewPager.scrollToPosition(position);
     }
 
     public void setGestureSelectedOverride(float animatedPosition, boolean allow) {
