@@ -273,3 +273,36 @@ class PushDiagnosticsTest(unittest.TestCase):
         self.assertIn('unknown argument',value);self.assertIn('HTTP 403',value)
         self.assertIn('Server has new revisions',a.push_diagnostics(b'Server has new revisions since your last sync.\n Server revision: 40\n Your revision: 39'))
         for secret in ['secret-value','private.test','person@example.test','1234567890','a'*60]:self.assertNotIn(secret,value)
+
+class ProductModuleBundlingTest(unittest.TestCase):
+    def test_packaging_reuses_validated_function_without_changing_checkout_or_credentials(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,_,_,_=TermuxDeployTest().fixture(tmp)
+            endpoint="import { db, EndpointError } from 'sdk';\nimport { updateVariantPrices } from '../lib/product-price-update.js';\nexport default async function handler(input){return updateVariantPrices(input);}\n"
+            helper="import { db, EndpointError } from 'sdk';\nexport async function updateVariantPrices(input){return input;}\n"
+            regression="const source=readFileSync('tgcloud/lib/product-price-update.js','utf8').replace(/^import .*;\\n/gm,'').replace('export async function','async function');\nconst update=new Function('db','EndpointError',source+';return updateVariantPrices;')(db,EndpointError);"
+            for name,value in [('tgcloud/endpoints/manageProducts.js',endpoint),('tgcloud/lib/product-price-update.js',helper),('scripts/test-product-price-update.mjs',regression)]:
+                p=agent.sandbox/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(value)
+            a.run(['git','add','.'],agent.sandbox);a.run(['git','commit','-m','validated modular prices'],agent.sandbox);a.run(['git','merge','--ff-only',a.head(agent.sandbox)],agent.checkout)
+            (agent.checkout/'.tgcloud').mkdir();(agent.checkout/'.tgcloud/credentials').write_text('owner-secret')
+            (agent.checkout/'dist').mkdir();(agent.checkout/'dist/index.html').write_text('validated asset')
+            pending={'commit':a.head(agent.checkout),'modules':['tgcloud/lib/product-price-update.js','tgcloud/endpoints/manageProducts.js'],'assets':a.regular_tree(agent.checkout/'dist')}
+            original=a.run;calls=[]
+            def fake(args,cwd=None,check=True):
+                calls.append(args)
+                if args[0] in ['node','npm']:return subprocess.CompletedProcess(args,0,a.APP.encode(),b'')
+                return original(args,cwd,check)
+            with patch.object(a,'run',side_effect=fake):
+                with agent.deployment_workspace(pending) as (root,modules):
+                    self.assertNotEqual(root,agent.checkout);self.assertEqual(modules,['tgcloud/endpoints/manageProducts.js'])
+                    self.assertFalse((root/'tgcloud/lib/product-price-update.js').exists());self.assertIn('async function updateVariantPrices(input)',(root/'tgcloud/endpoints/manageProducts.js').read_text())
+                    self.assertNotIn("from '../lib/product-price-update.js'",(root/'tgcloud/endpoints/manageProducts.js').read_text());self.assertTrue((root/'.tgcloud').is_symlink())
+                    self.assertEqual(a.regular_tree(root/'dist'),pending['assets'])
+                self.assertFalse(root.exists())
+            self.assertEqual((agent.checkout/'tgcloud/endpoints/manageProducts.js').read_text(),endpoint)
+            self.assertEqual((agent.checkout/'.tgcloud/credentials').read_text(),'owner-secret');self.assertTrue(a.clean(agent.checkout))
+            self.assertIn(['node','bundle-price-regression.mjs'],calls)
+    def test_unexpected_helper_or_import_shapes_are_rejected(self):
+        for endpoint,helper in [('missing','unknown'),("import { updateVariantPrices } from '../lib/product-price-update.js';\n",'unknown')]:
+            with self.assertRaises(a.Blocked):a.bundled_product_prices(endpoint,helper)

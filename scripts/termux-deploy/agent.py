@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Private GitHub release queue -> validated Termux worktrees -> scoped TGCloud push."""
+from contextlib import contextmanager
 import argparse,base64,fcntl,hashlib,json,os,re,shutil,subprocess,sys,tarfile,tempfile,time
 from pathlib import Path,PurePosixPath
 
@@ -132,6 +133,14 @@ def update_agent(path=None):
     replacement=path.with_suffix('.new.py');replacement.write_bytes(code);replacement.chmod(0o600);replacement.replace(path)
     return True
 
+def bundled_product_prices(endpoint,helper):
+    dependency="import { updateVariantPrices } from '../lib/product-price-update.js';\n"
+    sdk="import { db, EndpointError } from 'sdk';\n"
+    declaration='export async function updateVariantPrices'
+    if endpoint.count(dependency)!=1 or not helper.startswith(sdk) or helper.count(declaration)!=1:raise Blocked('Unexpected price-helper bundle inputs')
+    body=helper[len(sdk):].replace(declaration,'async function updateVariantPrices',1)
+    return endpoint.replace(dependency,'',1)+'\n// Validated price helper, bundled to retain the existing remote module count.\n'+body
+
 class Agent:
     def __init__(self,home):
         self.home=home;self.sandbox=home/'Prime-TGCloud-Sandbox';self.checkout=home/'Prime-TGCloud-Checkout'
@@ -205,12 +214,53 @@ class Agent:
             # One setup-time authenticated read; no code deployment, migration or data writes.
             run(CLI+['fetch'],self.checkout)
             save(receipt,{'appId':APP,'verifiedAt':int(time.time())})
+    @contextmanager
+    def deployment_workspace(self,pending):
+        helper='tgcloud/lib/product-price-update.js'
+        if helper not in pending['modules']:
+            yield self.checkout,pending['modules'];return
+        # Package the already-validated helper into an existing endpoint. The tracked
+        # Checkout and its credentials are never rewritten or copied.
+        parent=self.state/'deploy-bundles';parent.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=pending['commit'][:12]+'-',dir=parent) as tmp:
+            root=Path(tmp)
+            archive=run(['git','archive','--format=tar','HEAD','--','tgcloud'],self.checkout).stdout
+            import io
+            with tarfile.open(fileobj=io.BytesIO(archive)) as source:
+                for item in source:
+                    safe_path(item.name)
+                    if not(item.name=='tgcloud' or item.name.startswith('tgcloud/')) or not(item.isfile() or item.isdir()):raise Blocked('Unexpected backend archive entry')
+                    dest=root/item.name
+                    if item.isdir():dest.mkdir(parents=True,exist_ok=True)
+                    else:
+                        dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(source.extractfile(item).read())
+            endpoint=root/'tgcloud/endpoints/manageProducts.js';helper_path=root/helper
+            endpoint.write_text(bundled_product_prices(endpoint.read_text(),helper_path.read_text()));helper_path.unlink()
+            shutil.copytree(self.checkout/'dist',root/'dist')
+            if regular_tree(root/'dist')!=pending['assets']:raise Blocked('Packaged static assets changed')
+            for name in ['.tgcloud','tgcloud.json','tgcloud.jsonc','package.json','node_modules']:
+                path=self.checkout/name
+                if path.exists():(root/name).symlink_to(path,target_is_directory=path.is_dir())
+            run(['node','--check','tgcloud/endpoints/manageProducts.js'],root)
+            # Reuse the real SQLite regression against the actual bundled endpoint,
+            # including its Admin gate, not a separately maintained helper copy.
+            test=(self.checkout/'scripts/test-product-price-update.mjs').read_text()
+            old="const source=readFileSync('tgcloud/lib/product-price-update.js','utf8').replace(/^import .*;\\n/gm,'').replace('export async function','async function');\nconst update=new Function('db','EndpointError',source+';return updateVariantPrices;')(db,EndpointError);"
+            new="const source=readFileSync('tgcloud/endpoints/manageProducts.js','utf8').replace(/^import[\\s\\S]*?;\\n/gm,'').replace('export default async function','async function handler');\nconst handler=new Function('db','EndpointError','requireAdmin',source+';return handler;')(db,EndpointError,async ctx=>{if(!ctx?.admin)throw new EndpointError('Admin required',{code:'ADMIN_REQUIRED'});});\nawait assert.rejects(handler({action:'updateVariantPrices'},{}),{code:'ADMIN_REQUIRED'});\nconst update=input=>handler({action:'updateVariantPrices',...input},{admin:true});"
+            if test.count(old)!=1:raise Blocked('Unexpected bundled price regression fixture')
+            (root/'bundle-price-regression.mjs').write_text(test.replace(old,new,1))
+            run(['node','bundle-price-regression.mjs'],root)
+            if APP not in text(CLI+['status'],root):raise Blocked('Packaged deployment app identity changed')
+            save(self.state/'last-deployment-bundle.json',{'commit':pending['commit'],'endpointSha256':digest(endpoint),'assets':pending['assets'],'inlinedModule':helper})
+            yield root,[name for name in pending['modules'] if name!=helper]
+
     def pending_deploy(self,pending):
         if head(self.sandbox)!=pending['commit'] or head(self.checkout)!=pending['commit'] or not clean(self.sandbox) or not clean(self.checkout):raise Blocked('Worktrees changed after validation')
         if regular_tree(self.checkout/'dist')!=pending['assets']:raise Blocked('Checkout assets changed after validation')
         self.ensure_app()
         self.status('deploying',release=pending['release'],commit=pending['commit'])
-        run(CLI+['push','dist/']+pending['modules'],self.checkout)
+        with self.deployment_workspace(pending) as (project,modules):
+            run(CLI+['push','dist/']+modules,project)
         save(self.state/'completed.json',{'release':pending['release'],'commit':pending['commit']})
         (self.state/'pending.json').unlink()
         self.status('deployed',release=pending['release'],commit=pending['commit'])
