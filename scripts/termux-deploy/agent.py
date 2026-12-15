@@ -17,7 +17,7 @@ def push_diagnostics(output):
     lines=[]
     for line in output.decode(errors='replace').splitlines():
         line=re.sub(r'\x1b\[[0-9;]*m','',line).strip()
-        if not re.search(r'error|fail|unknown|invalid|usage|denied|unauthori|quota|too large|too many|HTTP [45]\d\d',line,re.I):continue
+        if not re.search(r'error|fail|unknown|invalid|usage|denied|unauthori|quota|too large|too many|revision|cannot deploy|not found|not in a deployed|HTTP [45]\d\d',line,re.I):continue
         if re.search(r'token|secret|password|authorization|bearer|credential|api.?key',line,re.I):
             if re.search(r'expired|invalid|unauthori|denied|missing',line,re.I):lines.append('Authentication or credential configuration error (details withheld).')
             continue
