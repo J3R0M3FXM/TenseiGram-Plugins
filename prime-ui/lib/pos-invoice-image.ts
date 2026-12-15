@@ -40,16 +40,27 @@ function paymentDeadline(value: string) {
   return `${parts.hour}:${parts.minute}:${parts.second} ${parts.dayPeriod.toUpperCase()}`;
 }
 
+/** Keep normal words intact; split only a token wider than the entire column. */
 function wrapped(ctx: CanvasRenderingContext2D, value: string, width: number) {
   const lines: string[] = [];
-  let line = '';
-  for (const character of Array.from(String(value || ''))) {
-    if (character === '\n' || (line && ctx.measureText(line + character).width > width)) {
-      lines.push(line); line = character === '\n' ? '' : character;
-    } else line += character;
+  const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : undefined;
+  for (const paragraph of String(value || '').replace(/\r\n?/g, '\n').split('\n')) {
+    const words = paragraph.trim().split(/\s+/u).filter(Boolean);
+    let line = '';
+    for (const word of words) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (ctx.measureText(candidate).width <= width) { line = candidate; continue; }
+      if (line) { lines.push(line); line = ''; }
+      if (ctx.measureText(word).width <= width) { line = word; continue; }
+      const characters = segmenter ? Array.from(segmenter.segment(word), part => part.segment) : Array.from(word);
+      for (const character of characters) {
+        if (line && ctx.measureText(line + character).width > width) { lines.push(line); line = ''; }
+        line += character;
+      }
+    }
+    lines.push(line);
   }
-  if (line) lines.push(line);
-  return lines.length ? lines : [''];
+  return lines;
 }
 
 type ArtworkImage = DocumentArtworkImage;
@@ -187,21 +198,23 @@ export function drawPosInvoice(canvas: HTMLCanvasElement, invoice: PosInvoice, q
     if(!paid)text('PLEASE SEND A COPY OF PAYMENT RECEIPT IN THIS CHAT',23,navy,true);
     y+=12;text('Thank You For Choosing PRIME',30,navy,true,true);
     if(paid)text('Payment Has Been Recorded',23,muted,true);
-    return y+44;
+    return y;
   };
   const contentHeight=Math.ceil(render(false));
   if(contentHeight>8800)throw new Error('This invoice is too long for one image. Shorten item names or split the order.');
-  // 3:4 portrait, exported as a high-resolution PNG. Fit long orders without cropping.
-  const width=1500,height=2000;
+  // Size the receipt to its content. A fixed aspect ratio shrinks tall invoices
+  // and adds wide side gutters; keep the same readable scale for every order.
+  const width=1500, trimX=24, contentTop=44, outerPadding=24;
+  const scale=width/(WIDTH-2*trimX);
+  const height=Math.ceil((contentHeight-contentTop)*scale)+2*outerPadding;
   canvas.width=width;canvas.height=height;ctx.textBaseline='top';
   const background=ctx.createLinearGradient(0,0,0,height);
   background.addColorStop(0,POS_INVOICE_ARTWORK.backgroundTop);
   background.addColorStop(1,'#ffffff');
   ctx.fillStyle=background;ctx.fillRect(0,0,width,height);
   ctx.fillStyle=navy;ctx.fillRect(0,0,width,6);ctx.fillRect(0,height-6,width,6);
-  const scale=Math.min(width/WIDTH,(height-24)/contentHeight);
   ctx.save();
-  ctx.translate((width-WIDTH*scale)/2,12);
+  ctx.translate(-trimX*scale,outerPadding-contentTop*scale);
   ctx.scale(scale,scale);
   render(true);
   ctx.restore();
