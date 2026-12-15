@@ -23,7 +23,9 @@ This is the combined scope requested for the December 15, 2026 update. Do not pu
 - Android run 49337682995 passed all 22 UI checks, ARM64 compilation, APK native runtime checks and all 120 embedded production UI asset checks.
 - The packaged update report confirms `com.tensei.pluginlab`, version code 73255, and the same signing key as 13.2.22 (73245).
 - Local tests cover list/link behavior, guest invoice IDs/handles, invoice layout, matrix persistence, stock/media preservation and concurrent edits. The current phone POS endpoint also passed the isolated checkout/idempotency tests.
-- The normal TGCloud frontend was reconstructed from all 320 current phone frontend build-input hashes and retains its normal `/` asset base. The phone release gate must validate its full current backend and compare all 120 resulting asset hashes before promotion and deployment.
+- The normal TGCloud frontend was reconstructed from all 320 current phone frontend build-input hashes and retains its normal `/` asset base. The phone release gate passed against its full current backend and verified all 120 resulting asset hashes before promotion and deployment.
 - No real order, customer message, or product-price change was submitted during isolated tests. Test actual selling prices explicitly before pressing Apply and Save Prices.
 
 APK SHA-256: `2bac5716e97a1a5b6002e55a8c170a25eab8b9175c529ba4d720ca2d14af412a`.
+
+TGCloud deployment succeeded on December 15, 2026 at 12:58 PM Manila time. Sandbox and Checkout are clean and aligned at commit `7192f3057ec499777af54b26d8b0d81018c721d2`. The remote app reached its module cap; the deployed bundle embeds the unchanged, validated price helper in the existing Products endpoint. Its endpoint Admin gate and SQLite price regressions passed again after packaging. No remote modules, schemas or schedules were deleted or migrated.

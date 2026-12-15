@@ -1,0 +1,52 @@
+{
+  "version": "13.2.23",
+  "buildRun": 49337682995,
+  "buildSourceCommit": "15b540ef02ab504c87cb9c2f4aa2df08a2c48cf7",
+  "androidUiTests": {
+    "tests": 22,
+    "failures": 0,
+    "skipped": 0
+  },
+  "apk": {
+    "baselineRun": "49225366528",
+    "baseline": {
+      "package": "com.tensei.pluginlab",
+      "versionCode": 73245,
+      "signerSha256": "f52bb3a4a279efff50b95c19b3dbff76eabeceba7e9854e7727c78e1cba44177"
+    },
+    "update": {
+      "package": "com.tensei.pluginlab",
+      "versionCode": 73255,
+      "signerSha256": "f52bb3a4a279efff50b95c19b3dbff76eabeceba7e9854e7727c78e1cba44177"
+    },
+    "updateCompatible": true
+  },
+  "apkSha256": "2bac5716e97a1a5b6002e55a8c170a25eab8b9175c529ba4d720ca2d14af412a",
+  "productionUiAssetsVerified": 120,
+  "tgcloud": {
+    "state": "deployed",
+    "appId": "app8830494959",
+    "time": 1797310681,
+    "worktrees": {
+      "sandbox": {
+        "commit": "7192f3057ec499777af54b26d8b0d81018c721d2",
+        "tree": "6ad29d0af887319f23f78df9e948f3824faef0bc",
+        "clean": true,
+        "equalizerPresent": false,
+        "equalizerWorkflowPresent": false
+      },
+      "checkout": {
+        "commit": "7192f3057ec499777af54b26d8b0d81018c721d2",
+        "tree": "6ad29d0af887319f23f78df9e948f3824faef0bc",
+        "clean": true,
+        "equalizerPresent": false,
+        "equalizerWorkflowPresent": false
+      }
+    },
+    "differentFiles": [],
+    "tgcloudAccessVerified": true,
+    "release": "69ed28fe02f7b925d39897f914576127aaf64584",
+    "commit": "7192f3057ec499777af54b26d8b0d81018c721d2"
+  },
+  "priceHelperBundledIntoExistingEndpoint": true
+}
