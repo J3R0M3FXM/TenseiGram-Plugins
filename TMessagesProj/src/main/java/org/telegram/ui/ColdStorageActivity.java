@@ -287,7 +287,7 @@ public class ColdStorageActivity extends BaseFragment {
                 ArrayList<Uri> one = new ArrayList<>();
                 one.add(uris.get(i));
                 SendMessagesHelper.prepareSendingDocuments(account, null, null, one, marker, null, self,
-                        null, null, null, null, null, null, true, 0, null, null, 0, false, 0);
+                        null, null, null, null, null, true, 0, null, null, 0, false, 0);
             }
             showNotice("Upload queued in Telegram cloud");
         } catch (Exception e) {
