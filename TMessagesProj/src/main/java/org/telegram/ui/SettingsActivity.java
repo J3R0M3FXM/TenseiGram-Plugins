@@ -706,6 +706,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         items.add(SettingCell.Factory.of(100, 0xFF7B61FF, 0xFF5B3DF5, R.drawable.ic_tensei_mod_tool, "OneGram Mods", "Telegram Modification"));
+        items.add(SettingCell.Factory.of(101, 0xFF2FA7D8, 0xFF1677C8, R.drawable.settings_folders, "Cold Storage", "Private cloud file vault"));
         items.add(SettingCell.Factory.of(1, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.settings_account, getString(R.string.SettingsAccount), getString(R.string.SettingsAccountInfo)));
         items.add(SettingCell.Factory.of(2, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_chat, getString(R.string.SettingsChat), getString(R.string.SettingsChatInfo)));
         items.add(SettingCell.Factory.of(3, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_privacy, getString(R.string.SettingsPrivacySecurity), getString(R.string.SettingsPrivacySecurityInfo)));
@@ -838,6 +839,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 break;
             case 100: // TenseiGram: TenSei Mods
                 presentFragment(new TenseiModsActivity());
+                break;
+            case 101:
+                presentSettingFragment(new ColdStorageActivity());
                 break;
             case 2:
                 presentSettingFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC));
