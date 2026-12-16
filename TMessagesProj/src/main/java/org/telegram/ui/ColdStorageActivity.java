@@ -9,6 +9,7 @@ import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -389,13 +390,17 @@ public class ColdStorageActivity extends BaseFragment {
 
     private void showItemMenu(StorageItem item) {
         ArrayList<String> actions = new ArrayList<>();
-        if (!item.folder && !TextUtils.isEmpty(item.uri)) actions.add("Share file");
+        if (!item.folder && !TextUtils.isEmpty(item.uri)) {
+            actions.add("Share file");
+            actions.add("Open cloud copy");
+        }
         actions.add("Rename");
         actions.add("Delete from index");
         CharSequence[] values = actions.toArray(new CharSequence[0]);
         showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(item.name).setItems(values, (dialog, which) -> {
             String action = actions.get(which);
             if (action.startsWith("Share")) shareFile(item);
+            else if (action.startsWith("Open cloud")) openCloudVault();
             else if (action.startsWith("Rename")) rename(item);
             else delete(item);
         }).setNegativeButton("Cancel", null).create());
@@ -458,12 +463,25 @@ public class ColdStorageActivity extends BaseFragment {
 
     private void openFile(StorageItem item) {
         try {
+            if (!hasLocalSource(item)) {
+                openCloudVault();
+                return;
+            }
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(item.uri));
             intent.setDataAndType(Uri.parse(item.uri), TextUtils.isEmpty(item.mime) ? "*/*" : item.mime);
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             getParentActivity().startActivity(intent);
         } catch (Exception e) {
             showNotice("No app can open this file");
+        }
+    }
+
+    private boolean hasLocalSource(StorageItem item) {
+        try (ParcelFileDescriptor descriptor = getParentActivity().getContentResolver()
+                .openFileDescriptor(Uri.parse(item.uri), "r")) {
+            return descriptor != null;
+        } catch (Exception ignored) {
+            return false;
         }
     }
 
