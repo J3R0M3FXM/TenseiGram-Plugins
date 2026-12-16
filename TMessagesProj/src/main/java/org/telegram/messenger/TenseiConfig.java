@@ -31,6 +31,14 @@ public class TenseiConfig {
     public static boolean storySchedulerEnabled = true;
     public static boolean foregroundKeepAlive = false;
 
+    public static boolean secretaryEnabled = false;
+    public static String secretaryMessage = "Hi! How can I help you?";
+    public static String secretaryButtonOneText = "Open Shop";
+    public static String secretaryButtonOneUrl = "";
+    public static String secretaryButtonTwoText = "Contact Me";
+    public static String secretaryButtonTwoUrl = "";
+    public static int secretaryCooldownHours = 24;
+
     public static boolean expConfirmStickers = false;
 
     public static boolean autoGrammarCorrect = false;
@@ -79,6 +87,14 @@ public class TenseiConfig {
         storySchedulerEnabled = prefs.getBoolean("storySchedulerEnabled", true);
         foregroundKeepAlive = prefs.getBoolean("foregroundKeepAlive", false);
 
+        secretaryEnabled = prefs.getBoolean("secretaryEnabled", false);
+        secretaryMessage = prefs.getString("secretaryMessage", "Hi! How can I help you?");
+        secretaryButtonOneText = prefs.getString("secretaryButtonOneText", "Open Shop");
+        secretaryButtonOneUrl = prefs.getString("secretaryButtonOneUrl", "");
+        secretaryButtonTwoText = prefs.getString("secretaryButtonTwoText", "Contact Me");
+        secretaryButtonTwoUrl = prefs.getString("secretaryButtonTwoUrl", "");
+        secretaryCooldownHours = prefs.getInt("secretaryCooldownHours", 24);
+
         expConfirmStickers = prefs.getBoolean("expConfirmStickers", false);
         autoGrammarCorrect = prefs.getBoolean("autoGrammarCorrect", false);
         highSpeedNetworking = prefs.getBoolean("highSpeedNetworking", false);
@@ -115,6 +131,13 @@ public class TenseiConfig {
                 .putBoolean("ytdlEnabled", ytdlEnabled)
                 .putBoolean("storySchedulerEnabled", storySchedulerEnabled)
                 .putBoolean("foregroundKeepAlive", foregroundKeepAlive)
+                .putBoolean("secretaryEnabled", secretaryEnabled)
+                .putString("secretaryMessage", secretaryMessage)
+                .putString("secretaryButtonOneText", secretaryButtonOneText)
+                .putString("secretaryButtonOneUrl", secretaryButtonOneUrl)
+                .putString("secretaryButtonTwoText", secretaryButtonTwoText)
+                .putString("secretaryButtonTwoUrl", secretaryButtonTwoUrl)
+                .putInt("secretaryCooldownHours", secretaryCooldownHours)
                 .putBoolean("expConfirmStickers", expConfirmStickers)
                 .putBoolean("autoGrammarCorrect", autoGrammarCorrect)
                 .putBoolean("highSpeedNetworking", highSpeedNetworking)

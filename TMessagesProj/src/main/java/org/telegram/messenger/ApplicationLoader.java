@@ -267,6 +267,7 @@ public class ApplicationLoader extends Application {
                 SendMessagesHelper.getInstance(a).checkUnsentMessages();
             }
         }
+        TenseiSecretary.initialize();
 
         // TenseiGram: always use production Telegram servers, never the test backend
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {

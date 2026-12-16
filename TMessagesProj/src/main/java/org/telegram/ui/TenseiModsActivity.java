@@ -41,6 +41,7 @@ public class TenseiModsActivity extends BaseFragment implements NotificationCent
         super.onFragmentCreate();
         TenseiConfig.load();
         TenseiStoryScheduler.setEnabled(TenseiConfig.storySchedulerEnabled);
+        org.telegram.messenger.TenseiSecretary.initialize();
         hasOwnBackground = true;
         NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didSetNewTheme);
         return true;
@@ -288,6 +289,28 @@ public class TenseiModsActivity extends BaseFragment implements NotificationCent
         subContainer.setVisibility(TenseiConfig.commandsEnabled ? View.VISIBLE : View.GONE);
         groupCard.addView(subContainer, LayoutHelper.createLinear(
                 LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        LinearLayout secretaryCard = new LinearLayout(context);
+        secretaryCard.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable secretaryBg = new GradientDrawable();
+        secretaryBg.setColor(colorCard);
+        secretaryBg.setCornerRadius(AndroidUtilities.dp(22));
+        secretaryCard.setBackground(secretaryBg);
+        secretaryCard.addView(makeListToggleRow(context, R.drawable.ic_tensei_bot,
+                "Secretary", "Send a native welcome message in new private chats.", TenseiConfig.secretaryEnabled,
+                colorIconBg, colorIconTint, colorTitle, colorSub,
+                checked -> {
+                    TenseiConfig.secretaryEnabled = checked;
+                    TenseiConfig.save();
+                    org.telegram.messenger.TenseiSecretary.setEnabled(checked);
+                }), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        secretaryCard.addView(makeDivider(context, colorDivider));
+        secretaryCard.addView(makeListClickRow(context, R.drawable.ic_tensei_bot,
+                "Secretary Settings", "Configure the message and URL buttons",
+                colorIconBg, colorIconTint, colorTitle, colorSub, colorChevron,
+                v -> presentFragment(new TenseiSecretaryActivity())),
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        content.addView(secretaryCard, LayoutHelper.createLinear(-1, -2, 0, 10, 0, 0));
 
         com.exteragram.messenger.plugins.PluginsController engine = com.exteragram.messenger.plugins.PluginsController.getInstance();
         LinearLayout engineCard = new LinearLayout(context);
