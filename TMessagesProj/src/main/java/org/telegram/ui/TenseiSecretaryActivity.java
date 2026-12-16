@@ -104,9 +104,9 @@ public class TenseiSecretaryActivity extends BaseFragment {
         RadioButton textType = radio(context, "Text", "text", text);
         RadioButton photoType = radio(context, "Photo", "photo", text);
         RadioButton videoType = radio(context, "Video", "video", text);
-        contentType.addView(textType, LayoutHelper.createLinear(0, AndroidUtilities.dp(42), 1, 0, 0, 0, 0));
-        contentType.addView(photoType, LayoutHelper.createLinear(0, AndroidUtilities.dp(42), 1, 0, 0, 0, 0));
-        contentType.addView(videoType, LayoutHelper.createLinear(0, AndroidUtilities.dp(42), 1, 0, 0, 0, 0));
+        contentType.addView(textType, LayoutHelper.createLinear(0, 42, 1, 0, 0, 0, 0));
+        contentType.addView(photoType, LayoutHelper.createLinear(0, 42, 1, 0, 0, 0, 0));
+        contentType.addView(videoType, LayoutHelper.createLinear(0, 42, 1, 0, 0, 0, 0));
         contentCard.addView(contentType, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 9));
         contentHint = bodyText(context, "Send a text message.", muted, 12);
         contentCard.addView(contentHint, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 12));
@@ -132,10 +132,10 @@ public class TenseiSecretaryActivity extends BaseFragment {
 
         TextView add = action(context, "+  Add Button", accent, fieldColor(), 14, true);
         add.setOnClickListener(v -> addButton(context, "", "", text, muted));
-        content.addView(add, LayoutHelper.createLinear(-1, AndroidUtilities.dp(46), 0, 8, 0, 0));
+        content.addView(add, LayoutHelper.createLinear(-1, 46, 0, 8, 0, 0));
         TextView save = action(context, "Save", 0xffffffff, accent, 15, true);
         save.setOnClickListener(v -> saveAndClose());
-        content.addView(save, LayoutHelper.createLinear(-1, AndroidUtilities.dp(50), 0, 18, 0, 0));
+        content.addView(save, LayoutHelper.createLinear(-1, 50, 0, 18, 0, 0));
         fragmentView = scroll;
         return scroll;
     }
@@ -195,11 +195,19 @@ public class TenseiSecretaryActivity extends BaseFragment {
         View selected = checked == -1 ? null : contentType.findViewById(checked);
         if (selected != null && selected.getTag() != null) kind = String.valueOf(selected.getTag());
         boolean media = "photo".equals(kind) || "video".equals(kind);
-        message.setVisibility(media ? View.GONE : View.VISIBLE);
-        mediaPath.setVisibility(media ? View.VISIBLE : View.GONE);
-        caption.setVisibility(media ? View.VISIBLE : View.GONE);
+        setInputVisible(message, !media);
+        setInputVisible(mediaPath, media);
+        setInputVisible(caption, media);
         contentHint.setText(media ? ("photo".equals(kind) ? "Send a photo with an optional caption." : "Send a video with an optional caption.") : "Send a text message.");
         contentHint.setTextColor(muted);
+    }
+
+    private void setInputVisible(EditText edit, boolean visible) {
+        edit.setVisibility(visible ? View.VISIBLE : View.GONE);
+        Object label = edit.getTag();
+        if (label instanceof View) {
+            ((View) label).setVisibility(visible ? View.VISIBLE : View.GONE);
+        }
     }
 
     private void loadButtons(Context context, int text, int muted) {
@@ -231,6 +239,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
         ButtonFields fields = new ButtonFields();
         LinearLayout card = card(context, fieldColor(), 14);
         LinearLayout header = new LinearLayout(context);
+        header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = sectionTitle(context, "Button", textColor, 15);
         header.addView(title, LayoutHelper.createLinear(0, -2, 1, 0, 0, 0, 0));
@@ -290,6 +299,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
         }
         edit.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
         edit.setBackground(round(backgroundColor(), 12));
+        edit.setTag(label);
         container.addView(edit, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 9));
         return edit;
     }
