@@ -2,6 +2,9 @@ package org.telegram.messenger;
 
 import android.content.SharedPreferences;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 public class TenseiConfig {
 
     public static boolean hideTyping = false;
@@ -38,6 +41,10 @@ public class TenseiConfig {
     public static String secretaryButtonTwoText = "Contact Me";
     public static String secretaryButtonTwoUrl = "";
     public static int secretaryCooldownHours = 24;
+    public static String secretaryButtonsJson = "[]";
+    public static String secretaryContentType = "text";
+    public static String secretaryMediaPath = "";
+    public static String secretaryCaption = "";
 
     public static boolean expConfirmStickers = false;
 
@@ -94,6 +101,22 @@ public class TenseiConfig {
         secretaryButtonTwoText = prefs.getString("secretaryButtonTwoText", "Contact Me");
         secretaryButtonTwoUrl = prefs.getString("secretaryButtonTwoUrl", "");
         secretaryCooldownHours = prefs.getInt("secretaryCooldownHours", 24);
+        secretaryButtonsJson = prefs.getString("secretaryButtonsJson", "[]");
+        secretaryContentType = prefs.getString("secretaryContentType", "text");
+        secretaryMediaPath = prefs.getString("secretaryMediaPath", "");
+        secretaryCaption = prefs.getString("secretaryCaption", secretaryMessage);
+        if ("[]".equals(secretaryButtonsJson)) {
+            try {
+                JSONArray migrated = new JSONArray();
+                if (!secretaryButtonOneText.isEmpty() && !secretaryButtonOneUrl.isEmpty()) {
+                    migrated.put(new JSONObject().put("text", secretaryButtonOneText).put("url", secretaryButtonOneUrl));
+                }
+                if (!secretaryButtonTwoText.isEmpty() && !secretaryButtonTwoUrl.isEmpty()) {
+                    migrated.put(new JSONObject().put("text", secretaryButtonTwoText).put("url", secretaryButtonTwoUrl));
+                }
+                secretaryButtonsJson = migrated.toString();
+            } catch (Exception ignored) { }
+        }
 
         expConfirmStickers = prefs.getBoolean("expConfirmStickers", false);
         autoGrammarCorrect = prefs.getBoolean("autoGrammarCorrect", false);
@@ -138,6 +161,10 @@ public class TenseiConfig {
                 .putString("secretaryButtonTwoText", secretaryButtonTwoText)
                 .putString("secretaryButtonTwoUrl", secretaryButtonTwoUrl)
                 .putInt("secretaryCooldownHours", secretaryCooldownHours)
+                .putString("secretaryButtonsJson", secretaryButtonsJson)
+                .putString("secretaryContentType", secretaryContentType)
+                .putString("secretaryMediaPath", secretaryMediaPath)
+                .putString("secretaryCaption", secretaryCaption)
                 .putBoolean("expConfirmStickers", expConfirmStickers)
                 .putBoolean("autoGrammarCorrect", autoGrammarCorrect)
                 .putBoolean("highSpeedNetworking", highSpeedNetworking)

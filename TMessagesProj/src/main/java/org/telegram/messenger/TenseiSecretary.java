@@ -4,6 +4,12 @@ import android.content.SharedPreferences;
 import android.text.TextUtils;
 
 import org.telegram.tgnet.TLRPC;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import android.net.Uri;
+
+import java.io.File;
 import org.telegram.tgnet.tl.TL_keyboard;
 
 import java.util.ArrayList;
@@ -62,13 +68,32 @@ public final class TenseiSecretary implements NotificationCenter.NotificationCen
             long last = prefs == null ? 0 : prefs.getLong(key(account, dialogId), 0);
             long cooldown = Math.max(1, TenseiConfig.secretaryCooldownHours) * 60L * 60L * 1000L;
             if (last > 0 && now - last < cooldown) return;
+            String kind = TenseiConfig.secretaryContentType == null ? "text" : TenseiConfig.secretaryContentType.trim();
+            String mediaPath = TenseiConfig.secretaryMediaPath == null ? "" : TenseiConfig.secretaryMediaPath.trim();
+            String caption = TenseiConfig.secretaryCaption == null ? "" : TenseiConfig.secretaryCaption.trim();
             String text = TenseiConfig.secretaryMessage == null ? "" : TenseiConfig.secretaryMessage.trim();
-            if (TextUtils.isEmpty(text)) return;
-            TLRPC.TL_replyInlineMarkup markup = createMarkup();
-            SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(text, dialogId);
-            params.replyMarkup = markup;
-            params.notify = true;
-            SendMessagesHelper.getInstance(account).sendMessage(params);
+            if ("photo".equals(kind)) {
+                if (TextUtils.isEmpty(mediaPath)) return;
+                final String path = mediaPath;
+                final Uri uri = path.startsWith("content://") || path.startsWith("file://")
+                        ? Uri.parse(path) : Uri.fromFile(new File(path));
+                AndroidUtilities.runOnUIThread(() -> SendMessagesHelper.prepareSendingPhoto(
+                        AccountInstance.getInstance(account), null, uri, dialogId, null, null, null,
+                        caption, null, null, null, 0, null, true, 0, 0, null));
+            } else if ("video".equals(kind)) {
+                if (TextUtils.isEmpty(mediaPath)) return;
+                final String path = mediaPath;
+                AndroidUtilities.runOnUIThread(() -> SendMessagesHelper.prepareSendingVideo(
+                        AccountInstance.getInstance(account), path, null, null, null, dialogId, null, null, null, null, null,
+                        0, null, true, 0, 0, false, false, caption, null, 0, 0));
+            } else {
+                if (TextUtils.isEmpty(text)) return;
+                TLRPC.TL_replyInlineMarkup markup = createMarkup();
+                SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(text, dialogId);
+                params.replyMarkup = markup;
+                params.notify = true;
+                SendMessagesHelper.getInstance(account).sendMessage(params);
+            }
             if (prefs != null) prefs.edit().putLong(key(account, dialogId), now).apply();
         } catch (Throwable e) {
             FileLog.e(e);
@@ -81,8 +106,16 @@ public final class TenseiSecretary implements NotificationCenter.NotificationCen
 
     private static TLRPC.TL_replyInlineMarkup createMarkup() {
         TLRPC.TL_replyInlineMarkup markup = new TLRPC.TL_replyInlineMarkup();
-        addButton(markup, TenseiConfig.secretaryButtonOneText, TenseiConfig.secretaryButtonOneUrl);
-        addButton(markup, TenseiConfig.secretaryButtonTwoText, TenseiConfig.secretaryButtonTwoUrl);
+        try {
+            JSONArray buttons = new JSONArray(TenseiConfig.secretaryButtonsJson == null ? "[]" : TenseiConfig.secretaryButtonsJson);
+            for (int i = 0; i < buttons.length(); i++) {
+                JSONObject item = buttons.optJSONObject(i);
+                if (item != null) addButton(markup, item.optString("text"), item.optString("url"));
+            }
+        } catch (Exception ignored) {
+            addButton(markup, TenseiConfig.secretaryButtonOneText, TenseiConfig.secretaryButtonOneUrl);
+            addButton(markup, TenseiConfig.secretaryButtonTwoText, TenseiConfig.secretaryButtonTwoUrl);
+        }
         return markup.rows.isEmpty() ? null : markup;
     }
 
