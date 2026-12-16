@@ -126,6 +126,13 @@ public class ColdStorageActivity extends BaseFragment {
         pathCard.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(12), AndroidUtilities.dp(14), AndroidUtilities.dp(12));
         pathCard.setBackground(round(card, 18));
         pathView = text(context, "", 14, titleColor, true);
+        pathView.setOnClickListener(v -> {
+            if (!TextUtils.isEmpty(currentPath)) {
+                int slash = currentPath.lastIndexOf('/');
+                currentPath = slash >= 0 ? currentPath.substring(0, slash) : "";
+                render();
+            }
+        });
         pathCard.addView(pathView, lp(0, -2, 0, 0, 0, 0, 1));
         TextView home = text(context, "⌂", 23, accent, true);
         home.setGravity(Gravity.CENTER);
@@ -152,8 +159,7 @@ public class ColdStorageActivity extends BaseFragment {
         bg.setStroke(AndroidUtilities.dp(1), dark ? 0xff2e3746 : 0x16000000);
         box.setBackground(bg);
 
-        TextView eyebrow = text(context, "ONEGRAM CLOUD", 11, accent, true);
-        eyebrow.setLetterSpacing(0.12f);
+        TextView eyebrow = text(context, "OneGram Cloud", 11, accent, true);
         box.addView(eyebrow);
         box.addView(text(context, "Your private file vault", 23, titleColor, true), lp(-1, -2, 0, 4, 0, 2));
         box.addView(text(context, "Any file type is accepted. Uploads are kept in your Telegram cloud through Saved Messages.",
