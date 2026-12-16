@@ -7,9 +7,6 @@ import org.telegram.tgnet.TLRPC;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import android.net.Uri;
-
-import java.io.File;
 import org.telegram.tgnet.tl.TL_keyboard;
 
 import java.util.ArrayList;
@@ -75,17 +72,13 @@ public final class TenseiSecretary implements NotificationCenter.NotificationCen
             if ("photo".equals(kind)) {
                 if (TextUtils.isEmpty(mediaPath)) return;
                 final String path = mediaPath;
-                final Uri uri = path.startsWith("content://") || path.startsWith("file://")
-                        ? Uri.parse(path) : Uri.fromFile(new File(path));
-                AndroidUtilities.runOnUIThread(() -> SendMessagesHelper.prepareSendingPhoto(
-                        AccountInstance.getInstance(account), null, uri, dialogId, null, null, null,
-                        caption, null, null, null, 0, null, true, 0, 0, null));
+                AndroidUtilities.runOnUIThread(() -> SendMessagesHelper.prepareSendingSecretaryMedia(
+                        AccountInstance.getInstance(account), false, path, caption, dialogId, createMarkup()));
             } else if ("video".equals(kind)) {
                 if (TextUtils.isEmpty(mediaPath)) return;
                 final String path = mediaPath;
-                AndroidUtilities.runOnUIThread(() -> SendMessagesHelper.prepareSendingVideo(
-                        AccountInstance.getInstance(account), path, null, null, null, dialogId, null, null, null, null, null,
-                        0, null, true, 0, 0, false, false, caption, null, 0, 0));
+                AndroidUtilities.runOnUIThread(() -> SendMessagesHelper.prepareSendingSecretaryMedia(
+                        AccountInstance.getInstance(account), true, path, caption, dialogId, createMarkup()));
             } else {
                 if (TextUtils.isEmpty(text)) return;
                 TLRPC.TL_replyInlineMarkup markup = createMarkup();

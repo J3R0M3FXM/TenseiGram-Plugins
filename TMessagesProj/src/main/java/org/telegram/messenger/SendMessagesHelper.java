@@ -635,6 +635,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         public VideoEditedInfo videoEditedInfo;
         public MediaController.SearchImage searchImage;
         public TLRPC.BotInlineResult inlineResult;
+        public TLRPC.ReplyMarkup replyMarkup;
         public HashMap<String, String> params;
         public boolean isVideo;
         public boolean isLivePhoto;
@@ -10694,6 +10695,21 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     @UiThread
+    public static void prepareSendingSecretaryMedia(AccountInstance accountInstance, boolean video, String path, CharSequence caption, long dialogId, TLRPC.ReplyMarkup replyMarkup) {
+        if (accountInstance == null || TextUtils.isEmpty(path)) {
+            return;
+        }
+        SendingMediaInfo info = new SendingMediaInfo();
+        info.path = path;
+        info.caption = caption == null ? "" : caption.toString();
+        info.isVideo = video;
+        info.replyMarkup = replyMarkup;
+        ArrayList<SendingMediaInfo> media = new ArrayList<>();
+        media.add(info);
+        prepareSendingMedia(accountInstance, media, dialogId, null, null, null, null, false, false, null, true, 0, 0, 0, false, null, null, 0, false, 0, 0, null);
+    }
+
+    @UiThread
     public static void prepareSendingMedia(AccountInstance accountInstance, ArrayList<SendingMediaInfo> media, long dialogId, MessageObject replyToMsg, MessageObject replyToTopMsg, TL_stories.StoryItem storyItem, ChatActivity.ReplyQuote quote, boolean forceDocument, boolean groupMedia, MessageObject editingMessageObject, boolean notify, int scheduleDate, int scheduleRepeatPeriod, int mode, boolean updateStikcersOrder, InputContentInfoCompat inputContent, SendMessageChatArguments sendMessageChatArguments, long effectId, boolean invertMedia, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams) {
         prepareSendingMedia(accountInstance, media, dialogId, replyToMsg, replyToTopMsg, storyItem, quote, forceDocument, groupMedia, editingMessageObject, null, notify, scheduleDate, scheduleRepeatPeriod, mode, updateStikcersOrder, inputContent, sendMessageChatArguments, effectId, invertMedia, payStars, monoForumPeerId, suggestionParams);
     }
@@ -10967,6 +10983,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 accountInstance.getSendMessagesHelper().editMessage(editingMessageObject, pollToAddOptionMessageObject, null, null, documentFinal, pathFinal, null, params, false, info.hasMediaSpoilers, parentFinal);
                             } else {
                                 SendMessageParams sendMessageParams = SendMessageParams.of(documentFinal, null, pathFinal, dialogId, replyToMsg, replyToTopMsg, info.caption, info.entities, null, params, notify, scheduleDate, scheduleRepeatPeriod, 0, parentFinal, null, false, info.hasMediaSpoilers);
+                                sendMessageParams.replyMarkup = info.replyMarkup;
                                 sendMessageParams.replyToStoryItem = storyItem;
                                 sendMessageParams.replyQuote = quote;
                                 sendMessageParams.sendMessageChatArguments = sendMessageChatArguments;
@@ -11051,7 +11068,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                     accountInstance.getSendMessagesHelper().editMessage(editingMessageObject, pollToAddOptionMessageObject, photoFinal, null, null, needDownloadHttpFinal ? info.searchImage.imageUrl : null, null, params, false, info.hasMediaSpoilers, parentFinal);
                                 } else {
                                     SendMessageParams sendMessageParams = SendMessageParams.of(photoFinal, needDownloadHttpFinal ? info.searchImage.imageUrl : null, dialogId, replyToMsg, replyToTopMsg, info.caption, info.entities, null, params, notify, scheduleDate, scheduleRepeatPeriod, info.ttl, parentFinal, false, info.hasMediaSpoilers);
-                                    sendMessageParams.replyToStoryItem = storyItem;
+                                    sendMessageParams.replyMarkup = info.replyMarkup;
+                                sendMessageParams.replyToStoryItem = storyItem;
                                     sendMessageParams.replyQuote = quote;
                                     sendMessageParams.sendMessageChatArguments = sendMessageChatArguments;
                                     sendMessageParams.effect_id = effectId;
@@ -11321,7 +11339,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                     accountInstance.getSendMessagesHelper().editMessage(editingMessageObject, pollToAddOptionMessageObject, null, videoEditedInfo, videoFinal, finalPath, null, params, false, info.hasMediaSpoilers, parentFinal);
                                 } else {
                                     SendMessageParams sendMessageParams = SendMessageParams.of(videoFinal, videoEditedInfo, finalPath, dialogId, replyToMsg, replyToTopMsg, info.caption, info.entities, null, params, notify, scheduleDate, scheduleRepeatPeriod, info.ttl, parentFinal, null, false, info.hasMediaSpoilers);
-                                    sendMessageParams.replyToStoryItem = storyItem;
+                                    sendMessageParams.replyMarkup = info.replyMarkup;
+                                sendMessageParams.replyToStoryItem = storyItem;
                                     sendMessageParams.replyQuote = quote;
                                     sendMessageParams.sendMessageChatArguments = sendMessageChatArguments;
                                     sendMessageParams.effect_id = effectId;
@@ -11535,7 +11554,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                         accountInstance.getSendMessagesHelper().editMessage(editingMessageObject, pollToAddOptionMessageObject, photoFinal, null, null, null, null, params, false, info.hasMediaSpoilers, parentFinal);
                                     } else {
                                         SendMessageParams sendMessageParams = SendMessageParams.of(photoFinal, null, dialogId, replyToMsg, replyToTopMsg, info.caption, info.entities, null, params, notify, scheduleDate, scheduleRepeatPeriod, info.ttl, parentFinal, updateStikcersOrder, info.hasMediaSpoilers);
-                                        sendMessageParams.replyToStoryItem = storyItem;
+                                        sendMessageParams.replyMarkup = info.replyMarkup;
+                                sendMessageParams.replyToStoryItem = storyItem;
                                         sendMessageParams.replyQuote = quote;
                                         sendMessageParams.sendMessageChatArguments = sendMessageChatArguments;
                                         sendMessageParams.effect_id = effectId;
