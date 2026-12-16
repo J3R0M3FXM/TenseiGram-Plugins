@@ -52,6 +52,10 @@ public class ColdStorageActivity extends BaseFragment {
     private static final int REQUEST_FILES = 4101;
     private static final String PREFS = "onegram_cold_storage";
     private static final String ITEMS_KEY = "items";
+    private static final String VIEW_MODE_KEY = "view_mode";
+    private static final int STATUS_UPLOADING = 0;
+    private static final int STATUS_UPLOADED = 1;
+    private static final int STATUS_FAILED = 2;
 
     private final ArrayList<StorageItem> items = new ArrayList<>();
     private SharedPreferences preferences;
@@ -59,6 +63,9 @@ public class ColdStorageActivity extends BaseFragment {
     private TextView pathView;
     private TextView summaryView;
     private EditText searchView;
+    private TextView selectionInfo;
+    private TextView viewModeButton;
+    private LinearLayout selectionBar;
     private String currentPath = "";
     private String query = "";
     private int background;
@@ -67,6 +74,9 @@ public class ColdStorageActivity extends BaseFragment {
     private int subtitleColor;
     private int accent;
     private boolean dark;
+    private boolean selectionMode;
+    private boolean gridMode;
+    private final ArrayList<StorageItem> selectedItems = new ArrayList<>();
 
     private static final class StorageItem {
         String name;
@@ -76,6 +86,8 @@ public class ColdStorageActivity extends BaseFragment {
         long size;
         long created;
         boolean folder;
+        int status = STATUS_UPLOADED;
+        String error = "";
 
         String fullPath() {
             return TextUtils.isEmpty(path) ? name : path + "/" + name;
@@ -103,6 +115,7 @@ public class ColdStorageActivity extends BaseFragment {
         subtitleColor = TenseiTheme.getSubtitleColor(context);
         accent = TenseiTheme.getSwitchTrackChecked(context);
         preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        gridMode = preferences.getBoolean(VIEW_MODE_KEY, false);
         loadItems();
 
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
@@ -125,14 +138,15 @@ public class ColdStorageActivity extends BaseFragment {
         scroll.addView(content, new FrameLayout.LayoutParams(-1, -2));
 
         content.addView(summaryCard(context), lp(-1, -2, 0, 0, 0, 10));
-        content.addView(toolbar(context), lp(-1, -2, 0, 0, 0, 10));
+        content.addView(toolbar(context), lp(-1, -2, 0, 0, 0, 8));
+        content.addView(viewControls(context), lp(-1, -2, 0, 0, 0, 10));
 
         searchView = new EditText(context);
         searchView.setSingleLine(true);
         searchView.setTextSize(14);
         searchView.setTextColor(titleColor);
         searchView.setHintTextColor(subtitleColor);
-        searchView.setHint("Search files and folders");
+        searchView.setHint("Search Files And Folders");
         searchView.setCompoundDrawablesWithIntrinsicBounds(R.drawable.msg_search, 0, 0, 0);
         searchView.setCompoundDrawablePadding(AndroidUtilities.dp(10));
         searchView.setPadding(AndroidUtilities.dp(14), 0, AndroidUtilities.dp(14), 0);
@@ -213,9 +227,10 @@ public class ColdStorageActivity extends BaseFragment {
 
         LinearLayout copy = new LinearLayout(context);
         copy.setOrientation(LinearLayout.VERTICAL);
-        copy.addView(text(context, "Private cloud files", 17, titleColor, true));
+        copy.addView(text(context, "Private Cloud Files", 17, titleColor, true));
         summaryView = text(context, "", 12, subtitleColor, false);
-        summaryView.setSingleLine(true);
+        summaryView.setSingleLine(false);
+        summaryView.setMaxLines(2);
         summaryView.setEllipsize(TextUtils.TruncateAt.END);
         copy.addView(summaryView, lp(-1, -2, 0, 3, 0, 0));
         box.addView(copy, lp(0, -2, 0, 0, 6, 0, 1));
@@ -232,18 +247,67 @@ public class ColdStorageActivity extends BaseFragment {
         outer.setOrientation(LinearLayout.VERTICAL);
         LinearLayout row = new LinearLayout(context);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        View upload = actionButton(context, R.drawable.msg_download, "Upload files", true);
+        View upload = actionButton(context, R.drawable.msg_download, "Upload Files", true);
         upload.setOnClickListener(v -> pickFiles());
         row.addView(upload, lp(0, 46, 0, 0, 5, 0, 1));
-        View folder = actionButton(context, R.drawable.msg_addfolder, "New folder", false);
+        View folder = actionButton(context, R.drawable.msg_addfolder, "New Folder", false);
         folder.setOnClickListener(v -> createFolder());
         row.addView(folder, lp(0, 46, 5, 0, 0, 0, 1));
         outer.addView(row, lp(-1, 46, 0, 0, 0, 0));
-        TextView cloud = text(context, "Open Saved Messages cloud", 13, accent, true);
+        TextView cloud = text(context, "Open Saved Messages Cloud", 13, accent, true);
         cloud.setGravity(Gravity.CENTER);
         cloud.setPadding(0, AndroidUtilities.dp(9), 0, AndroidUtilities.dp(1));
         cloud.setOnClickListener(v -> openCloudVault());
         outer.addView(cloud, lp(-1, -2, 0, 1, 0, 0));
+        return outer;
+    }
+
+    private View viewControls(Context context) {
+        LinearLayout outer = new LinearLayout(context);
+        outer.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout row = new LinearLayout(context);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView select = action(context, "Select Files", false);
+        select.setOnClickListener(v -> {
+            if (selectionMode) {
+                exitSelection();
+            } else {
+                selectionMode = true;
+                selectedItems.clear();
+                updateSelectionBar();
+                render();
+            }
+        });
+        row.addView(select, lp(0, 42, 0, 0, 5, 0, 1));
+
+        viewModeButton = action(context, gridMode ? "List View" : "Grid View", false);
+        viewModeButton.setOnClickListener(v -> {
+            gridMode = !gridMode;
+            preferences.edit().putBoolean(VIEW_MODE_KEY, gridMode).apply();
+            viewModeButton.setText(gridMode ? "List View" : "Grid View");
+            render();
+        });
+        row.addView(viewModeButton, lp(0, 42, 5, 0, 0, 0, 1));
+        outer.addView(row, lp(-1, 42, 0, 0, 0, 0));
+
+        selectionBar = new LinearLayout(context);
+        selectionBar.setGravity(Gravity.CENTER_VERTICAL);
+        selectionBar.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(7), AndroidUtilities.dp(10), 0);
+        selectionBar.setVisibility(View.GONE);
+        selectionInfo = text(context, "0 Selected", 13, titleColor, true);
+        selectionBar.addView(selectionInfo, lp(0, 36, 0, 0, 5, 0, 1));
+        TextView all = action(context, "Select All", false);
+        all.setOnClickListener(v -> selectAllVisible());
+        selectionBar.addView(all, lp(-2, 36, 0, 0, 5, 0));
+        TextView remove = action(context, "Delete", false);
+        remove.setTextColor(dark ? 0xffff8b8b : 0xffc62828);
+        remove.setOnClickListener(v -> deleteSelected());
+        selectionBar.addView(remove, lp(-2, 36, 0, 0, 5, 0));
+        TextView cancel = action(context, "Cancel", false);
+        cancel.setOnClickListener(v -> exitSelection());
+        selectionBar.addView(cancel, lp(-2, 36, 0, 0, 0, 0));
+        outer.addView(selectionBar, lp(-1, -2, 0, 0, 0, 0));
         return outer;
     }
 
@@ -307,7 +371,8 @@ public class ColdStorageActivity extends BaseFragment {
         saveItems();
         render();
         if (!uploadUris.isEmpty()) {
-            uploadToCloud(uploadUris, uploadItems);
+            // Let the user see the explicit Uploading state before the send queue runs.
+            list.postDelayed(() -> uploadToCloud(uploadUris, uploadItems), 180);
         }
     }
 
@@ -331,10 +396,14 @@ public class ColdStorageActivity extends BaseFragment {
         item.name = item.name.replace("/", "_").trim();
         item.created = System.currentTimeMillis();
         item.folder = false;
+        item.status = STATUS_UPLOADING;
+        item.error = "";
         return item;
     }
 
     private void uploadToCloud(ArrayList<Uri> uris, ArrayList<StorageItem> uploadItems) {
+        int queued = 0;
+        int failed = 0;
         try {
             AccountInstance account = AccountInstance.getInstance(currentAccount);
             long self = UserConfig.getInstance(currentAccount).getClientUserId();
@@ -343,30 +412,54 @@ public class ColdStorageActivity extends BaseFragment {
                 String marker = "[Cold Storage] " + item.fullPath();
                 ArrayList<Uri> one = new ArrayList<>();
                 one.add(uris.get(i));
-                SendMessagesHelper.prepareSendingDocuments(account, null, null, one, marker, null, self,
-                        null, null, null, null, null, true, 0, null, null, 0, false, 0);
+                try {
+                    SendMessagesHelper.prepareSendingDocuments(account, null, null, one, marker, null, self,
+                            null, null, null, null, null, true, 0, null, null, 0, false, 0);
+                    item.status = STATUS_UPLOADED;
+                    item.error = "";
+                    queued++;
+                } catch (Exception e) {
+                    item.status = STATUS_FAILED;
+                    item.error = shortError(e);
+                    failed++;
+                }
             }
-            showNotice("Upload queued in Telegram cloud");
+            saveItems();
+            render();
+            showNotice("Uploaded: " + queued + "  ·  Failed: " + failed);
         } catch (Exception e) {
-            showNotice("Upload could not be queued");
+            for (StorageItem item : uploadItems) {
+                item.status = STATUS_FAILED;
+                item.error = shortError(e);
+            }
+            saveItems();
+            render();
+            showNotice("Upload Failed");
         }
+    }
+
+    private String shortError(Exception error) {
+        String message = error == null ? "Upload error" : error.getMessage();
+        if (TextUtils.isEmpty(message)) message = "Upload error";
+        message = message.replace('\n', ' ').trim();
+        return message.length() > 42 ? message.substring(0, 42) + "…" : message;
     }
 
     private void createFolder() {
         EditText input = new EditText(getParentActivity());
         input.setSingleLine(true);
-        input.setHint("Folder name");
+        input.setHint("Folder Name");
         input.setTextColor(titleColor);
         input.setHintTextColor(subtitleColor);
         LinearLayout box = new LinearLayout(getParentActivity());
         box.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(4), AndroidUtilities.dp(20), 0);
         box.addView(input, new LinearLayout.LayoutParams(-1, -2));
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("New folder").setView(box)
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("New Folder").setView(box)
                 .setPositiveButton("Create", (dialog, which) -> {
                     String name = input.getText().toString().trim().replace("/", "_");
                     if (TextUtils.isEmpty(name)) return;
                     if (find(currentPath, name, true) != null) {
-                        showNotice("A folder with that name already exists");
+                        showNotice("A Folder With That Name Already Exists");
                         return;
                     }
                     StorageItem folder = new StorageItem();
@@ -382,20 +475,28 @@ public class ColdStorageActivity extends BaseFragment {
 
     private void render() {
         if (list == null) return;
-        pathView.setText(TextUtils.isEmpty(currentPath) ? "All files" : currentPath.replace("/", "  ›  "));
+        pathView.setText(TextUtils.isEmpty(currentPath) ? "All Files" : currentPath.replace("/", "  ›  "));
+        updateSelectionBar();
         int fileCount = 0;
         int folderCount = 0;
         long bytes = 0;
+        int uploading = 0;
+        int uploaded = 0;
+        int failed = 0;
         for (StorageItem item : items) {
             if (item.folder) folderCount++;
             else {
                 fileCount++;
                 bytes += item.size;
+                if (item.status == STATUS_UPLOADING) uploading++;
+                else if (item.status == STATUS_FAILED) failed++;
+                else uploaded++;
             }
         }
-        summaryView.setText(fileCount + (fileCount == 1 ? " file" : " files") + "  ·  "
-                + folderCount + (folderCount == 1 ? " folder" : " folders") + "  ·  "
-                + formatSize(bytes) + "  ·  Telegram cloud");
+        summaryView.setText(fileCount + (fileCount == 1 ? " File" : " Files") + "  ·  "
+                + folderCount + (folderCount == 1 ? " Folder" : " Folders") + "  ·  "
+                + formatSize(bytes) + "\n"
+                + "Uploaded: " + uploaded + "  ·  Uploading: " + uploading + "  ·  Failed: " + failed);
         list.removeAllViews();
         ArrayList<StorageItem> visible = new ArrayList<>();
         String needle = query == null ? "" : query;
@@ -420,21 +521,35 @@ public class ColdStorageActivity extends BaseFragment {
             emptyIcon.addView(icon(getParentActivity(), TextUtils.isEmpty(needle) ? R.drawable.msg_folders : R.drawable.msg_search,
                     accent, 30), new FrameLayout.LayoutParams(AndroidUtilities.dp(30), AndroidUtilities.dp(30), Gravity.CENTER));
             empty.addView(emptyIcon, lp(64, 64, 0, 0, 0, 12));
-            empty.addView(text(getParentActivity(), TextUtils.isEmpty(needle) ? "Nothing here yet" : "No matches", 17, titleColor, true));
+            empty.addView(text(getParentActivity(), TextUtils.isEmpty(needle) ? "Nothing Here Yet" : "No Matches", 17, titleColor, true));
             empty.addView(text(getParentActivity(), TextUtils.isEmpty(needle)
-                    ? "Upload files or create a folder to build your private cloud vault"
-                    : "Try another file or folder name", 13, subtitleColor, false), lp(-1, -2, 0, 6, 0, 14));
+                    ? "Upload Files Or Create A Folder To Build Your Private Cloud Vault"
+                    : "Try Another File Or Folder Name", 13, subtitleColor, false), lp(-1, -2, 0, 6, 0, 14));
             if (TextUtils.isEmpty(needle)) {
-                View upload = actionButton(getParentActivity(), R.drawable.msg_download, "Upload files", true);
+                View upload = actionButton(getParentActivity(), R.drawable.msg_download, "Upload Files", true);
                 upload.setOnClickListener(v -> pickFiles());
                 empty.addView(upload, lp(156, 42, 0, 0, 0, 0));
             }
             list.addView(empty, lp(-1, -2, 0, 0, 0, 0));
             return;
         }
-        for (int i = 0; i < visible.size(); i++) {
-            StorageItem item = visible.get(i);
-            list.addView(itemRow(item), lp(-1, -2, 0, 0, 0, i == visible.size() - 1 ? 0 : 1));
+        if (gridMode) {
+            for (int i = 0; i < visible.size(); i += 2) {
+                LinearLayout row = new LinearLayout(getParentActivity());
+                row.setGravity(Gravity.TOP);
+                row.addView(gridItem(visible.get(i)), lp(0, -2, 0, 0, 4, 6, 1));
+                if (i + 1 < visible.size()) {
+                    row.addView(gridItem(visible.get(i + 1)), lp(0, -2, 4, 0, 0, 6, 1));
+                } else {
+                    row.addView(new View(getParentActivity()), lp(0, 1, 4, 0, 0, 0, 1));
+                }
+                list.addView(row, lp(-1, -2, 0, 0, 0, 0));
+            }
+        } else {
+            for (int i = 0; i < visible.size(); i++) {
+                StorageItem item = visible.get(i);
+                list.addView(itemRow(item), lp(-1, -2, 0, 0, 0, i == visible.size() - 1 ? 0 : 1));
+            }
         }
     }
 
@@ -442,7 +557,8 @@ public class ColdStorageActivity extends BaseFragment {
         LinearLayout row = new LinearLayout(getParentActivity());
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(9), AndroidUtilities.dp(6), AndroidUtilities.dp(9));
-        row.setBackground(Theme.getSelectorDrawable(false));
+        row.setBackground(round(isSelected(item) ? selectedColor() : card, 14));
+        if (isSelected(item)) row.setElevation(AndroidUtilities.dp(1));
         FrameLayout tile = new FrameLayout(getParentActivity());
         tile.setBackground(round(TenseiTheme.getIconBgColor(getParentActivity()), 14));
         int iconRes = item.folder ? R.drawable.msg_folders : fileIcon(item);
@@ -456,16 +572,33 @@ public class ColdStorageActivity extends BaseFragment {
         title.setEllipsize(TextUtils.TruncateAt.END);
         names.addView(title);
         int children = item.folder ? folderCount(item) : 0;
-        String sub = item.folder ? children + (children == 1 ? " item" : " items")
-                : fileType(item) + "  ·  " + formatSize(item.size) + "  ·  cloud copy";
+        String sub = item.folder ? children + (children == 1 ? " Item" : " Items")
+                : fileType(item) + "  ·  " + formatSize(item.size);
         if (!TextUtils.isEmpty(query) && !item.path.equals(currentPath)) sub += "  ·  " + item.path;
         names.addView(text(getParentActivity(), sub, 12, subtitleColor, false), lp(-1, -2, 0, 3, 0, 0));
+        if (!item.folder) {
+            TextView status = text(getParentActivity(), statusLabel(item), 12, statusColor(item), true);
+            status.setSingleLine(true);
+            status.setEllipsize(TextUtils.TruncateAt.END);
+            names.addView(status, lp(-1, -2, 0, 3, 0, 0));
+        }
         row.addView(names, lp(0, -2, 0, 0, 6, 0, 1));
-        ImageView more = icon(getParentActivity(), R.drawable.msg_edit, subtitleColor, 20);
-        more.setContentDescription("More actions");
-        more.setOnClickListener(v -> showItemMenu(item));
-        row.addView(more, lp(34, 38, 0, 0, 0, 0));
+        if (selectionMode) {
+            TextView mark = text(getParentActivity(), isSelected(item) ? "✓" : "○", 22,
+                    isSelected(item) ? accent : subtitleColor, true);
+            mark.setGravity(Gravity.CENTER);
+            row.addView(mark, lp(34, 38, 0, 0, 0, 0));
+        } else {
+            ImageView more = icon(getParentActivity(), R.drawable.msg_edit, subtitleColor, 20);
+            more.setContentDescription("More Actions");
+            more.setOnClickListener(v -> showItemMenu(item));
+            row.addView(more, lp(34, 38, 0, 0, 0, 0));
+        }
         row.setOnClickListener(v -> {
+            if (selectionMode) {
+                toggleSelection(item);
+                return;
+            }
             if (item.folder) {
                 currentPath = item.fullPath();
                 query = "";
@@ -476,10 +609,161 @@ public class ColdStorageActivity extends BaseFragment {
             }
         });
         row.setOnLongClickListener(v -> {
-            showItemMenu(item);
+            enterSelection(item);
             return true;
         });
         return row;
+    }
+
+    private View gridItem(StorageItem item) {
+        LinearLayout box = new LinearLayout(getParentActivity());
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10));
+        box.setBackground(round(isSelected(item) ? selectedColor() : card, 16));
+
+        FrameLayout tile = new FrameLayout(getParentActivity());
+        tile.setBackground(round(TenseiTheme.getIconBgColor(getParentActivity()), 14));
+        int iconRes = item.folder ? R.drawable.msg_folders : fileIcon(item);
+        tile.addView(icon(getParentActivity(), iconRes, item.folder ? accent : titleColor, 30),
+                new FrameLayout.LayoutParams(AndroidUtilities.dp(30), AndroidUtilities.dp(30), Gravity.CENTER));
+        if (selectionMode) {
+            TextView mark = text(getParentActivity(), isSelected(item) ? "✓" : "○", 18,
+                    isSelected(item) ? accent : subtitleColor, true);
+            mark.setGravity(Gravity.CENTER);
+            tile.addView(mark, new FrameLayout.LayoutParams(AndroidUtilities.dp(28), AndroidUtilities.dp(28), Gravity.TOP | Gravity.END));
+        } else {
+            TextView more = text(getParentActivity(), "⋮", 20, subtitleColor, true);
+            more.setGravity(Gravity.CENTER);
+            more.setContentDescription("More Actions");
+            more.setOnClickListener(v -> showItemMenu(item));
+            tile.addView(more, new FrameLayout.LayoutParams(AndroidUtilities.dp(28), AndroidUtilities.dp(28), Gravity.TOP | Gravity.END));
+        }
+        box.addView(tile, lp(-1, 70, 0, 0, 0, 8));
+
+        TextView title = text(getParentActivity(), item.name, 14, titleColor, true);
+        title.setMaxLines(2);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        box.addView(title, lp(-1, -2, 0, 0, 0, 3));
+        int children = item.folder ? folderCount(item) : 0;
+        String sub = item.folder ? children + (children == 1 ? " Item" : " Items")
+                : fileType(item) + "  ·  " + formatSize(item.size);
+        TextView detail = text(getParentActivity(), sub, 11, subtitleColor, false);
+        detail.setSingleLine(true);
+        detail.setEllipsize(TextUtils.TruncateAt.END);
+        box.addView(detail, lp(-1, -2, 0, 0, 0, item.folder ? 0 : 3));
+        if (!item.folder) {
+            TextView status = text(getParentActivity(), statusLabel(item), 11, statusColor(item), true);
+            status.setSingleLine(true);
+            status.setEllipsize(TextUtils.TruncateAt.END);
+            box.addView(status, lp(-1, -2, 0, 0, 0, 0));
+        }
+        box.setOnClickListener(v -> {
+            if (selectionMode) {
+                toggleSelection(item);
+                return;
+            }
+            if (item.folder) {
+                currentPath = item.fullPath();
+                query = "";
+                if (searchView != null) searchView.setText("");
+                render();
+            } else {
+                openFile(item);
+            }
+        });
+        box.setOnLongClickListener(v -> {
+            enterSelection(item);
+            return true;
+        });
+        return box;
+    }
+
+    private boolean isSelected(StorageItem item) {
+        return selectedItems.contains(item);
+    }
+
+    private int selectedColor() {
+        return dark ? 0xff233b4a : 0xffe8f4ff;
+    }
+
+    private int statusColor(StorageItem item) {
+        if (item.status == STATUS_FAILED) return dark ? 0xffff8b8b : 0xffc62828;
+        if (item.status == STATUS_UPLOADING) return dark ? 0xffffcc66 : 0xff9a6400;
+        return dark ? 0xff65d79b : 0xff16794f;
+    }
+
+    private String statusLabel(StorageItem item) {
+        if (item.status == STATUS_UPLOADING) return "Uploading…";
+        if (item.status == STATUS_FAILED) {
+            return TextUtils.isEmpty(item.error) ? "Failed · Tap Retry" : "Failed · " + item.error;
+        }
+        return "Uploaded";
+    }
+
+    private void enterSelection(StorageItem item) {
+        selectionMode = true;
+        if (!selectedItems.contains(item)) selectedItems.add(item);
+        updateSelectionBar();
+        render();
+    }
+
+    private void toggleSelection(StorageItem item) {
+        if (selectedItems.contains(item)) selectedItems.remove(item);
+        else selectedItems.add(item);
+        if (selectedItems.isEmpty()) {
+            selectionMode = false;
+        }
+        updateSelectionBar();
+        render();
+    }
+
+    private void updateSelectionBar() {
+        if (selectionBar == null) return;
+        selectionBar.setVisibility(selectionMode ? View.VISIBLE : View.GONE);
+        if (selectionInfo != null) selectionInfo.setText(selectedItems.size() + " Selected");
+    }
+
+    private void exitSelection() {
+        selectionMode = false;
+        selectedItems.clear();
+        updateSelectionBar();
+        render();
+    }
+
+    private void selectAllVisible() {
+        if (!selectionMode) return;
+        String needle = query == null ? "" : query;
+        for (StorageItem item : items) {
+            boolean inFolder = item.path.equals(currentPath);
+            boolean matches = TextUtils.isEmpty(needle)
+                    ? inFolder
+                    : item.fullPath().toLowerCase().contains(needle);
+            if (matches && !selectedItems.contains(item)) selectedItems.add(item);
+        }
+        updateSelectionBar();
+        render();
+    }
+
+    private void deleteSelected() {
+        if (selectedItems.isEmpty()) return;
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Delete Selected Items?")
+                .setMessage("The local index will be removed. Telegram cloud copies stay in Saved Messages.")
+                .setPositiveButton("Delete", (dialog, which) -> {
+                    ArrayList<StorageItem> deleting = new ArrayList<>(selectedItems);
+                    for (StorageItem item : deleting) removeFromIndex(item);
+                    selectedItems.clear();
+                    selectionMode = false;
+                    saveItems();
+                    render();
+                }).setNegativeButton("Cancel", null).create());
+    }
+
+    private void removeFromIndex(StorageItem item) {
+        String prefix = item.fullPath() + "/";
+        for (int i = items.size() - 1; i >= 0; i--) {
+            StorageItem candidate = items.get(i);
+            if (candidate == item || candidate.fullPath().startsWith(prefix)) items.remove(i);
+        }
     }
 
     private int fileIcon(StorageItem item) {
@@ -500,19 +784,50 @@ public class ColdStorageActivity extends BaseFragment {
     private void showItemMenu(StorageItem item) {
         ArrayList<String> actions = new ArrayList<>();
         if (!item.folder && !TextUtils.isEmpty(item.uri)) {
-            actions.add("Share file");
-            actions.add("Open cloud copy");
+            actions.add("Share File");
         }
+        if (!item.folder && item.status == STATUS_FAILED) actions.add("Retry Upload");
+        if (!item.folder) actions.add("Open Cloud Copy");
         actions.add("Rename");
-        actions.add("Delete from index");
+        actions.add("Delete From Index");
         CharSequence[] values = actions.toArray(new CharSequence[0]);
         showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(item.name).setItems(values, (dialog, which) -> {
             String action = actions.get(which);
             if (action.startsWith("Share")) shareFile(item);
-            else if (action.startsWith("Open cloud")) openCloudVault();
+            else if (action.startsWith("Retry")) retryUpload(item);
+            else if (action.startsWith("Open Cloud")) openCloudVault();
             else if (action.startsWith("Rename")) rename(item);
             else delete(item);
         }).setNegativeButton("Cancel", null).create());
+    }
+
+    private void retryUpload(StorageItem item) {
+        if (item.folder || TextUtils.isEmpty(item.uri)) {
+            item.status = STATUS_FAILED;
+            item.error = "File source unavailable";
+            saveItems();
+            render();
+            showNotice("Upload Failed: File Source Unavailable");
+            return;
+        }
+        Uri uri = Uri.parse(item.uri);
+        if (!hasLocalSource(item)) {
+            item.status = STATUS_FAILED;
+            item.error = "File source unavailable";
+            saveItems();
+            render();
+            showNotice("Upload Failed: File Source Unavailable");
+            return;
+        }
+        item.status = STATUS_UPLOADING;
+        item.error = "";
+        saveItems();
+        render();
+        ArrayList<Uri> uris = new ArrayList<>();
+        uris.add(uri);
+        ArrayList<StorageItem> retry = new ArrayList<>();
+        retry.add(item);
+        list.postDelayed(() -> uploadToCloud(uris, retry), 180);
     }
 
     private void rename(StorageItem item) {
@@ -544,15 +859,11 @@ public class ColdStorageActivity extends BaseFragment {
     }
 
     private void delete(StorageItem item) {
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Remove from Cold Storage?")
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Remove From Cold Storage?")
                 .setMessage(item.folder ? "The folder and its local index will be removed. Cloud uploads remain in Saved Messages." :
                         "The local index will be removed. The uploaded Telegram cloud copy remains in Saved Messages.")
                 .setPositiveButton("Remove", (dialog, which) -> {
-                    String prefix = item.fullPath() + "/";
-                    for (int i = items.size() - 1; i >= 0; i--) {
-                        StorageItem candidate = items.get(i);
-                        if (candidate == item || candidate.fullPath().startsWith(prefix)) items.remove(i);
-                    }
+                    removeFromIndex(item);
                     saveItems();
                     render();
                 }).setNegativeButton("Cancel", null).create());
@@ -566,7 +877,7 @@ public class ColdStorageActivity extends BaseFragment {
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             getParentActivity().startActivity(Intent.createChooser(intent, "Share " + item.name));
         } catch (Exception e) {
-            showNotice("No app can share this file");
+            showNotice("No App Can Share This File");
         }
     }
 
@@ -581,7 +892,7 @@ public class ColdStorageActivity extends BaseFragment {
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             getParentActivity().startActivity(intent);
         } catch (Exception e) {
-            showNotice("No app can open this file");
+            showNotice("No App Can Open This File");
         }
     }
 
@@ -635,6 +946,13 @@ public class ColdStorageActivity extends BaseFragment {
                 item.size = object.optLong("size", 0);
                 item.created = object.optLong("created", 0);
                 item.folder = object.optBoolean("folder", false);
+                item.status = object.optInt("status", STATUS_UPLOADED);
+                item.error = object.optString("error", "");
+                if (item.status < STATUS_UPLOADING || item.status > STATUS_FAILED) item.status = STATUS_UPLOADED;
+                if (item.status == STATUS_UPLOADING) {
+                    item.status = STATUS_FAILED;
+                    item.error = "Upload Interrupted";
+                }
                 items.add(item);
             }
         } catch (Exception ignored) {
@@ -653,6 +971,8 @@ public class ColdStorageActivity extends BaseFragment {
                 object.put("size", item.size);
                 object.put("created", item.created);
                 object.put("folder", item.folder);
+                object.put("status", item.status);
+                object.put("error", item.error == null ? "" : item.error);
                 array.put(object);
             }
         } catch (Exception ignored) {
