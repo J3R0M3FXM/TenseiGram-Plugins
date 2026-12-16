@@ -86,11 +86,19 @@ public class TenseiSecretaryActivity extends BaseFragment {
 
         ScrollView scroll = new ScrollView(context);
         scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setClipToPadding(false);
         scroll.setBackgroundColor(backgroundColor());
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(12), AndroidUtilities.dp(16), AndroidUtilities.dp(28));
         scroll.addView(content, LayoutHelper.createFrame(-1, -2));
+
+        LinearLayout introCard = card(context, fieldColor(), 18);
+        TextView introTitle = sectionTitle(context, "Make every first message count", text, 17);
+        introCard.addView(introTitle, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 6));
+        introCard.addView(bodyText(context, "Set the welcome message and quick actions that are sent automatically to new contacts.", muted, 13), LayoutHelper.createLinear(-1, -2));
+        content.addView(introCard, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 20));
 
         content.addView(sectionTitle(context, "Welcome Content", text, 20), LayoutHelper.createLinear(-1, -2, 0, 4, 0, 2));
         content.addView(bodyText(context, "Choose what a new contact receives.", muted, 13), LayoutHelper.createLinear(-1, -2, 0, 0, 0, 14));
@@ -123,19 +131,20 @@ public class TenseiSecretaryActivity extends BaseFragment {
         contentType.setOnCheckedChangeListener((group, checkedId) -> updateContentFields(muted));
         updateContentFields(muted);
 
-        content.addView(sectionTitle(context, "Inline Buttons", text, 20), LayoutHelper.createLinear(-1, -2, 0, 2, 0, 2));
+        content.addView(sectionTitle(context, "Quick Actions", text, 20), LayoutHelper.createLinear(-1, -2, 0, 8, 0, 2));
         content.addView(bodyText(context, "Add an action and its link. Empty rows are ignored.", muted, 13), LayoutHelper.createLinear(-1, -2, 0, 0, 0, 12));
         buttonList = new LinearLayout(context);
         buttonList.setOrientation(LinearLayout.VERTICAL);
         content.addView(buttonList, LayoutHelper.createLinear(-1, -2));
         loadButtons(context, text, muted);
 
-        TextView add = action(context, "+  Add Button", accent, fieldColor(), 14, true);
+        TextView add = action(context, "+  Add an action", accent, fieldColor(), 14, true);
         add.setOnClickListener(v -> addButton(context, "", "", text, muted));
         content.addView(add, LayoutHelper.createLinear(-1, 46, 0, 8, 0, 0));
-        TextView save = action(context, "Save", 0xffffffff, accent, 15, true);
+        content.addView(bodyText(context, "Your changes take effect after saving.", muted, 12), LayoutHelper.createLinear(-1, -2, 0, 14, 0, 7));
+        TextView save = action(context, "Save Configuration", 0xffffffff, accent, 15, true);
         save.setOnClickListener(v -> saveAndClose());
-        content.addView(save, LayoutHelper.createLinear(-1, 50, 0, 18, 0, 0));
+        content.addView(save, LayoutHelper.createLinear(-1, 52, 0, 0, 0, 0));
         fragmentView = scroll;
         return scroll;
     }
@@ -297,7 +306,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
         } else {
             edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         }
-        edit.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
+        edit.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(12), AndroidUtilities.dp(14), AndroidUtilities.dp(12));
         edit.setBackground(round(backgroundColor(), 12));
         edit.setTag(label);
         container.addView(edit, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 9));
