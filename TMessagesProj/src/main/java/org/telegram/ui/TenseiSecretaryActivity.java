@@ -290,8 +290,8 @@ public class TenseiSecretaryActivity extends BaseFragment {
     }
 
     @Override
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        super.onActivityResultFragment(requestCode, resultCode, data);
         if (requestCode != REQUEST_SECRETARY_MEDIA || resultCode != android.app.Activity.RESULT_OK
                 || data == null || data.getData() == null) return;
         Uri uri = data.getData();
