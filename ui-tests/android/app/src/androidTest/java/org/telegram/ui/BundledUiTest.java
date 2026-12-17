@@ -27,8 +27,10 @@ public class BundledUiTest {
    assertEquals("true",js("document.querySelector('script[type=module]').src.includes('/__onegram_ui/7313/')"));
    assertEquals("true",js("Math.abs(document.querySelector('.prime-shopfront-bottom-nav').getBoundingClientRect().bottom-document.querySelector('#system-wide-proprietary-footer').getBoundingClientRect().top)<1"));
    assertEquals("true",js("Math.abs(document.querySelector('#system-wide-proprietary-footer').getBoundingClientRect().bottom-innerHeight)<1"));
+   String footerColor=js("getComputedStyle(document.querySelector('#system-wide-proprietary-footer .prime-system-footer__text')).color");
    js("document.documentElement.dataset.primeTheme='dark'");
-   assertEquals("true",js("getComputedStyle(document.querySelector('#system-wide-proprietary-footer .prime-system-footer__text')).color==='rgb(42, 171, 238)'"));
+   assertEquals("light",js("getComputedStyle(document.documentElement).colorScheme"));
+   assertEquals(footerColor,js("getComputedStyle(document.querySelector('#system-wide-proprietary-footer .prime-system-footer__text')).color"));
    js("document.documentElement.dataset.primeTheme='light'");
    String before=js("document.querySelector('.prime-shopfront-bottom-nav').getBoundingClientRect().top");
    js("document.querySelector('.prime-shopfront-shell>main').scrollTop=10000");
