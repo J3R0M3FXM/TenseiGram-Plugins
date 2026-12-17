@@ -1,6 +1,8 @@
 package org.telegram.ui;
 
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.content.SharedPreferences;
 import android.app.AlertDialog;
 import android.graphics.drawable.GradientDrawable;
@@ -28,6 +30,9 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 
 import java.util.ArrayList;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 
 /** Native Secretary settings screen. */
 public class TenseiSecretaryActivity extends BaseFragment {
@@ -40,6 +45,8 @@ public class TenseiSecretaryActivity extends BaseFragment {
     private TextView contentHint;
     private LinearLayout previewCard;
     private boolean previewReady;
+    private static final int REQUEST_SECRETARY_MEDIA = 7421;
+    private TextView mediaSelectionStatus;
     private LinearLayout draftTree;
     private JSONArray draftMenus = new JSONArray();
     private final ArrayList<ButtonFields> buttons = new ArrayList<>();
@@ -146,7 +153,17 @@ public class TenseiSecretaryActivity extends BaseFragment {
         contentFields.setOrientation(LinearLayout.VERTICAL);
         contentCard.addView(contentFields, LayoutHelper.createLinear(-1, -2));
         message = addInput(context, contentFields, TenseiConfig.secretaryMessage, "Welcome Message", "Write the message new contacts should receive.", true, text);
-        mediaPath = addInput(context, contentFields, TenseiConfig.secretaryMediaPath, "Media File", "Path or content URI", false, text);
+        mediaPath = addInput(context, contentFields, TenseiConfig.secretaryMediaPath, "Media File", "Choose a photo or video from this device", false, text);
+        mediaPath.setFocusable(false);
+        mediaPath.setClickable(false);
+        TextView chooseMedia = action(context, "Choose Photo / Video", 0xffffffff, accent, 14, true);
+        chooseMedia.setOnClickListener(v -> openSecretaryMediaPicker());
+        contentFields.addView(chooseMedia, LayoutHelper.createLinear(-1, 44, 0, 0, 0, 8));
+        mediaSelectionStatus = bodyText(context,
+                TenseiConfig.secretaryMediaPath == null || TenseiConfig.secretaryMediaPath.isEmpty()
+                        ? "No media selected" : new File(TenseiConfig.secretaryMediaPath).getName(),
+                muted, 11);
+        contentFields.addView(mediaSelectionStatus, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 6));
         caption = addInput(context, contentFields, TenseiConfig.secretaryCaption, "Caption", "Optional caption", true, text);
         if ("photo".equals(TenseiConfig.secretaryContentType)) photoType.setChecked(true);
         else if ("video".equals(TenseiConfig.secretaryContentType)) videoType.setChecked(true);
@@ -254,6 +271,58 @@ public class TenseiSecretaryActivity extends BaseFragment {
         return button;
     }
 
+    private void openSecretaryMediaPicker() {
+        try {
+            String kind = contentTypeValue();
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("video".equals(kind) ? "video/*" : "image/*");
+            startActivityForResult(intent, REQUEST_SECRETARY_MEDIA);
+        } catch (Throwable error) {
+            org.telegram.messenger.FileLog.e(error);
+        }
+    }
+
+    private String contentTypeValue() {
+        int checked = contentType.getCheckedRadioButtonId();
+        View selected = checked == -1 ? null : contentType.findViewById(checked);
+        return selected == null || selected.getTag() == null ? "text" : String.valueOf(selected.getTag());
+    }
+
+    @Override
+    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_SECRETARY_MEDIA || resultCode != android.app.Activity.RESULT_OK
+                || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        try {
+            Context context = getParentActivity();
+            if (context == null) return;
+            File directory = new File(context.getFilesDir(), "secretary_media");
+            if (!directory.exists() && !directory.mkdirs()) throw new IllegalStateException("Cannot create media folder");
+            String mime = context.getContentResolver().getType(uri);
+            String extension = "video".equals(contentTypeValue()) ? ".mp4" : ".jpg";
+            if (mime != null) {
+                String ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
+                if (ext != null && !ext.isEmpty()) extension = "." + ext;
+            }
+            File target = new File(directory, "response_" + System.currentTimeMillis() + extension);
+            try (InputStream input = context.getContentResolver().openInputStream(uri);
+                 FileOutputStream output = new FileOutputStream(target)) {
+                if (input == null) throw new IllegalStateException("Cannot read selected media");
+                byte[] buffer = new byte[16384];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            }
+            mediaPath.setText(target.getAbsolutePath());
+            if (mediaSelectionStatus != null) mediaSelectionStatus.setText("Selected: " + target.getName());
+            refreshPreview();
+        } catch (Throwable error) {
+            org.telegram.messenger.FileLog.e(error);
+            if (mediaSelectionStatus != null) mediaSelectionStatus.setText("Unable to import selected media");
+        }
+    }
+
     private void updateContentFields(int muted) {
         String kind = "text";
         int checked = contentType.getCheckedRadioButtonId();
@@ -263,7 +332,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
         setInputVisible(message, !media);
         setInputVisible(mediaPath, media);
         setInputVisible(caption, media);
-        contentHint.setText(media ? ("photo".equals(kind) ? "Send a photo with an optional caption." : "Send a video with an optional caption.") : "Send a text message.");
+        contentHint.setText(media ? ("photo".equals(kind) ? "Choose a photo file from your device. Telegram sends it as an actual photo attachment." : "Choose a video file from your device. Telegram sends it as an actual video attachment.") : "Send a text message.");
         contentHint.setTextColor(muted);
         refreshPreview();
     }
