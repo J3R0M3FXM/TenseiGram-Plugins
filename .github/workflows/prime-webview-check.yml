@@ -1,6 +1,10 @@
 name: PRIME Android WebView check
 on:
   workflow_call:
+    inputs:
+      rebuilt_assets:
+        type: boolean
+        default: false
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,6 +14,14 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Remove old embedded assets
+        if: ${{ inputs.rebuilt_assets == true }}
+        run: rm -rf TMessagesProj/src/main/assets/prime-ui
+      - uses: actions/download-artifact@v4
+        if: ${{ inputs.rebuilt_assets == true }}
+        with:
+          name: rebuilt-prime-assets
+          path: TMessagesProj/src/main/assets/prime-ui
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
