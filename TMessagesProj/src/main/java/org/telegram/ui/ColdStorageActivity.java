@@ -138,11 +138,6 @@ public class ColdStorageActivity extends BaseFragment {
                 AndroidUtilities.dp(14), AndroidUtilities.dp(28));
         scroll.addView(content, new FrameLayout.LayoutParams(-1, -2));
 
-        content.addView(summaryCard(context), lp(-1, -2, 0, 0, 0, 10));
-        content.addView(categoryStats(context), lp(-1, -2, 0, 0, 0, 10));
-        content.addView(toolbar(context), lp(-1, -2, 0, 0, 0, 8));
-        content.addView(viewControls(context), lp(-1, -2, 0, 0, 0, 10));
-
         searchView = new EditText(context);
         searchView.setSingleLine(true);
         searchView.setTextSize(14);
@@ -170,6 +165,11 @@ public class ColdStorageActivity extends BaseFragment {
             }
         });
         content.addView(searchView, lp(-1, 46, 0, 0, 0, 10));
+        content.addView(summaryCard(context), lp(-1, -2, 0, 0, 0, 10));
+        content.addView(toolbar(context), lp(-1, -2, 0, 0, 0, 10));
+        content.addView(sectionTitle(context, "Categories", titleColor), lp(-1, -2, 0, 2, 0, 6));
+        content.addView(categoryStats(context), lp(-1, -2, 0, 0, 0, 10));
+        content.addView(viewControls(context), lp(-1, -2, 0, 0, 0, 8));
 
         LinearLayout pathCard = new LinearLayout(context);
         pathCard.setGravity(Gravity.CENTER_VERTICAL);
@@ -271,7 +271,7 @@ public class ColdStorageActivity extends BaseFragment {
                 tile.setGravity(Gravity.CENTER);
                 tile.setOrientation(LinearLayout.VERTICAL);
                 tile.setPadding(AndroidUtilities.dp(2), AndroidUtilities.dp(8), AndroidUtilities.dp(2), AndroidUtilities.dp(8));
-                tile.setBackground(round(TenseiTheme.getIconBgColor(context), 12));
+                tile.setBackground(round(categoryTint(key), 12));
                 TextView name = text(context, groups[i][0], 10, subtitleColor, false);
                 name.setGravity(Gravity.CENTER);
                 name.setSingleLine(true);
@@ -280,6 +280,9 @@ public class ColdStorageActivity extends BaseFragment {
                 value.setGravity(Gravity.CENTER);
                 tile.addView(name, lp(-1, -2, 0, 0, 0, 2));
                 tile.addView(value, lp(-1, -2, 0, 0, 0, 0));
+                TextView size = text(context, formatSize(categoryBytes(key)), 9, subtitleColor, false);
+                size.setGravity(Gravity.CENTER);
+                tile.addView(size, lp(-1, -2, 0, 1, 0, 0));
                 row.addView(tile, lp(0, -2, 0, 0, i == 3 ? 0 : 4, 0, 1));
                 tile.setOnClickListener(v -> {
                     categoryFilter = key;
@@ -291,6 +294,33 @@ public class ColdStorageActivity extends BaseFragment {
             panel.addView(row, lp(-1, -2, 0, 0, 0, start == 0 ? 4 : 0));
         }
         return panel;
+    }
+
+    private int categoryTint(String key) {
+        if (dark) return 0xff243448;
+        switch (key) {
+            case "image": return 0xffe4f0ff;
+            case "video": return 0xffeee6ff;
+            case "document": return 0xffe0f5ed;
+            case "audio": return 0xffffe9e4;
+            case "folder": return 0xffe8f1fb;
+            case "apk": return 0xffe5efff;
+            case "archive": return 0xfffff0dc;
+            default: return 0xffeef1f5;
+        }
+    }
+
+    private long categoryBytes(String category) {
+        long bytes = 0;
+        for (StorageItem item : items) {
+            if (!item.folder && category.equals(categoryKey(item))) bytes += item.size;
+        }
+        return bytes;
+    }
+
+    private TextView sectionTitle(Context context, String value, int color) {
+        TextView title = text(context, value, 17, color, true);
+        return title;
     }
 
     private int countCategory(String category) {
@@ -566,9 +596,7 @@ public class ColdStorageActivity extends BaseFragment {
                 else uploaded++;
             }
         }
-        summaryView.setText(fileCount + (fileCount == 1 ? " File" : " Files") + "  ·  "
-                + folderCount + (folderCount == 1 ? " Folder" : " Folders") + "  ·  "
-                + formatSize(bytes) + "\n"
+        summaryView.setText(formatSize(bytes) + " stored  ·  " + fileCount + " files  ·  " + folderCount + " folders\n"
                 + "Uploaded: " + uploaded + "  ·  Uploading: " + uploading + "  ·  Failed: " + failed);
         list.removeAllViews();
         ArrayList<StorageItem> visible = new ArrayList<>();
