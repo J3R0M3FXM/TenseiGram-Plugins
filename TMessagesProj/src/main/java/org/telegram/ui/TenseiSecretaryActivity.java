@@ -90,22 +90,22 @@ public class TenseiSecretaryActivity extends BaseFragment {
         });
 
         ScrollView scroll = new ScrollView(context);
-        scroll.setFillViewport(true);
+        scroll.setFillViewport(false);
         scroll.setBackgroundColor(fieldColor());
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(20));
-        scroll.addView(content, LayoutHelper.createFrame(-1, -2));
+        scroll.addView(content, new android.widget.FrameLayout.LayoutParams(-1, -2));
 
         LinearLayout enabledRow = card(context, backgroundColor(), 12);
         enabledRow.setOrientation(LinearLayout.HORIZONTAL);
         enabledRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout status = new LinearLayout(context);
         status.setOrientation(LinearLayout.VERTICAL);
-        status.addView(sectionTitle(context, "Automatic Replies", text, 16));
+        status.addView(sectionTitle(context, "Automatic Replies", text, 16), new LinearLayout.LayoutParams(-1, -2));
         TextView enabledLabel = bodyText(context, TenseiConfig.secretaryEnabled ? "Enabled" : "Disabled", muted, 12);
-        status.addView(enabledLabel);
-        enabledRow.addView(status, LayoutHelper.createLinear(0, -2, 1, 0, 0, 0, 0));
+        status.addView(enabledLabel, new LinearLayout.LayoutParams(-1, -2));
+        enabledRow.addView(status, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         Switch enabled = new Switch(context);
         enabled.setChecked(TenseiConfig.secretaryEnabled);
         enabled.setOnCheckedChangeListener((button, checked) -> {
@@ -126,9 +126,9 @@ public class TenseiSecretaryActivity extends BaseFragment {
         RadioButton textType = radio(context, "Text", "text", text);
         RadioButton photoType = radio(context, "Photo", "photo", text);
         RadioButton videoType = radio(context, "Video", "video", text);
-        contentType.addView(textType, LayoutHelper.createLinear(0, 42, 1, 0, 0, 0, 0));
-        contentType.addView(photoType, LayoutHelper.createLinear(0, 42, 1, 0, 0, 0, 0));
-        contentType.addView(videoType, LayoutHelper.createLinear(0, 42, 1, 0, 0, 0, 0));
+        contentType.addView(textType, new RadioGroup.LayoutParams(0, AndroidUtilities.dp(42), 1f));
+        contentType.addView(photoType, new RadioGroup.LayoutParams(0, AndroidUtilities.dp(42), 1f));
+        contentType.addView(videoType, new RadioGroup.LayoutParams(0, AndroidUtilities.dp(42), 1f));
         contentCard.addView(contentType, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 9));
         contentHint = bodyText(context, "Send a text message.", muted, 12);
         contentCard.addView(contentHint, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 12));
@@ -207,6 +207,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
         RadioButton button = new RadioButton(context);
         button.setText(label);
         button.setTextColor(color);
+        button.setButtonTintList(android.content.res.ColorStateList.valueOf(accentColor()));
         button.setTextSize(14);
         button.setTag(value);
         button.setId(View.generateViewId());
@@ -269,7 +270,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = sectionTitle(context, "Button", textColor, 15);
-        header.addView(title, LayoutHelper.createLinear(0, -2, 1, 0, 0, 0, 0));
+        header.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView remove = bodyText(context, "Remove", dangerColor(), 13);
         remove.setGravity(Gravity.CENTER);
         remove.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(5), 0, AndroidUtilities.dp(5));
