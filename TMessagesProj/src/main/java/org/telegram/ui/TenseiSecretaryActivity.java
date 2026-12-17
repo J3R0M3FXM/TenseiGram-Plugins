@@ -83,6 +83,9 @@ public class TenseiSecretaryActivity extends BaseFragment {
         final int accent = accentColor();
         actionBar.setBackButtonImage(org.telegram.messenger.R.drawable.ic_ab_back);
         actionBar.setTitle("Secretary");
+        actionBar.setBackgroundColor(0xff10263e);
+        actionBar.setTitleColor(0xffffffff);
+        actionBar.setItemsColor(0xffffffff, false);
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) {
                 if (id == -1) finishFragment();
@@ -94,7 +97,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
         scroll.setBackgroundColor(fieldColor());
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(20));
+        content.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(8), AndroidUtilities.dp(12), AndroidUtilities.dp(12));
         scroll.addView(content, new android.widget.FrameLayout.LayoutParams(-1, -2));
 
         LinearLayout enabledRow = card(context, backgroundColor(), 12);
@@ -189,8 +192,10 @@ public class TenseiSecretaryActivity extends BaseFragment {
     private LinearLayout card(Context context, int color, int radius) {
         LinearLayout view = new LinearLayout(context);
         view.setOrientation(LinearLayout.VERTICAL);
-        view.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10));
-        view.setBackground(round(color, radius));
+        view.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(8), AndroidUtilities.dp(10), AndroidUtilities.dp(8));
+        GradientDrawable surface = round(color, radius);
+        surface.setStroke(AndroidUtilities.dp(1), (textColor() & 0x00ffffff) | 0x22000000);
+        view.setBackground(surface);
         return view;
     }
 
