@@ -1006,9 +1006,9 @@ body.splash-active #system-wide-proprietary-footer {
 }
 
 /* Secure-session artwork with a separate live loading indicator. */
-.prime-splash-network { width: min(100%, 430px); max-height: 30vh; margin: 0 auto 10px; position: relative; isolation: isolate; overflow: hidden; flex: 0 1 auto; }
-.prime-splash-secure-art { display: block; width: 100%; max-height: 30vh; height: auto; position: relative; object-fit: contain; }
-.prime-splash-progress { width: min(100% - 40px, 330px); height: 18px; margin: 2px auto 12px; overflow: hidden; border: 1px solid #a8d8bc; border-radius: 999px; background: #e8f4ec; box-shadow: inset 0 1px 2px rgb(15 23 42 / 12%); }
+.prime-splash-network { width: 100%; max-height: none; margin: 0 auto 10px; position: relative; isolation: isolate; overflow: hidden; flex: 0 1 auto; }
+.prime-splash-secure-art { display: block; width: 100%; max-height: none; height: auto; position: relative; object-fit: contain; }
+.prime-splash-progress { width: min(70%, 220px); height: 14px; margin: 2px auto 12px; overflow: hidden; border: 1px solid #a8d8bc; border-radius: 999px; background: #e8f4ec; box-shadow: inset 0 1px 2px rgb(15 23 42 / 12%); }
 .prime-splash-progress__fill { display: grid; height: 100%; min-width: 15%; place-items: center; overflow: hidden; border-radius: inherit; background: #17bd63; transition: width .25s ease-out; }
 .prime-startup-window .prime-splash-progress__fill { transition: none; }
 .prime-splash-progress__fill span { color: #fff; font: 800 11px 'Lato Condensed', 'Lato', sans-serif; line-height: 1; text-shadow: 0 1px 1px rgb(0 80 38 / 45%); }
@@ -2776,7 +2776,7 @@ h1, h2, h3, h4, h5, h6, button, label, .font-heading, .prime-page-heading__title
 
 /* Uploaded brand image: displayed unchanged, only sized and framed for each surface. */
 .prime-splash-brand, .prime-splash-footer-brand { display: block; width: 100%; height: auto; object-fit: contain; filter: drop-shadow(0 3px 8px rgb(15 23 42 / 22%)); }
-.prime-splash-footer-brand { width: min(58%, 220px); max-height: 92px; }
+.prime-splash-footer-brand { width: min(29%, 110px); max-height: 46px; }
 
 /* Compact product hierarchy for the three-column portrait catalog. */
 #mobile-portrait-viewport .prime-shopfront-product-card {
