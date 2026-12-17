@@ -93,7 +93,7 @@ jobs:
           --no-daemon --max-workers=2
           -Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1g'
       - name: Package private test APK
-        if: ${{ inputs.package_apk == true }}
+        if: ${{ github.event_name == 'push' || inputs.package_apk == true }}
         env:
           ORG_GRADLE_PROJECT_telegramApiId: ${{ secrets.TELEGRAM_API_ID }}
           ORG_GRADLE_PROJECT_telegramApiHash: ${{ secrets.TELEGRAM_API_HASH }}
@@ -110,17 +110,17 @@ jobs:
           bash ./gradlew :TMessagesProj_App:assembleArm64Debug --no-daemon --max-workers=2 -Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1g'
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose TMessagesProj_App/build/outputs/apk/arm64/debug/app-arm64-debug.apk
       - name: Verify packaged native runtime
-        if: ${{ inputs.package_apk == true }}
+        if: ${{ github.event_name == 'push' || inputs.package_apk == true }}
         run: python3 scripts/verify_apk_runtime.py TMessagesProj_App/build/outputs/apk/arm64/debug/app-arm64-debug.apk
       - name: Verify embedded PRIME UI and update identity
-        if: ${{ inputs.package_apk == true }}
+        if: ${{ github.event_name == 'push' || inputs.package_apk == true }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/verify_prime_assets.py TMessagesProj_App/build/outputs/apk/arm64/debug/app-arm64-debug.apk
           python3 scripts/verify_apk_update.py TMessagesProj_App/build/outputs/apk/arm64/debug/app-arm64-debug.apk
       - uses: actions/upload-artifact@v4
-        if: ${{ inputs.package_apk == true }}
+        if: ${{ github.event_name == 'push' || inputs.package_apk == true }}
         with:
           name: TenseiGram-Plugin-Lab-ARM64
           path: |
