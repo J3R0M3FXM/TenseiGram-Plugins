@@ -1059,7 +1059,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             }
         };
         accountSelector.setAdapter(adapter);
-        accountSelector.setDropDownWidth(Math.min(dp(320), getResources().getDisplayMetrics().widthPixels - dp(32)));
+        accountSelector.setDropDownWidth(Math.min(dp(320), getContext().getResources().getDisplayMetrics().widthPixels - dp(32)));
         accountSelector.setDropDownVerticalOffset(dp(4));
         accountSelector.setPopupBackgroundDrawable(Theme.createRoundRectDrawable(dp(12), getThemedColor(Theme.key_windowBackgroundWhite)));
         accountSelector.setSelection(selectedPosition, false);
