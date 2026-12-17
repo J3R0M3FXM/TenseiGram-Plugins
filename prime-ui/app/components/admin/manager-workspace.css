@@ -19,4 +19,3 @@
 #mobile-portrait-viewport .manager-workspace .manager-workspace__primary svg { width: 16px; height: 16px; }
 #mobile-portrait-viewport .manager-workspace :is(button,summary,input,textarea,select):focus-visible { outline: 2px solid var(--workspace-link); outline-offset: 3px; }
 #mobile-portrait-viewport .manager-workspace button:disabled { opacity: .45; cursor: default; }
-html[data-prime-theme='dark'] #mobile-portrait-viewport .prime-admin-app > .manager-workspace { --workspace-canvas: #101820; --workspace-surface: #17222e; --workspace-ink: #edf3f9; --workspace-muted: #b3c2d1; --workspace-line: #344454; --workspace-link: #bdd9ee; }

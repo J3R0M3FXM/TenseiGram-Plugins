@@ -51,6 +51,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -160,7 +161,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     private SizeNotifierFrameLayout contentView;
     private UniversalRecyclerView listView;
-    private AccountTilesView accountTiles;
+    private Spinner accountSelector;
     private LocalAccountTiles localAccountTiles;
     private static final int LOCAL_TILE_PHOTO_REQUEST = 5483;
     private int pendingTileAccount = -1;
@@ -714,13 +715,14 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
         if (accountNumbers.size() > 0) {
             items.add(UItem.asHeader(getString(R.string.SettingsAccounts)));
-            bindAccountTiles();
-            items.add(UItem.asCustom(accountTiles, LayoutHelper.WRAP_CONTENT));
+            bindAccountSelector();
+            items.add(UItem.asCustom(accountSelector, LayoutHelper.WRAP_CONTENT));
             items.add(UItem.asShadow(null));
         }
 
         items.add(SettingCell.Factory.of(100, 0xFF7B61FF, 0xFF5B3DF5, R.drawable.ic_tensei_mod_tool, "OneGram Mods", "Telegram Modification"));
         items.add(SettingCell.Factory.of(101, 0xFF2FA7D8, 0xFF1677C8, R.drawable.settings_folders, "Cold Storage", "Private cloud file vault"));
+        items.add(SettingCell.Factory.of(102, 0xFF1689D8, 0xFF2069B5, R.drawable.ic_tensei_bot, "Secretary", "Welcome message and buttons"));
         items.add(SettingCell.Factory.of(1, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.settings_account, getString(R.string.SettingsAccount), getString(R.string.SettingsAccountInfo)));
         items.add(SettingCell.Factory.of(2, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_chat, getString(R.string.SettingsChat), getString(R.string.SettingsChatInfo)));
         items.add(SettingCell.Factory.of(3, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_privacy, getString(R.string.SettingsPrivacySecurity), getString(R.string.SettingsPrivacySecurityInfo)));
@@ -856,6 +858,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 break;
             case 101:
                 presentSettingFragment(new ColdStorageActivity());
+                break;
+            case 102:
+                presentSettingFragment(new TenseiSecretaryActivity());
                 break;
             case 2:
                 presentSettingFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC));
@@ -1010,48 +1015,60 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         return WindowInsetsCompat.CONSUMED;
     }
 
-    private void bindAccountTiles() {
+    private void bindAccountSelector() {
         if (localAccountTiles == null) localAccountTiles = new LocalAccountTiles(getContext());
-        if (accountTiles == null) {
-            accountTiles = new AccountTilesView(getContext(), new AccountTilesView.Delegate() {
-                @Override public View photo(AccountTilesView.Account account) {
-                    TLRPC.User user = UserConfig.getInstance(account.index).getCurrentUser();
-                    AvatarDrawable fallback = new AvatarDrawable(); fallback.setInfo(account.index, user);
-                    BackupImageView image = new BackupImageView(getContext());
-                    image.getImageReceiver().setCurrentAccount(account.index);
-                    image.getImageReceiver().setAspectFit(false);
-                    String local = localAccountTiles.photo(account.index, account.userId);
-                    if (local != null) image.setImage(local, "88_88", fallback);
-                    else image.setForUserOrChat(user, fallback);
-                    return image;
-                }
-                @Override public void select(AccountTilesView.Account account) {
-                    if (LaunchActivity.instance != null && UserConfig.getInstance(account.index).getClientUserId() == account.userId) {
-                        LaunchActivity.instance.switchToAccount(account.index, true);
-                    }
-                }
-                @Override public void edit(AccountTilesView.Account account) { editLocalAccountTile(account); }
-            });
-        }
-        ArrayList<AccountTilesView.Account> accounts = new ArrayList<>();
-        for (int index : accountNumbers) {
+        ArrayList<String> labels = new ArrayList<>();
+        ArrayList<Integer> indices = new ArrayList<>();
+        int active = UserConfig.selectedAccount;
+        ArrayList<Integer> ordered = new ArrayList<>();
+        ordered.add(active);
+        for (int index : accountNumbers) if (index != active) ordered.add(index);
+        int selectedPosition = 0;
+        for (int index : ordered) {
             TLRPC.User user = UserConfig.getInstance(index).getCurrentUser();
             if (user == null) continue;
-            accounts.add(new AccountTilesView.Account(index, user.id,
-                localAccountTiles.displayName(index, user.id, UserObject.getUserName(user)), localAccountTiles.type(index, user.id, user.bot)));
+            if (index == active) selectedPosition = labels.size();
+            String name = localAccountTiles.displayName(index, user.id, UserObject.getUserName(user));
+            labels.add(name + (index == active ? "  ·  Active" : ""));
+            indices.add(index);
         }
-        accountTiles.setAccounts(accounts);
-        updateAccountTileColors();
+        if (accountSelector == null) {
+            accountSelector = new Spinner(getContext(), Spinner.MODE_DROPDOWN);
+            accountSelector.setPrompt("Telegram Account");
+            accountSelector.setMinimumHeight(dp(48));
+            accountSelector.setPadding(dp(10), dp(2), dp(10), dp(2));
+        }
+        android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(getContext(), android.R.layout.simple_spinner_item, labels);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        accountSelector.setAdapter(adapter);
+        accountSelector.setSelection(selectedPosition, false);
+        accountSelector.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                if (position < 0 || position >= indices.size()) return;
+                int selected = indices.get(position);
+                if (selected != UserConfig.selectedAccount && LaunchActivity.instance != null) {
+                    LaunchActivity.instance.switchToAccount(selected, true);
+                }
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
+        });
+        accountSelector.setOnLongClickListener(view -> {
+            int index = UserConfig.selectedAccount;
+            TLRPC.User user = UserConfig.getInstance(index).getCurrentUser();
+            if (user == null) return false;
+            editLocalAccountTile(new AccountTilesView.Account(index, user.id,
+                    localAccountTiles.displayName(index, user.id, UserObject.getUserName(user)),
+                    localAccountTiles.type(index, user.id, user.bot)));
+            return true;
+        });
     }
 
     private void updateAccountTileColors() {
-        if (accountTiles != null) accountTiles.setColors(
-            getThemedColor(Theme.key_windowBackgroundWhiteBlackText), getThemedColor(Theme.key_windowBackgroundWhiteGrayText),
-            getThemedColor(Theme.key_windowBackgroundGray), getThemedColor(Theme.key_divider), getThemedColor(Theme.key_telegram_color));
+        if (accountSelector != null) accountSelector.setPopupBackgroundDrawable(Theme.createRoundRectDrawable(dp(12), getThemedColor(Theme.key_windowBackgroundWhite)));
     }
 
     private void refreshLocalAccountTiles() {
-        if (accountTiles != null) bindAccountTiles();
+        if (accountSelector != null) bindAccountSelector();
     }
 
     private void editLocalAccountTile(AccountTilesView.Account account) {

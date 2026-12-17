@@ -51,8 +51,3 @@
 #mobile-portrait-viewport .customer-profiles .admin-customer-account .prime-account__section :is(h3,h4) { font-weight: 400 !important; }
 #mobile-portrait-viewport .customer-profiles .admin-customer-account .prime-account__balance-card { padding: 14px !important; background: var(--customer-surface) !important; }
 #mobile-portrait-viewport .customer-profiles .customer-profiles__review-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 2px; color: var(--customer-muted); }
-html[data-prime-theme='dark'] #mobile-portrait-viewport .prime-admin-app > .customer-profiles {
-  --customer-canvas: #101820; --customer-surface: #17222e; --customer-ink: #edf3f9;
-  --customer-muted: #b3c2d1; --customer-line: #344454; --customer-accent: #153954; --customer-link: #bdd9ee;
-}
-html[data-prime-theme='dark'] #mobile-portrait-viewport .customer-profiles .customer-workspace__avatar { background: #25394b; color: #bdd9ee; }

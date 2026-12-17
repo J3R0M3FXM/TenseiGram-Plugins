@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import AppearanceControl from "./appearance-control";
 import LiveHeaderClock from "./live-header-clock";
 
 export default function PrimeIdentityHeader({
@@ -18,7 +17,6 @@ export default function PrimeIdentityHeader({
         {storeStatus ? <div className="prime-store-clock"><LiveHeaderClock />{storeStatus}</div> : <LiveHeaderClock />}
         {children}
       </div>
-      <AppearanceControl />
     </div>
   );
 }

@@ -56,5 +56,3 @@
 #mobile-portrait-viewport .prime-media-admin .media-takedown-queue article { padding: 12px 0; border-top: 1px solid var(--workspace-line); overflow-wrap: anywhere; }
 #mobile-portrait-viewport .prime-media-admin .media-takedown-queue p { margin: 6px 0; color: var(--workspace-muted); font-size: 13px; }
 #mobile-portrait-viewport .prime-media-admin .media-takedown-queue button { min-height: 40px; margin: 6px 8px 0 0; padding: 8px 10px; border: 1px solid var(--workspace-line); border-radius: 6px; background: var(--workspace-surface); color: var(--workspace-ink); }
-html[data-prime-theme=dark] #mobile-portrait-viewport .prime-media-admin .media-connection--ok { color: #9cdbb8; }
-html[data-prime-theme=dark] #mobile-portrait-viewport .prime-media-admin .media-connection--degraded { color: #edcd8d; }

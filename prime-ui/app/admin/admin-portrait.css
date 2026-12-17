@@ -494,9 +494,6 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 .promo-requirements legend { font-size:12px; color:#64748b; margin-bottom:8px; }
 .promo-editor .serverless-disclosure__body { padding:4px 0 10px; }
 .promo-editor .serverless-dialog__footer { flex-shrink:0; }
-html[data-prime-theme="dark"] :is(.promo-editor,.promo-module) { color:var(--prime-text,#e2e8f0); }
-html[data-prime-theme="dark"] .promo-editor .serverless-dialog__body,
-html[data-prime-theme="dark"] .promo-module .serverless-record { background:var(--prime-surface,#111827); }
 
 #mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.admin-shell,.serverless-admin-panel,.secretary-configurator) {
   font-size: 13px !important;

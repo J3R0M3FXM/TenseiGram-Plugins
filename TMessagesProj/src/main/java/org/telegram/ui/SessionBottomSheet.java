@@ -121,22 +121,6 @@ public class SessionBottomSheet extends BottomSheet {
         linearLayout.addView(applicationItemView);
 
         ItemView prevItem = applicationItemView;
-        if (isCurrentSession) {
-            ItemView fingerprintItem = new ItemView(context, false);
-            fingerprintItem.valueText.setText("Device Fingerprint");
-            drawable = ContextCompat.getDrawable(context, R.drawable.menu_devices).mutate();
-            drawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon), PorterDuff.Mode.SRC_IN));
-            fingerprintItem.iconView.setImageDrawable(drawable);
-            fingerprintItem.descriptionText.setText("Edit local device metadata for the next connection");
-            fingerprintItem.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 2));
-            fingerprintItem.setOnClickListener(view -> {
-                dismiss();
-                parentFragment.presentFragment(new DeviceFingerprintActivity());
-            });
-            linearLayout.addView(fingerprintItem);
-            prevItem.needDivider = true;
-            prevItem = fingerprintItem;
-        }
         if (session.country.length() != 0) {
             ItemView locationItemView = new ItemView(context, false);
             locationItemView.valueText.setText(session.country);

@@ -10,6 +10,7 @@ import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import org.json.JSONArray;
@@ -92,12 +93,22 @@ public class TenseiSecretaryActivity extends BaseFragment {
         content.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(12), AndroidUtilities.dp(16), AndroidUtilities.dp(28));
         scroll.addView(content, LayoutHelper.createFrame(-1, -2));
 
-        content.addView(sectionTitle(context, "Welcome Content", text, 20), LayoutHelper.createLinear(-1, -2, 0, 4, 0, 2));
-        content.addView(bodyText(context, "Choose what a new contact receives.", muted, 13), LayoutHelper.createLinear(-1, -2, 0, 0, 0, 14));
+        LinearLayout enabledRow = card(context, fieldColor(), 14);
+        enabledRow.setOrientation(LinearLayout.HORIZONTAL);
+        enabledRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView enabledLabel = sectionTitle(context, "Secretary", text, 16);
+        enabledRow.addView(enabledLabel, LayoutHelper.createLinear(0, -2, 1, 0, 0, 0, 0));
+        Switch enabled = new Switch(context);
+        enabled.setChecked(TenseiConfig.secretaryEnabled);
+        enabled.setOnCheckedChangeListener((button, checked) -> TenseiSecretary.setEnabled(checked));
+        enabledRow.addView(enabled, LayoutHelper.createLinear(-2, -2));
+        content.addView(enabledRow, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 16));
+
+        content.addView(sectionTitle(context, "Welcome Message", text, 20), LayoutHelper.createLinear(-1, -2, 0, 0, 0, 10));
 
         LinearLayout contentCard = card(context, fieldColor(), 16);
         content.addView(contentCard, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 18));
-        contentCard.addView(fieldLabel(context, "Content Type", text), LayoutHelper.createLinear(-1, -2, 0, 0, 0, 7));
+        contentCard.addView(fieldLabel(context, "Message Type", text), LayoutHelper.createLinear(-1, -2, 0, 0, 0, 7));
         contentType = new RadioGroup(context);
         contentType.setOrientation(RadioGroup.HORIZONTAL);
         contentType.setGravity(Gravity.CENTER_VERTICAL);
@@ -123,8 +134,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
         contentType.setOnCheckedChangeListener((group, checkedId) -> updateContentFields(muted));
         updateContentFields(muted);
 
-        content.addView(sectionTitle(context, "Inline Buttons", text, 20), LayoutHelper.createLinear(-1, -2, 0, 2, 0, 2));
-        content.addView(bodyText(context, "Add an action and its link. Empty rows are ignored.", muted, 13), LayoutHelper.createLinear(-1, -2, 0, 0, 0, 12));
+        content.addView(sectionTitle(context, "Inline Buttons", text, 20), LayoutHelper.createLinear(-1, -2, 0, 2, 0, 8));
         buttonList = new LinearLayout(context);
         buttonList.setOrientation(LinearLayout.VERTICAL);
         content.addView(buttonList, LayoutHelper.createLinear(-1, -2));

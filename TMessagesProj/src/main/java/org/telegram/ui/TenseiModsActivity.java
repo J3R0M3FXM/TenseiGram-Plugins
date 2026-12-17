@@ -240,19 +240,6 @@ public class TenseiModsActivity extends BaseFragment implements NotificationCent
 
         subContainer.addView(makeDivider(context, colorDivider));
 
-        View rowScheduler = makeListToggleRow(context, R.drawable.msg_calendar,
-                "Story Scheduler", "Keep scheduled plain stories in a durable local queue.", TenseiConfig.storySchedulerEnabled,
-                colorIconBg, colorIconTint, colorTitle, colorSub,
-                checked -> {
-                    TenseiConfig.storySchedulerEnabled = checked;
-                    TenseiConfig.save();
-                    TenseiStoryScheduler.setEnabled(checked);
-                });
-        subContainer.addView(rowScheduler, LayoutHelper.createLinear(
-                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        subContainer.addView(makeDivider(context, colorDivider));
-
         View rowScheduled = makeListClickRow(context, R.drawable.msg_calendar,
                 "Scheduled Stories", "Review queued publications and history",
                 colorIconBg, colorIconTint, colorTitle, colorSub, colorChevron,
@@ -289,28 +276,6 @@ public class TenseiModsActivity extends BaseFragment implements NotificationCent
         subContainer.setVisibility(TenseiConfig.commandsEnabled ? View.VISIBLE : View.GONE);
         groupCard.addView(subContainer, LayoutHelper.createLinear(
                 LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        LinearLayout secretaryCard = new LinearLayout(context);
-        secretaryCard.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable secretaryBg = new GradientDrawable();
-        secretaryBg.setColor(colorCard);
-        secretaryBg.setCornerRadius(AndroidUtilities.dp(22));
-        secretaryCard.setBackground(secretaryBg);
-        secretaryCard.addView(makeListToggleRow(context, R.drawable.ic_tensei_bot,
-                "Secretary", "Send a native welcome message in new private chats.", TenseiConfig.secretaryEnabled,
-                colorIconBg, colorIconTint, colorTitle, colorSub,
-                checked -> {
-                    TenseiConfig.secretaryEnabled = checked;
-                    TenseiConfig.save();
-                    org.telegram.messenger.TenseiSecretary.setEnabled(checked);
-                }), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        secretaryCard.addView(makeDivider(context, colorDivider));
-        secretaryCard.addView(makeListClickRow(context, R.drawable.ic_tensei_bot,
-                "Secretary Settings", "Configure the message and URL buttons",
-                colorIconBg, colorIconTint, colorTitle, colorSub, colorChevron,
-                v -> presentFragment(new TenseiSecretaryActivity())),
-                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        content.addView(secretaryCard, LayoutHelper.createLinear(-1, -2, 0, 10, 0, 0));
 
         com.exteragram.messenger.plugins.PluginsController engine = com.exteragram.messenger.plugins.PluginsController.getInstance();
         LinearLayout engineCard = new LinearLayout(context);
@@ -355,15 +320,6 @@ public class TenseiModsActivity extends BaseFragment implements NotificationCent
                 LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT);
         serverStatusLp.topMargin = AndroidUtilities.dp(10);
         content.addView(serverStatusRow, serverStatusLp);
-
-        View fingerprintRow = makeNavCard(context, R.drawable.menu_devices,
-                "Device Fingerprint", "Edit local metadata used on the next connection",
-                colorCard, colorIconBg, colorIconTint, colorTitle, colorSub, colorChevron, dark,
-                v -> presentFragment(new DeviceFingerprintActivity()));
-        LinearLayout.LayoutParams fingerprintLp = LayoutHelper.createLinear(
-                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT);
-        fingerprintLp.topMargin = AndroidUtilities.dp(10);
-        content.addView(fingerprintRow, fingerprintLp);
 
         View settingsRow = makeNavCard(context, R.drawable.ic_tensei_gear,
                 LocaleController.getString("TenseiSettings", R.string.TenseiSettings), LocaleController.getString("TenseiConfigureSettings", R.string.TenseiConfigureSettings),

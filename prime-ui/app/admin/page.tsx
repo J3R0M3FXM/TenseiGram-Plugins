@@ -6,7 +6,7 @@ import NativeRuntimeGate from '@/app/components/admin/native-runtime-gate';
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { matchesAdminOrderFilter } from "@/lib/admin-order-filters";
-import { FolderOpen, Boxes, ChevronRight, CreditCard, Film, Layers, Package, Receipt, Send, ShoppingBag, Sliders, Tag, Truck, User, Users, ClipboardList, Search } from "lucide-react";
+import { FolderOpen, Boxes, ChevronRight, CreditCard, Film, Layers, Package, Receipt, ShoppingBag, Sliders, Tag, Truck, User, Users, ClipboardList, Search } from "lucide-react";
 import AssetLibraryPanel from "@/app/components/admin/asset-library-panel";
 import TelegramServerlessCatalogPanel from "@/app/components/admin/telegram-serverless-catalog-panel";
 import TelegramServerlessCustomersPanel from "@/app/components/admin/telegram-serverless-customers-panel";
@@ -18,7 +18,6 @@ import TelegramServerlessPosPanel from "@/app/components/admin/telegram-serverle
 import TelegramServerlessRulesPanel from "@/app/components/admin/telegram-serverless-rules-panel";
 import TelegramServerlessSystemPanel from "@/app/components/admin/telegram-serverless-system-panel";
 import TelegramServerlessVisitorsPanel from "@/app/components/admin/telegram-serverless-visitors-panel";
-import TelegramSecretaryConfigurator from "@/app/components/admin/telegram-secretary-configurator";
 import SplashScreen from "@/app/components/splash-screen";
 import SessionConnectionError from "@/app/components/session-connection-error";
 import { isSessionConnectionError } from "@/lib/session-connection";
@@ -30,13 +29,13 @@ import { clearNativeAdminSession, readNativeAdminSession, resumeNativeAdminLogin
 import { Capacitor } from "@capacitor/core";
 import { initializeAdminPushNotifications } from "@/lib/admin-push-notifications";
 
-type ModuleId = "expenses" | "assets" | "orders" | "pos" | "customers" | "visitors" | "inventory" | "products" | "warehouse" | "couriers" | "payments" | "charges" | "promos" | "media" | "broadcast" | "system" | "support";
+type ModuleId = "expenses" | "assets" | "orders" | "pos" | "customers" | "visitors" | "inventory" | "products" | "warehouse" | "couriers" | "payments" | "charges" | "promos" | "media" | "system" | "support";
 type Screen = { module: ModuleId; orderId?: string; filter?: string } | null;
 const modules: Array<{ id: ModuleId; name: string; icon: any; accent: string; description: string }> = [
   {id:"expenses",name:"Expenses",icon:Receipt,accent:"#bd2435",description:"Income, expenses and cash flow"},
   {id:"assets",name:"Assets",icon:FolderOpen,accent:"#0089b9",description:"Reusable images, videos and files"},
   {id:'support',name:'Support',icon:Users,accent:'#0089b9',description:'Customer Tickets and FAQs'},
-  { id: "orders", name: "Orders", icon: ClipboardList, accent: "#ff8500", description: "Payment proofs and order flow" }, { id: "pos", name: "POS", icon: ShoppingBag, accent: "#07964d", description: "Store and delivery sales" }, { id: "customers", name: "Customers", icon: Users, accent: "#3159c9", description: "Accounts, credits and tiers" }, { id: "visitors", name: "Visitors", icon: User, accent: "#d28b08", description: "Enrolled app visitors" }, { id: "inventory", name: "Inventory", icon: Boxes, accent: "#7048df", description: "Stock and reservations" }, { id: "products", name: "Products", icon: Package, accent: "#00868e", description: "Live product catalog" }, { id: "warehouse", name: "Warehouse", icon: Layers, accent: "#ff8500", description: "Warehouse configuration" }, { id: "couriers", name: "Couriers", icon: Truck, accent: "#f14b37", description: "Delivery options and rates" }, { id: "payments", name: "Payments", icon: CreditCard, accent: "#0089b9", description: "Methods and receipts" }, { id: "charges", name: "Charges", icon: Receipt, accent: "#526787", description: "Checkout fee rules" }, { id: "promos", name: "Promos", icon: Tag, accent: "#008db6", description: "Vouchers and rules" }, { id: "media", name: "Media", icon: Film, accent: "#008e48", description: "Customer video gallery" }, { id: "broadcast", name: "Secretary", icon: Send, accent: "#008fd5", description: "Telegram automation" }, { id: "system", name: "System", icon: Sliders, accent: "#0064ff", description: "Diagnostics and settings" },
+  { id: "orders", name: "Orders", icon: ClipboardList, accent: "#ff8500", description: "Payment proofs and order flow" }, { id: "pos", name: "POS", icon: ShoppingBag, accent: "#07964d", description: "Store and delivery sales" }, { id: "customers", name: "Customers", icon: Users, accent: "#3159c9", description: "Accounts, credits and tiers" }, { id: "visitors", name: "Visitors", icon: User, accent: "#d28b08", description: "Enrolled app visitors" }, { id: "inventory", name: "Inventory", icon: Boxes, accent: "#7048df", description: "Stock and reservations" }, { id: "products", name: "Products", icon: Package, accent: "#00868e", description: "Live product catalog" }, { id: "warehouse", name: "Warehouse", icon: Layers, accent: "#ff8500", description: "Warehouse configuration" }, { id: "couriers", name: "Couriers", icon: Truck, accent: "#f14b37", description: "Delivery options and rates" }, { id: "payments", name: "Payments", icon: CreditCard, accent: "#0089b9", description: "Methods and receipts" }, { id: "charges", name: "Charges", icon: Receipt, accent: "#526787", description: "Fee and discount rules" }, { id: "promos", name: "Promos", icon: Tag, accent: "#008db6", description: "Vouchers and rules" }, { id: "media", name: "Media", icon: Film, accent: "#008e48", description: "Customer video gallery" }, { id: "system", name: "System", icon: Sliders, accent: "#0064ff", description: "Diagnostics and settings" },
 ];
 
 function AdminGate({ onNativeLogin }: { onNativeLogin?: () => void }) { return <main className="admin-shell mx-auto flex min-h-screen max-w-[430px] flex-col bg-slate-50 p-3 text-slate-900"><div className="m-auto w-full border border-slate-200 bg-white p-4 text-center"><PrimeIdentityHeader accessLabel="CORE ADMIN ACCESS" /><h1 className="mt-5 font-heading text-xl font-semibold">Admin authentication required</h1><p className="mt-2 text-sm text-slate-600">Verified Telegram staff access is required. Use the verified Admin login to continue.</p>{onNativeLogin ? <button type="button" className="mt-5 inline-flex min-h-11 w-full items-center justify-center bg-slate-900 px-4 text-sm font-bold text-white" onClick={onNativeLogin}>Sign in as Admin</button> : <a className="mt-5 inline-flex min-h-11 w-full items-center justify-center bg-slate-900 px-4 text-sm font-bold text-white" href="https://t.me/primenetworkphbot?startapp=admin">Open PRIME in Telegram</a>}</div></main>; }
@@ -111,7 +110,6 @@ export default function AdminPage() {
   if (screen?.module === "charges" || screen?.module === "promos") return withAdminShell(<TelegramServerlessRulesPanel mode={screen.module} onBack={back} />);
   if (screen?.module === "assets") return withAdminShell(<AssetLibraryPanel onBack={back} />);
   if (screen?.module === "media") return withAdminShell(<TelegramServerlessMediaPanel onBack={back} />);
-  if (screen?.module === "broadcast") return withAdminShell(<TelegramSecretaryConfigurator serverless onBack={back} />);
   if (screen?.module === "system") return withAdminShell(<TelegramServerlessSystemPanel onBack={back} />);
   if (screen?.module === 'support') return withAdminShell(<div className="serverless-admin-panel"><SupportTickets admin onBack={back}/></div>);
   if (screen?.module === "pos") return withAdminShell(<TelegramServerlessPosPanel onBack={back} />);
@@ -122,7 +120,7 @@ export default function AdminPage() {
   const moduleGroups: Array<{ title: string; ids: ModuleId[] }> = [
     { title: "Commerce", ids: ["orders", "pos", "products", "inventory"] },
     { title: "Fulfillment", ids: ["warehouse", "couriers"] },
-    { title: "Customers & Content", ids: ["customers", "visitors", "assets", "media", "broadcast", "support"] },
+    { title: "Customers & Content", ids: ["customers", "visitors", "assets", "media", "support"] },
     { title: "Rules & System", ids: ["expenses", "payments", "charges", "promos", "system"] },
   ];
   const searchTerms: Record<ModuleId, string> = {
@@ -131,7 +129,7 @@ export default function AdminPage() {
     couriers: "delivery pricing distance rate bands", customers: "account points credit tiers device fingerprints",
     visitors: "enrollment identity device", payments: "methods bank wallet qr payment links sms bridge",
     expenses: "expense income cash flow receipt categories ledger export", charges: "fees schedule", promos: "voucher discounts eligibility rewards", assets: "upload image video files",
-    media: "gallery categories takedown", broadcast: "secretary flows menus simulator broadcast stories schedule",
+    media: "gallery categories takedown",
     support: "tickets faq replies attachments", system: "diagnostics api tomtom ocr iplocate",
   };
   const query = moduleSearch.trim().toLowerCase();

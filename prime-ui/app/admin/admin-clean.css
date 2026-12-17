@@ -51,7 +51,4 @@
 #mobile-portrait-viewport.admin-viewport:has(.prime-admin-app[data-admin-layout="clean"]) .serverless-dialog__footer{padding:12px!important;border-top:1px solid var(--admin-line)!important;background:var(--admin-surface)!important}
 #mobile-portrait-viewport.admin-viewport:has(.prime-admin-app[data-admin-layout="clean"]) button:focus-visible{outline:2px solid var(--admin-accent)!important;outline-offset:2px!important}
 #mobile-portrait-viewport.admin-viewport:has(.prime-admin-app[data-admin-layout="clean"]) button:disabled{opacity:.5!important}
-html[data-prime-theme=dark] #mobile-portrait-viewport.admin-viewport:has(.prime-admin-app[data-admin-layout="clean"]){--admin-accent:#73b8eb;--admin-ink:#dce7f0;--admin-muted:#93a8ba;--admin-line:#304358;--admin-surface:#182838;--admin-canvas:#101c28}
-html[data-prime-theme=dark] #mobile-portrait-viewport.admin-viewport:has(.prime-admin-app[data-admin-layout="clean"]) .prime-admin-tool-icon{background:#203d53!important}
-html[data-prime-theme=dark] #mobile-portrait-viewport.admin-viewport:has(.prime-admin-app[data-admin-layout="clean"]) .serverless-disclosure>summary{background:#1a2e41!important}
 @media(max-width:360px){#mobile-portrait-viewport.admin-viewport:has(.prime-admin-app[data-admin-layout="clean"]) .prime-admin-tool-list{gap:5px!important}#mobile-portrait-viewport.admin-viewport:has(.prime-admin-app[data-admin-layout="clean"]) .prime-admin-tool-list strong{font-size:13px!important}}
