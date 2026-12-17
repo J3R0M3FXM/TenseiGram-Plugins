@@ -15,6 +15,7 @@ public final class ProprietaryFooterView extends TextView {
     public static final int TELEGRAM_BLUE = 0xff2aabee;
     public static final int NAVIGATION_HEADROOM_DP = 8;
     public static final String NOTICE = "USE OF PRIME SYSTEM IS PROPRIETARY. DO NOT DISTRIBUTE OR COPY.";
+    private static Typeface bebasNeue;
 
     public static ProprietaryFooterView addBelowNavigation(FrameLayout container, View navigation, int navigationHeightPx) {
         // Reserve space for icon animation and unread-badge overdraw above the row.
@@ -37,7 +38,14 @@ public final class ProprietaryFooterView extends TextView {
         setSingleLine(true);
         setGravity(Gravity.CENTER);
         setIncludeFontPadding(false);
-        setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        if (bebasNeue == null) {
+            try {
+                bebasNeue = Typeface.createFromAsset(context.getAssets(), "fonts/BebasNeue-Regular.ttf");
+            } catch (Exception ignored) {
+                bebasNeue = Typeface.create("sans-serif-condensed", Typeface.NORMAL);
+            }
+        }
+        setTypeface(bebasNeue);
         setTextColor(0xff011830);
         setBackgroundColor(0xfff7f8fa);
         int horizontal = Math.round(6 * getResources().getDisplayMetrics().density);
@@ -54,9 +62,15 @@ public final class ProprietaryFooterView extends TextView {
         super.onSizeChanged(w, h, oldw, oldh);
         float available = w - getPaddingLeft() - getPaddingRight();
         if (available <= 0) return;
-        getPaint().setTextSize(100);
+        float target = 18 * getResources().getDisplayMetrics().scaledDensity;
+        getPaint().setTextSize(target);
         float measured = getPaint().measureText(NOTICE);
-        if (measured > 0) setTextSize(TypedValue.COMPLEX_UNIT_PX,
-            Math.min(18 * getResources().getDisplayMetrics().scaledDensity, available * 100 / measured));
+        if (measured <= 0) return;
+        float textSize = Math.min(target, target * available / measured);
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize);
+        getPaint().setTextSize(textSize);
+        float fittedWidth = getPaint().measureText(NOTICE);
+        float trackingPx = Math.max(0, available - fittedWidth) / Math.max(1, NOTICE.length() - 1);
+        setLetterSpacing(trackingPx / textSize);
     }
 }
