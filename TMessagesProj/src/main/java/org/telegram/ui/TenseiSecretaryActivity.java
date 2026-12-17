@@ -394,7 +394,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
             TextView child = action(context, "+ Child", accentColor(), backgroundColor(), 12, true);
             child.setOnClickListener(v -> editDraftNode(context, prefs, id, -1, false));
             TextView sibling = action(context, "+ Sibling", accentColor(), backgroundColor(), 12, true);
-            sibling.setOnClickListener(v -> editDraftNode(context, prefs, null, draftIndexOf(draftMenus, id), false));
+            sibling.setOnClickListener(v -> editDraftNode(context, prefs, id, -2, false));
             TextView edit = action(context, "Edit", textColor(), backgroundColor(), 12, true);
             edit.setOnClickListener(v -> editDraftNode(context, prefs, id, -1, true));
             TextView remove = action(context, "Delete", dangerColor(), backgroundColor(), 12, true);
@@ -406,6 +406,11 @@ public class TenseiSecretaryActivity extends BaseFragment {
             item.addView(actions, LayoutHelper.createLinear(-1, -2, 0, 6, 0, 0));
             renderDraftNodes(context, prefs, node.optJSONArray("children"), depth + 1);
         }
+    }
+    private JSONArray findDraftContainer(JSONArray nodes, String id) {
+        if (nodes == null) return null;
+        for (int i = 0; i < nodes.length(); i++) { JSONObject n = nodes.optJSONObject(i); if (n == null) continue; if (id.equals(n.optString("id"))) return nodes; JSONArray found = findDraftContainer(n.optJSONArray("children"), id); if (found != null) return found; }
+        return null;
     }
     private int draftIndexOf(JSONArray nodes, String id) {
         for (int i = 0; nodes != null && i < nodes.length(); i++) { JSONObject n = nodes.optJSONObject(i); if (n != null && id.equals(n.optString("id"))) return i; }
@@ -425,7 +430,8 @@ public class TenseiSecretaryActivity extends BaseFragment {
             else {
               JSONObject node = new JSONObject();
               try { node.put("id", java.util.UUID.randomUUID().toString()); node.put("label", value); node.put("destination", destination.getText().toString().trim()); node.put("children", new JSONArray()); } catch (Exception ignored) { }
-              if (parentId != null) { JSONObject parent = findDraftNode(draftMenus, parentId); if (parent != null) { JSONArray children = parent.optJSONArray("children"); if (children == null) { children = new JSONArray(); try { parent.put("children", children); } catch (Exception ignored) { } } children.put(node); } }
+              if (parentId != null && siblingIndex == -2) { JSONArray siblings = findDraftContainer(draftMenus, parentId); int at = draftIndexOf(siblings, parentId); if (siblings != null) siblings.put(Math.min(at + 1, siblings.length()), node); }
+              else if (parentId != null) { JSONObject parent = findDraftNode(draftMenus, parentId); if (parent != null) { JSONArray children = parent.optJSONArray("children"); if (children == null) { children = new JSONArray(); try { parent.put("children", children); } catch (Exception ignored) { } } children.put(node); } }
               else draftMenus.put(node);
             }
             persistDraft(prefs); renderDraftTree(context, prefs);
