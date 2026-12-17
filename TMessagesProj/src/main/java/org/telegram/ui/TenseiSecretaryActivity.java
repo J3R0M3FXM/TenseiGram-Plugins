@@ -40,6 +40,8 @@ public class TenseiSecretaryActivity extends BaseFragment {
     private TextView contentHint;
     private LinearLayout previewCard;
     private boolean previewReady;
+    private LinearLayout draftTree;
+    private JSONArray draftMenus = new JSONArray();
     private final ArrayList<ButtonFields> buttons = new ArrayList<>();
 
     private static class ButtonFields {
@@ -426,7 +428,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
         new AlertDialog.Builder(context).setTitle(editing ? "Edit Menu Button" : parentId == null ? "Add Main Menu Button" : "Add Child Button")
           .setView(fields).setPositiveButton(editing ? "Save" : "Add", (d, w) -> {
             String value = label.getText().toString().trim(); if (value.isEmpty()) return;
-            if (existing != null) { existing.put("label", value); existing.put("destination", destination.getText().toString().trim()); }
+            if (existing != null) { try { existing.put("label", value); existing.put("destination", destination.getText().toString().trim()); } catch (Exception ignored) { } }
             else {
               JSONObject node = new JSONObject();
               try { node.put("id", java.util.UUID.randomUUID().toString()); node.put("label", value); node.put("destination", destination.getText().toString().trim()); node.put("children", new JSONArray()); } catch (Exception ignored) { }
