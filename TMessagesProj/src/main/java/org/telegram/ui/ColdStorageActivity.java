@@ -77,6 +77,7 @@ public class ColdStorageActivity extends BaseFragment {
     private boolean dark;
     private boolean selectionMode;
     private boolean gridMode;
+    private boolean showAllFiles;
     private final ArrayList<StorageItem> selectedItems = new ArrayList<>();
 
     private static final class StorageItem {
@@ -130,7 +131,9 @@ public class ColdStorageActivity extends BaseFragment {
         ScrollView scroll = new ScrollView(context);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
-        root.addView(scroll, LayoutHelper.createFrame(-1, -1));
+        FrameLayout.LayoutParams scrollParams = new FrameLayout.LayoutParams(-1, -1);
+        scrollParams.bottomMargin = AndroidUtilities.dp(68);
+        root.addView(scroll, scrollParams);
 
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -208,10 +211,55 @@ public class ColdStorageActivity extends BaseFragment {
 
         list = new LinearLayout(context);
         list.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout recentHeading = new LinearLayout(context);
+        recentHeading.setGravity(Gravity.CENTER_VERTICAL);
+        TextView recentTitle = text(context, "Recent Files", 18, titleColor, true);
+        recentHeading.addView(recentTitle, new LinearLayout.LayoutParams(0, AndroidUtilities.dp(38), 1f));
+        TextView seeAll = text(context, "See All", 13, accent, true);
+        seeAll.setGravity(Gravity.CENTER);
+        seeAll.setOnClickListener(v -> { showAllFiles = !showAllFiles; seeAll.setText(showAllFiles ? "Recent" : "See All"); render(); });
+        recentHeading.addView(seeAll, lp(64, 38, 0, 0, 0, 0));
+        content.addView(recentHeading, lp(-1, 38, 0, 2, 0, 5));
         content.addView(list, lp(-1, -2, 0, 0, 0, 0));
+        root.addView(bottomNavigation(context), new FrameLayout.LayoutParams(-1, AndroidUtilities.dp(64), Gravity.BOTTOM));
         fragmentView = root;
         render();
         return root;
+    }
+
+    private View bottomNavigation(Context context) {
+        LinearLayout bar = new LinearLayout(context);
+        bar.setGravity(Gravity.CENTER);
+        bar.setBackgroundColor(card);
+        String[] labels = {"Home", "Files", "Shared", "Starred", "Settings"};
+        String[] glyphs = {"⌂", "▱", "♧", "☆", "⚙"};
+        for (int i = 0; i < labels.length; i++) {
+            final int tab = i;
+            LinearLayout cell = new LinearLayout(context);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setGravity(Gravity.CENTER);
+            TextView glyph = text(context, glyphs[i], 23, i == 0 ? accent : subtitleColor, false);
+            glyph.setGravity(Gravity.CENTER);
+            TextView label = text(context, labels[i], 10, i == 0 ? accent : subtitleColor, i == 0);
+            label.setGravity(Gravity.CENTER);
+            cell.addView(glyph, lp(-1, 30, 0, 0, 0, 0));
+            cell.addView(label, lp(-1, 18, 0, 0, 0, 0));
+            cell.setOnClickListener(v -> {
+                if (tab == 0 || tab == 1) {
+                    currentPath = ""; categoryFilter = ""; query = ""; showAllFiles = tab == 1;
+                    if (searchView != null) searchView.setText("");
+                    render();
+                } else if (tab == 2) {
+                    openCloudVault();
+                } else if (tab == 3) {
+                    showNotice("Starred files are not available in this local index yet.");
+                } else {
+                    showNotice("Cold Storage settings are managed by OneGram.");
+                }
+            });
+            bar.addView(cell, new LinearLayout.LayoutParams(0, -1, 1f));
+        }
+        return bar;
     }
 
     private View summaryCard(Context context) {
@@ -611,9 +659,13 @@ public class ColdStorageActivity extends BaseFragment {
             if (matches) visible.add(item);
         }
         Collections.sort(visible, (a, b) -> {
+            if (!showAllFiles && a.created != b.created) return Long.compare(b.created, a.created);
             if (a.folder != b.folder) return a.folder ? -1 : 1;
             return a.name.toLowerCase().compareTo(b.name.toLowerCase());
         });
+        if (!showAllFiles && TextUtils.isEmpty(currentPath) && TextUtils.isEmpty(categoryFilter) && TextUtils.isEmpty(query) && visible.size() > 5) {
+            while (visible.size() > 5) visible.remove(visible.size() - 1);
+        }
         if (visible.isEmpty()) {
             LinearLayout empty = new LinearLayout(getParentActivity());
             empty.setOrientation(LinearLayout.VERTICAL);
