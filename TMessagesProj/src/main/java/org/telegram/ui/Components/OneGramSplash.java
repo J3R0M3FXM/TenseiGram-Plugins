@@ -65,8 +65,8 @@ public final class OneGramSplash extends View {
         if (bitmap==null) return;
         // Draw the two source regions independently. The old full-square draw could
         // place the wordmark below the decor view's measured bottom and clip it.
-        final float gap=AndroidUtilities.dp(12);
-        final float groupWidth=Math.min(getWidth()*0.72f, AndroidUtilities.dp(280));
+        final float gap=AndroidUtilities.dp(6);
+        final float groupWidth=Math.min(getWidth()*0.36f, AndroidUtilities.dp(140));
         final float scale=groupWidth/(float) iconSource.width();
         final float iconHeight=iconSource.height()*scale;
         final float wordHeight=wordSource.height()*scale;
