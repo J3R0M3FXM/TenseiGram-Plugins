@@ -90,7 +90,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
         scroll.setBackgroundColor(backgroundColor());
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(12), AndroidUtilities.dp(16), AndroidUtilities.dp(28));
+        content.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(20));
         scroll.addView(content, LayoutHelper.createFrame(-1, -2));
 
         LinearLayout enabledRow = card(context, fieldColor(), 14);
@@ -104,10 +104,10 @@ public class TenseiSecretaryActivity extends BaseFragment {
         enabledRow.addView(enabled, LayoutHelper.createLinear(-2, -2));
         content.addView(enabledRow, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 16));
 
-        content.addView(sectionTitle(context, "Welcome Message", text, 20), LayoutHelper.createLinear(-1, -2, 0, 0, 0, 10));
+        content.addView(sectionTitle(context, "Welcome Message", text, 18), LayoutHelper.createLinear(-1, -2, 0, 0, 0, 8));
 
         LinearLayout contentCard = card(context, fieldColor(), 16);
-        content.addView(contentCard, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 18));
+        content.addView(contentCard, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 12));
         contentCard.addView(fieldLabel(context, "Message Type", text), LayoutHelper.createLinear(-1, -2, 0, 0, 0, 7));
         contentType = new RadioGroup(context);
         contentType.setOrientation(RadioGroup.HORIZONTAL);
@@ -134,18 +134,18 @@ public class TenseiSecretaryActivity extends BaseFragment {
         contentType.setOnCheckedChangeListener((group, checkedId) -> updateContentFields(muted));
         updateContentFields(muted);
 
-        content.addView(sectionTitle(context, "Inline Buttons", text, 20), LayoutHelper.createLinear(-1, -2, 0, 2, 0, 8));
+        content.addView(sectionTitle(context, "Inline Buttons", text, 18), LayoutHelper.createLinear(-1, -2, 0, 4, 0, 6));
         buttonList = new LinearLayout(context);
         buttonList.setOrientation(LinearLayout.VERTICAL);
         content.addView(buttonList, LayoutHelper.createLinear(-1, -2));
         loadButtons(context, text, muted);
 
-        TextView add = action(context, "+  Add Button", accent, fieldColor(), 14, true);
+        TextView add = action(context, "Add Button", accent, fieldColor(), 14, true);
         add.setOnClickListener(v -> addButton(context, "", "", text, muted));
         content.addView(add, LayoutHelper.createLinear(-1, 46, 0, 8, 0, 0));
         TextView save = action(context, "Save", 0xffffffff, accent, 15, true);
         save.setOnClickListener(v -> saveAndClose());
-        content.addView(save, LayoutHelper.createLinear(-1, 50, 0, 18, 0, 0));
+        content.addView(save, LayoutHelper.createLinear(-1, 48, 0, 14, 0, 0));
         fragmentView = scroll;
         return scroll;
     }
@@ -173,7 +173,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
     private LinearLayout card(Context context, int color, int radius) {
         LinearLayout view = new LinearLayout(context);
         view.setOrientation(LinearLayout.VERTICAL);
-        view.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(14), AndroidUtilities.dp(14), AndroidUtilities.dp(14));
+        view.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10));
         view.setBackground(round(color, radius));
         return view;
     }
@@ -247,7 +247,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
 
     private void addButton(Context context, String textValue, String urlValue, int textColor, int mutedColor) {
         ButtonFields fields = new ButtonFields();
-        LinearLayout card = card(context, fieldColor(), 14);
+        LinearLayout card = card(context, fieldColor(), 12);
         LinearLayout header = new LinearLayout(context);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -257,9 +257,9 @@ public class TenseiSecretaryActivity extends BaseFragment {
         remove.setGravity(Gravity.CENTER);
         remove.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(5), 0, AndroidUtilities.dp(5));
         header.addView(remove, LayoutHelper.createLinear(-2, -2));
-        card.addView(header, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 8));
-        fields.text = addInput(context, card, textValue, "Button Text", "Label", false, textColor);
-        fields.url = addInput(context, card, urlValue, "Button Link", "https:// or tg:// link", false, textColor);
+        card.addView(header, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 5));
+        fields.text = addInput(context, card, textValue, "Button Label", "Label", false, textColor);
+        fields.url = addInput(context, card, urlValue, "Button URL", "https:// or tg:// link", false, textColor);
         remove.setOnClickListener(v -> {
             if (buttons.size() == 1) {
                 fields.text.setText("");
@@ -272,7 +272,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
         });
         fields.row = card;
         buttons.add(fields);
-        buttonList.addView(card, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 10));
+        buttonList.addView(card, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 7));
         relabelButtons();
     }
 
@@ -290,15 +290,15 @@ public class TenseiSecretaryActivity extends BaseFragment {
 
     private EditText addInput(Context context, LinearLayout container, String value, String fieldLabel,
                               String hint, boolean multiline, int textColor) {
-        TextView label = bodyText(context, fieldLabel, mutedColor(), 12);
+        TextView label = bodyText(context, fieldLabel, mutedColor(), 11);
         label.setTypeface(AndroidUtilities.bold());
-        container.addView(label, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 4));
+        container.addView(label, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 2));
         EditText edit = new EditText(context);
         edit.setText(value == null ? "" : value);
         edit.setHint(hint);
         edit.setTextColor(textColor);
         edit.setHintTextColor(mutedColor());
-        edit.setTextSize(15);
+        edit.setTextSize(14);
         edit.setSingleLine(!multiline);
         if (multiline) {
             edit.setMinLines(3);
@@ -307,10 +307,11 @@ public class TenseiSecretaryActivity extends BaseFragment {
         } else {
             edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         }
-        edit.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
+        edit.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(7), AndroidUtilities.dp(10), AndroidUtilities.dp(7));
+        edit.setMinHeight(AndroidUtilities.dp(multiline ? 72 : 42));
         edit.setBackground(round(backgroundColor(), 12));
         edit.setTag(label);
-        container.addView(edit, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 9));
+        container.addView(edit, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 6));
         return edit;
     }
 
