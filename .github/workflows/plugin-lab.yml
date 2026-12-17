@@ -13,14 +13,44 @@ concurrency:
   group: plugin-lab-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  prime-assets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build shared PRIME frontend
+        working-directory: prime-ui
+        run: |
+          npm ci
+          npm run typecheck:miniapp
+          npm run build:miniapp
+      - name: Generate embedded asset manifest
+        run: python3 scripts/package_prime_assets.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rebuilt-prime-assets
+          path: TMessagesProj/src/main/assets/prime-ui/
+          if-no-files-found: error
+          retention-days: 3
   prime-ui-check:
+    needs: prime-assets
     uses: ./.github/workflows/prime-webview-check.yml
+    with:
+      rebuilt_assets: true
   arm64:
-    needs: prime-ui-check
+    needs: [prime-ui-check, prime-assets]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Remove old embedded assets
+        run: rm -rf TMessagesProj/src/main/assets/prime-ui
+      - uses: actions/download-artifact@v4
+        with:
+          name: rebuilt-prime-assets
+          path: TMessagesProj/src/main/assets/prime-ui
       - name: Fetch only required Java dependencies
         run: git submodule update --init --depth 1 TMessagesProj_Modules/media TMessagesProj/lib/jlatexmath
       - uses: actions/setup-java@v4
