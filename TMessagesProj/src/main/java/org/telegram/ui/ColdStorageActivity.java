@@ -68,6 +68,7 @@ public class ColdStorageActivity extends BaseFragment {
     private LinearLayout selectionBar;
     private String currentPath = "";
     private String query = "";
+    private String categoryFilter = "";
     private int background;
     private int card;
     private int titleColor;
@@ -160,6 +161,7 @@ public class ColdStorageActivity extends BaseFragment {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 query = s == null ? "" : s.toString().trim().toLowerCase();
+                categoryFilter = "";
                 render();
             }
 
@@ -280,8 +282,9 @@ public class ColdStorageActivity extends BaseFragment {
                 tile.addView(value, lp(-1, -2, 0, 0, 0, 0));
                 row.addView(tile, lp(0, -2, 0, 0, i == 3 ? 0 : 4, 0, 1));
                 tile.setOnClickListener(v -> {
-                    query = key.equals("folder") ? "" : key;
-                    if (searchView != null) searchView.setText(query);
+                    categoryFilter = key;
+                    query = "";
+                    if (searchView != null) searchView.setText("");
                     render();
                 });
             }
@@ -343,9 +346,10 @@ public class ColdStorageActivity extends BaseFragment {
 
         LinearLayout row = new LinearLayout(context);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView select = action(context, "Sort: Name", false);
+        TextView select = action(context, "Name ↑", false);
         select.setOnClickListener(v -> {
             Collections.sort(items, (a, b) -> a.name.compareToIgnoreCase(b.name));
+            categoryFilter = "";
             render();
         });
         row.addView(select, lp(0, 42, 0, 0, 5, 0, 1));
@@ -544,7 +548,7 @@ public class ColdStorageActivity extends BaseFragment {
 
     private void render() {
         if (list == null) return;
-        pathView.setText(TextUtils.isEmpty(currentPath) ? "All Files" : currentPath.replace("/", "  ›  "));
+        pathView.setText((TextUtils.isEmpty(currentPath) ? "All Files" : currentPath.replace("/", "  ›  ")) + (TextUtils.isEmpty(categoryFilter) ? "" : "  ·  " + categoryFilter));
         updateSelectionBar();
         int fileCount = 0;
         int folderCount = 0;
@@ -571,9 +575,11 @@ public class ColdStorageActivity extends BaseFragment {
         String needle = query == null ? "" : query;
         for (StorageItem item : items) {
             boolean inFolder = item.path.equals(currentPath);
-            boolean matches = TextUtils.isEmpty(needle)
+            boolean categoryMatches = TextUtils.isEmpty(categoryFilter)
+                    || ("folder".equals(categoryFilter) ? item.folder : !item.folder && categoryFilter.equals(categoryKey(item)));
+            boolean matches = categoryMatches && (TextUtils.isEmpty(needle)
                     ? inFolder
-                    : item.fullPath().toLowerCase().contains(needle);
+                    : item.fullPath().toLowerCase().contains(needle));
             if (matches) visible.add(item);
         }
         Collections.sort(visible, (a, b) -> {
