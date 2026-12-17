@@ -29,7 +29,7 @@ public class BundledUiTest {
    assertEquals("true",js("Math.abs(document.querySelector('#system-wide-proprietary-footer').getBoundingClientRect().bottom-innerHeight)<1"));
    String footerColor=js("getComputedStyle(document.querySelector('#system-wide-proprietary-footer .prime-system-footer__text')).color");
    js("document.documentElement.dataset.primeTheme='dark'");
-   assertEquals("light",js("getComputedStyle(document.documentElement).colorScheme"));
+   assertEquals("true",js("getComputedStyle(document.documentElement).colorScheme==='light'"));
    assertEquals(footerColor,js("getComputedStyle(document.querySelector('#system-wide-proprietary-footer .prime-system-footer__text')).color"));
    js("document.documentElement.dataset.primeTheme='light'");
    String before=js("document.querySelector('.prime-shopfront-bottom-nav').getBoundingClientRect().top");
