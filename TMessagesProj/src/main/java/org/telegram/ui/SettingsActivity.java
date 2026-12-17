@@ -1038,9 +1038,30 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             accountSelector.setMinimumHeight(dp(48));
             accountSelector.setPadding(dp(10), dp(2), dp(10), dp(2));
         }
-        android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(getContext(), android.R.layout.simple_spinner_item, labels);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<String>(getContext(), android.R.layout.simple_spinner_item, labels) {
+            private TextView row(String value, boolean dropdown) {
+                TextView view = new TextView(getContext());
+                view.setText(value);
+                view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+                view.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+                view.setGravity(Gravity.CENTER_VERTICAL);
+                view.setSingleLine(true);
+                view.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                view.setPadding(dp(16), 0, dp(16), 0);
+                view.setMinHeight(dp(dropdown ? 48 : 52));
+                return view;
+            }
+            @Override public View getView(int position, View convertView, android.view.ViewGroup parent) {
+                return row(getItem(position), false);
+            }
+            @Override public View getDropDownView(int position, View convertView, android.view.ViewGroup parent) {
+                return row(getItem(position), true);
+            }
+        };
         accountSelector.setAdapter(adapter);
+        accountSelector.setDropDownWidth(Math.min(dp(320), getResources().getDisplayMetrics().widthPixels - dp(32)));
+        accountSelector.setDropDownVerticalOffset(dp(4));
+        accountSelector.setPopupBackgroundDrawable(Theme.createRoundRectDrawable(dp(12), getThemedColor(Theme.key_windowBackgroundWhite)));
         accountSelector.setSelection(selectedPosition, false);
         accountSelector.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {

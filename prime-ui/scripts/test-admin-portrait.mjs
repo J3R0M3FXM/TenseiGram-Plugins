@@ -36,7 +36,7 @@ assert.match(sharedStyles,/prime-live-clock__time-text\s*\{\s*font-family:\s*'Sa
 assert.match(sharedStyles,/prime-live-clock__time:not\(\.prime-live-clock__placeholder\)\s*\{[^}]*border-bottom:\s*0\s*!important/s);
 assert.match(sharedStyles,/prime-queue-monitor span,[\s\S]*?transform:\s*translateY\(1px\)/);
 assert.match(sharedStyles,/prime-queue-monitor,[\s\S]*?translateY\(-0\.6px\)/);
-assert.match(sharedStyles,/\.prime-splash-network \{ width: 100%;/,'Cloud artwork spans the full portrait width');
+assert.match(sharedStyles,/\.prime-splash-network \{ width: (100%|min\(100%, 430px\));/,'Cloud artwork is bounded to the portrait width');
 assert.match(sharedStyles,/#system-wide-proprietary-footer \.prime-system-footer__text\s*\{[^}]*font-family:\s*'Bebas Neue'[^}]*font-weight:\s*400/s);
 assert.match(sharedStyles,/--prime-footer-letter-spacing/,'Footer tracking fills the available strip width');
 assert.match(sharedStyles,/@font-face\s*\{\s*font-family:\s*'Bebas Neue'/,'Bebas Neue is bundled with the embedded storefront');
