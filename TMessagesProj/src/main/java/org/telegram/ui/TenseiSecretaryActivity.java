@@ -34,6 +34,8 @@ public class TenseiSecretaryActivity extends BaseFragment {
     private LinearLayout contentFields;
     private LinearLayout buttonList;
     private TextView contentHint;
+    private LinearLayout previewCard;
+    private boolean previewReady;
     private final ArrayList<ButtonFields> buttons = new ArrayList<>();
 
     private static class ButtonFields {
@@ -74,6 +76,8 @@ public class TenseiSecretaryActivity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
+        buttons.clear();
+        previewReady = false;
         final int text = textColor();
         final int muted = mutedColor();
         final int accent = accentColor();
@@ -87,26 +91,33 @@ public class TenseiSecretaryActivity extends BaseFragment {
 
         ScrollView scroll = new ScrollView(context);
         scroll.setFillViewport(true);
-        scroll.setBackgroundColor(backgroundColor());
+        scroll.setBackgroundColor(fieldColor());
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(20));
         scroll.addView(content, LayoutHelper.createFrame(-1, -2));
 
-        LinearLayout enabledRow = card(context, fieldColor(), 14);
+        LinearLayout enabledRow = card(context, backgroundColor(), 12);
         enabledRow.setOrientation(LinearLayout.HORIZONTAL);
         enabledRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView enabledLabel = sectionTitle(context, "Secretary", text, 16);
-        enabledRow.addView(enabledLabel, LayoutHelper.createLinear(0, -2, 1, 0, 0, 0, 0));
+        LinearLayout status = new LinearLayout(context);
+        status.setOrientation(LinearLayout.VERTICAL);
+        status.addView(sectionTitle(context, "Automatic Replies", text, 16));
+        TextView enabledLabel = bodyText(context, TenseiConfig.secretaryEnabled ? "Enabled" : "Disabled", muted, 12);
+        status.addView(enabledLabel);
+        enabledRow.addView(status, LayoutHelper.createLinear(0, -2, 1, 0, 0, 0, 0));
         Switch enabled = new Switch(context);
         enabled.setChecked(TenseiConfig.secretaryEnabled);
-        enabled.setOnCheckedChangeListener((button, checked) -> TenseiSecretary.setEnabled(checked));
+        enabled.setOnCheckedChangeListener((button, checked) -> {
+            TenseiSecretary.setEnabled(checked);
+            enabledLabel.setText(checked ? "Enabled" : "Disabled");
+        });
         enabledRow.addView(enabled, LayoutHelper.createLinear(-2, -2));
         content.addView(enabledRow, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 16));
 
         content.addView(sectionTitle(context, "Welcome Message", text, 18), LayoutHelper.createLinear(-1, -2, 0, 0, 0, 8));
 
-        LinearLayout contentCard = card(context, fieldColor(), 16);
+        LinearLayout contentCard = card(context, backgroundColor(), 12);
         content.addView(contentCard, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 12));
         contentCard.addView(fieldLabel(context, "Message Type", text), LayoutHelper.createLinear(-1, -2, 0, 0, 0, 7));
         contentType = new RadioGroup(context);
@@ -140,10 +151,15 @@ public class TenseiSecretaryActivity extends BaseFragment {
         content.addView(buttonList, LayoutHelper.createLinear(-1, -2));
         loadButtons(context, text, muted);
 
-        TextView add = action(context, "Add Button", accent, fieldColor(), 14, true);
+        TextView add = action(context, "+ Add Button", accent, backgroundColor(), 14, true);
         add.setOnClickListener(v -> addButton(context, "", "", text, muted));
         content.addView(add, LayoutHelper.createLinear(-1, 46, 0, 8, 0, 0));
-        TextView save = action(context, "Save", 0xffffffff, accent, 15, true);
+        content.addView(sectionTitle(context, "Message Preview", text, 18), LayoutHelper.createLinear(-1, -2, 0, 14, 0, 6));
+        previewCard = card(context, backgroundColor(), 12);
+        content.addView(previewCard, LayoutHelper.createLinear(-1, -2));
+        previewReady = true;
+        refreshPreview();
+        TextView save = action(context, "Save Changes", 0xffffffff, accent, 15, true);
         save.setOnClickListener(v -> saveAndClose());
         content.addView(save, LayoutHelper.createLinear(-1, 48, 0, 14, 0, 0));
         fragmentView = scroll;
@@ -210,6 +226,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
         setInputVisible(caption, media);
         contentHint.setText(media ? ("photo".equals(kind) ? "Send a photo with an optional caption." : "Send a video with an optional caption.") : "Send a text message.");
         contentHint.setTextColor(muted);
+        refreshPreview();
     }
 
     private void setInputVisible(EditText edit, boolean visible) {
@@ -247,7 +264,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
 
     private void addButton(Context context, String textValue, String urlValue, int textColor, int mutedColor) {
         ButtonFields fields = new ButtonFields();
-        LinearLayout card = card(context, fieldColor(), 12);
+        LinearLayout card = card(context, backgroundColor(), 12);
         LinearLayout header = new LinearLayout(context);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -269,11 +286,13 @@ public class TenseiSecretaryActivity extends BaseFragment {
             buttons.remove(fields);
             buttonList.removeView(card);
             relabelButtons();
+            refreshPreview();
         });
         fields.row = card;
         buttons.add(fields);
         buttonList.addView(card, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 7));
         relabelButtons();
+        refreshPreview();
     }
 
     private void relabelButtons() {
@@ -309,10 +328,40 @@ public class TenseiSecretaryActivity extends BaseFragment {
         }
         edit.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(7), AndroidUtilities.dp(10), AndroidUtilities.dp(7));
         edit.setMinHeight(AndroidUtilities.dp(multiline ? 72 : 42));
-        edit.setBackground(round(backgroundColor(), 12));
+        edit.setBackground(round(fieldColor(), 8));
+        edit.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            public void afterTextChanged(android.text.Editable s) { refreshPreview(); }
+        });
         edit.setTag(label);
         container.addView(edit, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 6));
         return edit;
+    }
+
+    private void refreshPreview() {
+        if (!previewReady || previewCard == null) return;
+        Context context = previewCard.getContext();
+        previewCard.removeAllViews();
+        View selected = contentType.findViewById(contentType.getCheckedRadioButtonId());
+        String kind = selected == null ? "text" : String.valueOf(selected.getTag());
+        boolean media = !"text".equals(kind);
+        if (media) {
+            TextView placeholder = action(context, ("photo".equals(kind) ? "Photo" : "Video") + " preview placeholder", mutedColor(), fieldColor(), 13, false);
+            previewCard.addView(placeholder, LayoutHelper.createLinear(-1, 72, 0, 0, 0, 6));
+        }
+        String value = (media ? caption : message).getText().toString();
+        TextView bubble = bodyText(context, value.isEmpty() ? (media ? "No caption" : "Your welcome message") : value, textColor(), 14);
+        bubble.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10));
+        bubble.setBackground(round(fieldColor(), 10));
+        previewCard.addView(bubble, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 6));
+        for (ButtonFields fields : buttons) {
+            String label = fields.text.getText().toString().trim();
+            if (label.isEmpty() || fields.url.getText().toString().trim().isEmpty()) continue;
+            TextView button = action(context, label, accentColor(), fieldColor(), 13, true);
+            previewCard.addView(button, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 4));
+            button.setMinHeight(AndroidUtilities.dp(40));
+        }
     }
 
     private GradientDrawable round(int color, int radius) {
