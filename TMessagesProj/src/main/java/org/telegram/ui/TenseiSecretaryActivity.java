@@ -432,7 +432,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
             else {
               JSONObject node = new JSONObject();
               try { node.put("id", java.util.UUID.randomUUID().toString()); node.put("label", value); node.put("destination", destination.getText().toString().trim()); node.put("children", new JSONArray()); } catch (Exception ignored) { }
-              if (parentId != null && siblingIndex == -2) { JSONArray siblings = findDraftContainer(draftMenus, parentId); int at = draftIndexOf(siblings, parentId); if (siblings != null) siblings.put(Math.min(at + 1, siblings.length()), node); }
+              if (parentId != null && siblingIndex == -2) { JSONArray siblings = findDraftContainer(draftMenus, parentId); int at = draftIndexOf(siblings, parentId); if (siblings != null) { try { siblings.put(Math.min(at + 1, siblings.length()), node); } catch (Exception ignored) { } } }
               else if (parentId != null) { JSONObject parent = findDraftNode(draftMenus, parentId); if (parent != null) { JSONArray children = parent.optJSONArray("children"); if (children == null) { children = new JSONArray(); try { parent.put("children", children); } catch (Exception ignored) { } } children.put(node); } }
               else draftMenus.put(node);
             }
