@@ -3,10 +3,8 @@
 import json,os,re,subprocess,sys
 from pathlib import Path
 new=Path(sys.argv[1]).resolve()
-baseline_run='49337682995'
-out=Path('.private/baseline')
-subprocess.run(['gh','run','download',baseline_run,'--repo','J3R0M3FXM/TenseiGram-Plugins','--name','TenseiGram-Plugin-Lab-ARM64','--dir',str(out)],check=True)
-old=next(out.rglob('*.apk'))
+# Baseline identity extracted from the user-provided OneGram 13.2.25 APK.
+baseline={'package':'com.tensei.pluginlab','versionCode':73285,'signerSha256':'f52bb3a4a279efff50b95c19b3dbff76eabeceba7e9854e7727c78e1cba44177'}
 tools=Path(os.environ['ANDROID_HOME'])/'build-tools/36.0.0'
 def identity(p):
  cert=subprocess.check_output([str(tools/'apksigner'),'verify','--print-certs',str(p)],text=True)
@@ -15,10 +13,10 @@ def identity(p):
  package=re.search(r"package: name='([^']+)' versionCode='([0-9]+)'",badging)
  assert package
  return {'package':package.group(1),'versionCode':int(package.group(2)),'signerSha256':digest}
-a,b=identity(old),identity(new)
+a,b=baseline,identity(new)
 assert a['package']==b['package']=='com.tensei.pluginlab','Package identity changed'
 assert a['signerSha256']==b['signerSha256'],'Signing key differs: cannot install as update'
 assert b['versionCode']>a['versionCode'],'Update version must be higher'
-report={'baselineRun':baseline_run,'baseline':a,'update':b,'updateCompatible':True}
+report={'baselineSource':'User-provided OneGram 13.2.25 APK','baseline':a,'update':b,'updateCompatible':True}
 Path('apk-update-verification.json').write_text(json.dumps(report,indent=2)+'\n')
 print(json.dumps(report,indent=2))
