@@ -1,6 +1,8 @@
 package org.telegram.ui;
 
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.app.AlertDialog;
 import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
 import android.view.Gravity;
@@ -11,6 +13,8 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Switch;
+import android.widget.Spinner;
+import android.widget.ArrayAdapter;
 import android.widget.TextView;
 
 import org.json.JSONArray;
@@ -157,6 +161,33 @@ public class TenseiSecretaryActivity extends BaseFragment {
         TextView add = action(context, "+ Add Button", accent, backgroundColor(), 14, true);
         add.setOnClickListener(v -> addButton(context, "", "", text, muted));
         content.addView(add, LayoutHelper.createLinear(-1, 46, 0, 8, 0, 0));
+        content.addView(sectionTitle(context, "Callback Menu Structure · Draft", text, 18), LayoutHelper.createLinear(-1, -2, 0, 18, 0, 6));
+        LinearLayout draftCard = card(context, backgroundColor(), 12);
+        content.addView(draftCard, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 10));
+        draftCard.addView(bodyText(context, "Build parent, child and sibling menus before connecting your Telegram bot. These are local drafts only.", muted, 12), LayoutHelper.createLinear(-1, -2, 0, 0, 0, 8));
+        LinearLayout rowSetting = new LinearLayout(context);
+        rowSetting.setGravity(Gravity.CENTER_VERTICAL);
+        rowSetting.addView(fieldLabel(context, "Buttons per row", text), new LinearLayout.LayoutParams(0, -2, 1f));
+        Spinner columns = new Spinner(context);
+        ArrayAdapter<String> columnAdapter = new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, new String[]{"1", "2", "3", "4"});
+        columns.setAdapter(columnAdapter);
+        SharedPreferences draftPrefs = context.getSharedPreferences("onegram_secretary_menu_draft", Context.MODE_PRIVATE);
+        columns.setSelection(Math.max(0, Math.min(3, draftPrefs.getInt("buttons_per_row", 2) - 1)));
+        columns.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) { draftPrefs.edit().putInt("buttons_per_row", position + 1).apply(); }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
+        });
+        rowSetting.addView(columns, LayoutHelper.createLinear(90, 42));
+        draftCard.addView(rowSetting, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 8));
+        draftTree = new LinearLayout(context);
+        draftTree.setOrientation(LinearLayout.VERTICAL);
+        draftCard.addView(draftTree, LayoutHelper.createLinear(-1, -2));
+        try { draftMenus = new JSONArray(draftPrefs.getString("tree", "[]")); } catch (Exception ignored) { draftMenus = new JSONArray(); }
+        renderDraftTree(context, draftPrefs);
+        TextView addRoot = action(context, "+ Add Main Menu Button", accent, fieldColor(), 14, true);
+        addRoot.setOnClickListener(v -> editDraftNode(context, draftPrefs, null, -1, false));
+        draftCard.addView(addRoot, LayoutHelper.createLinear(-1, 44, 0, 8, 0, 0));
+
         content.addView(sectionTitle(context, "Message Preview", text, 18), LayoutHelper.createLinear(-1, -2, 0, 14, 0, 6));
         previewCard = card(context, backgroundColor(), 12);
         content.addView(previewCard, LayoutHelper.createLinear(-1, -2));
@@ -344,6 +375,73 @@ public class TenseiSecretaryActivity extends BaseFragment {
         container.addView(edit, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 6));
         return edit;
     }
+
+    private void renderDraftTree(Context context, SharedPreferences prefs) {
+        draftTree.removeAllViews();
+        renderDraftNodes(context, prefs, draftMenus, 0);
+    }
+    private void renderDraftNodes(Context context, SharedPreferences prefs, JSONArray nodes, int depth) {
+        if (nodes == null) return;
+        for (int i = 0; i < nodes.length(); i++) {
+            JSONObject node = nodes.optJSONObject(i); if (node == null) continue;
+            String id = node.optString("id");
+            LinearLayout item = card(context, fieldColor(), 10);
+            draftTree.addView(item, LayoutHelper.createLinear(-1, -2, depth * 14, 3, 0, 3));
+            item.addView(sectionTitle(context, (depth == 0 ? "MAIN MENU  ·  " : depth == 1 ? "SUBMENU  ·  " : "NESTED  ·  ") + node.optString("label"), textColor(), 14), LayoutHelper.createLinear(-1, -2));
+            String destination = node.optString("destination", "");
+            if (!destination.isEmpty()) item.addView(bodyText(context, "Destination: " + destination, mutedColor(), 11), LayoutHelper.createLinear(-1, -2, 0, 2, 0, 4));
+            LinearLayout actions = new LinearLayout(context); actions.setGravity(Gravity.CENTER_VERTICAL);
+            TextView child = action(context, "+ Child", accentColor(), backgroundColor(), 12, true);
+            child.setOnClickListener(v -> editDraftNode(context, prefs, id, -1, false));
+            TextView sibling = action(context, "+ Sibling", accentColor(), backgroundColor(), 12, true);
+            sibling.setOnClickListener(v -> editDraftNode(context, prefs, null, draftIndexOf(draftMenus, id), false));
+            TextView edit = action(context, "Edit", textColor(), backgroundColor(), 12, true);
+            edit.setOnClickListener(v -> editDraftNode(context, prefs, id, -1, true));
+            TextView remove = action(context, "Delete", dangerColor(), backgroundColor(), 12, true);
+            remove.setOnClickListener(v -> { removeDraftNode(draftMenus, id); persistDraft(prefs); renderDraftTree(context, prefs); });
+            actions.addView(child, new LinearLayout.LayoutParams(0, AndroidUtilities.dp(36), 1f));
+            actions.addView(sibling, new LinearLayout.LayoutParams(0, AndroidUtilities.dp(36), 1f));
+            actions.addView(edit, new LinearLayout.LayoutParams(0, AndroidUtilities.dp(36), 1f));
+            actions.addView(remove, new LinearLayout.LayoutParams(0, AndroidUtilities.dp(36), 1f));
+            item.addView(actions, LayoutHelper.createLinear(-1, -2, 0, 6, 0, 0));
+            renderDraftNodes(context, prefs, node.optJSONArray("children"), depth + 1);
+        }
+    }
+    private int draftIndexOf(JSONArray nodes, String id) {
+        for (int i = 0; nodes != null && i < nodes.length(); i++) { JSONObject n = nodes.optJSONObject(i); if (n != null && id.equals(n.optString("id"))) return i; }
+        return -1;
+    }
+    private void editDraftNode(Context context, SharedPreferences prefs, String parentId, int siblingIndex, boolean editing) {
+        JSONObject existing = editing ? findDraftNode(draftMenus, parentId) : null;
+        LinearLayout fields = new LinearLayout(context); fields.setOrientation(LinearLayout.VERTICAL);
+        EditText label = new EditText(context); label.setSingleLine(true); label.setHint("Button label");
+        EditText destination = new EditText(context); destination.setSingleLine(true); destination.setHint("Destination (optional; configure later)");
+        if (existing != null) { label.setText(existing.optString("label")); destination.setText(existing.optString("destination")); }
+        fields.addView(label); fields.addView(destination);
+        new AlertDialog.Builder(context).setTitle(editing ? "Edit Menu Button" : parentId == null ? "Add Main Menu Button" : "Add Child Button")
+          .setView(fields).setPositiveButton(editing ? "Save" : "Add", (d, w) -> {
+            String value = label.getText().toString().trim(); if (value.isEmpty()) return;
+            if (existing != null) { existing.put("label", value); existing.put("destination", destination.getText().toString().trim()); }
+            else {
+              JSONObject node = new JSONObject();
+              try { node.put("id", java.util.UUID.randomUUID().toString()); node.put("label", value); node.put("destination", destination.getText().toString().trim()); node.put("children", new JSONArray()); } catch (Exception ignored) { }
+              if (parentId != null) { JSONObject parent = findDraftNode(draftMenus, parentId); if (parent != null) { JSONArray children = parent.optJSONArray("children"); if (children == null) { children = new JSONArray(); try { parent.put("children", children); } catch (Exception ignored) { } } children.put(node); } }
+              else draftMenus.put(node);
+            }
+            persistDraft(prefs); renderDraftTree(context, prefs);
+          }).setNegativeButton("Cancel", null).show();
+    }
+    private JSONObject findDraftNode(JSONArray nodes, String id) {
+        if (nodes == null) return null;
+        for (int i = 0; i < nodes.length(); i++) { JSONObject n = nodes.optJSONObject(i); if (n == null) continue; if (id.equals(n.optString("id"))) return n; JSONObject found = findDraftNode(n.optJSONArray("children"), id); if (found != null) return found; }
+        return null;
+    }
+    private boolean removeDraftNode(JSONArray nodes, String id) {
+        if (nodes == null) return false;
+        for (int i = 0; i < nodes.length(); i++) { JSONObject n = nodes.optJSONObject(i); if (n == null) continue; if (id.equals(n.optString("id"))) { nodes.remove(i); return true; } if (removeDraftNode(n.optJSONArray("children"), id)) return true; }
+        return false;
+    }
+    private void persistDraft(SharedPreferences prefs) { prefs.edit().putString("tree", draftMenus.toString()).apply(); }
 
     private void refreshPreview() {
         if (!previewReady || previewCard == null) return;
