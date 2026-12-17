@@ -1029,13 +1029,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             if (user == null) continue;
             if (index == active) selectedPosition = labels.size();
             String name = localAccountTiles.displayName(index, user.id, UserObject.getUserName(user));
-            labels.add(name + (index == active ? "  ·  Active" : ""));
+            labels.add(name + (index == active ? "  ·  Active" : "") + "\n" + localAccountTiles.type(index, user.id, user.bot) + "  ·  ID: " + user.id);
             indices.add(index);
         }
         if (accountSelector == null) {
             accountSelector = new Spinner(getContext(), Spinner.MODE_DROPDOWN);
             accountSelector.setPrompt("Telegram Account");
-            accountSelector.setMinimumHeight(dp(48));
+            accountSelector.setMinimumHeight(dp(60));
             accountSelector.setPadding(dp(10), dp(2), dp(10), dp(2));
         }
         android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<String>(getContext(), android.R.layout.simple_spinner_item, labels) {
@@ -1045,10 +1045,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
                 view.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
                 view.setGravity(Gravity.CENTER_VERTICAL);
-                view.setSingleLine(true);
+                view.setSingleLine(false);
+                view.setMaxLines(2);
                 view.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 view.setPadding(dp(16), 0, dp(16), 0);
-                view.setMinHeight(dp(dropdown ? 48 : 52));
+                view.setMinHeight(dp(dropdown ? 58 : 60));
                 return view;
             }
             @Override public View getView(int position, View convertView, android.view.ViewGroup parent) {
@@ -1059,7 +1060,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             }
         };
         accountSelector.setAdapter(adapter);
-        accountSelector.setDropDownWidth(Math.min(dp(240), getContext().getResources().getDisplayMetrics().widthPixels - dp(48)));
+        accountSelector.setDropDownWidth(Math.min(dp(360), getContext().getResources().getDisplayMetrics().widthPixels - dp(32)));
         accountSelector.setDropDownVerticalOffset(dp(4));
         accountSelector.setPopupBackgroundDrawable(Theme.createRoundRectDrawable(dp(12), getThemedColor(Theme.key_windowBackgroundWhite)));
         accountSelector.setSelection(selectedPosition, false);
