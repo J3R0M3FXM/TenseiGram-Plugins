@@ -3133,3 +3133,8 @@ html[data-onegram-ui] #system-wide-proprietary-footer {height:26px!important;min
 .prime-splash-network .prime-splash-cloud-art { position: absolute; inset: 0; width: 100%; height: 100%; transform: none; pointer-events: none; z-index: 0; }
 #system-wide-proprietary-footer { background: #0f172a !important; background-image: none !important; color: #fff !important; border: 0 !important; box-shadow: none !important; opacity: 1 !important; }
 #system-wide-proprietary-footer .prime-system-footer__text { color: #fff !important; font-family: 'Roboto Condensed', sans-serif !important; font-weight: 600 !important; text-transform: uppercase !important; }
+
+/* The web notice follows the same 26px strip and fit calculation as the native dock. */
+#system-wide-proprietary-footer { height: 26px !important; min-height: 26px !important; padding-block: 0 !important; box-sizing: border-box !important; display: flex !important; align-items: center; justify-content: center; }
+#system-wide-proprietary-footer .prime-system-footer__text { width: 100% !important; margin: 0 !important; padding-inline: 6px !important; box-sizing: border-box !important; font-size: var(--prime-footer-font-size, 12px) !important; letter-spacing: var(--prime-footer-letter-spacing, 0px) !important; line-height: 1.1 !important; white-space: nowrap !important; text-overflow: clip !important; }
+#mobile-portrait-viewport .prime-shopfront-shell .prime-shopfront-search { padding: 8px 12px !important; }
