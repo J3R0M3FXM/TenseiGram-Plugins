@@ -104,7 +104,7 @@ public final class OneGramSplash extends View {
         textPaint.setTextAlign(Paint.Align.CENTER); textPaint.setColor(0xff17212b); textPaint.setTextSize(AndroidUtilities.dp(14));
         canvas.drawText("INITIALIZING SECURE SESSION",getWidth()/2f,textBase,textPaint);
         textPaint.setColor(0xff64748b); textPaint.setTextSize(AndroidUtilities.dp(10));
-        canvas.drawText("ESTABLISHING ENCRYPTED TELEGRAM LINK...",getWidth()/2f,textBase+AndroidUtilities.dp(17),textPaint);
+        canvas.drawText("PREPARING YOUR SECURE SESSION...",getWidth()/2f,textBase+AndroidUtilities.dp(17),textPaint);
         if (brand != null) {
             brandRect.set((getWidth()-brandWidth)/2f, textBase+textHeight+gap, (getWidth()+brandWidth)/2f, textBase+textHeight+gap+brandHeight);
             source.set(0,0,brand.getWidth(),brand.getHeight()); canvas.drawBitmap(brand,source,brandRect,ink);

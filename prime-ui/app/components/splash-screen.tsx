@@ -33,7 +33,6 @@ export default function SplashScreen({ title = 'INITIALIZING SECURE SESSION', su
       </div>
       <div className="flex flex-col items-center justify-center w-full px-6 pb-4">
         <div className="flex items-center justify-center mb-2"><img data-splash-brand src={brandArtwork} alt="PRIME" className="prime-splash-footer-brand" /></div>
-        <div className="prime-splash-copyright text-center uppercase tracking-[0.14em] text-[9.5px] sm:text-[10.5px] leading-relaxed text-slate-600"><div>© 2026 PRIME BUSINESS VENTURES, LLC.</div><div>All rights reserved.</div><div>DEVELOPED, MANAGED, AND MAINTAINED BY</div><div>PRIMO</div></div>
       </div>
     </div>
   </div>;
