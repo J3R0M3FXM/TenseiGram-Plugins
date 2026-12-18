@@ -11,7 +11,7 @@ import Script from "next/script";
 import SystemFooter from "./components/system-footer";
 
 export const viewport: Viewport = {
-  themeColor: "#0f172a",
+  themeColor: "#ffffff",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,

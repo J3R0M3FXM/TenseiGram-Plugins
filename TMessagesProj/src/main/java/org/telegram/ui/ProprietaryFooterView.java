@@ -15,7 +15,7 @@ public final class ProprietaryFooterView extends TextView {
     public static final int TELEGRAM_BLUE = 0xff2aabee;
     public static final int NAVIGATION_HEADROOM_DP = 8;
     public static final String NOTICE = "USE OF PRIME SYSTEM IS PROPRIETARY. DO NOT DISTRIBUTE OR COPY.";
-    private static Typeface bebasNeue;
+    private static Typeface robotoCondensedSemibold;
 
     public static ProprietaryFooterView addBelowNavigation(FrameLayout container, View navigation, int navigationHeightPx) {
         // Reserve space for icon animation and unread-badge overdraw above the row.
@@ -38,14 +38,17 @@ public final class ProprietaryFooterView extends TextView {
         setSingleLine(true);
         setGravity(Gravity.CENTER);
         setIncludeFontPadding(false);
-        if (bebasNeue == null) {
+        if (robotoCondensedSemibold == null) {
             try {
-                bebasNeue = Typeface.createFromAsset(context.getAssets(), "fonts/BebasNeue-Regular.ttf");
+                // Android's sans-serif-condensed family is Roboto Condensed on
+                // supported Telegram devices. Use its bold face for the
+                // semibold-looking proprietary strip label.
+                robotoCondensedSemibold = Typeface.create("sans-serif-condensed", Typeface.BOLD);
             } catch (Exception ignored) {
-                bebasNeue = Typeface.create("sans-serif-condensed", Typeface.NORMAL);
+                robotoCondensedSemibold = Typeface.DEFAULT_BOLD;
             }
         }
-        setTypeface(bebasNeue);
+        setTypeface(robotoCondensedSemibold);
         setTextColor(0xff011830);
         setBackgroundColor(0xfff7f8fa);
         int horizontal = Math.round(6 * getResources().getDisplayMetrics().density);

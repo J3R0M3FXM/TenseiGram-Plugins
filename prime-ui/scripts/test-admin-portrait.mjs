@@ -36,10 +36,10 @@ assert.match(sharedStyles,/prime-live-clock__time-text\s*\{\s*font-family:\s*'Sa
 assert.match(sharedStyles,/prime-live-clock__time:not\(\.prime-live-clock__placeholder\)\s*\{[^}]*border-bottom:\s*0\s*!important/s);
 assert.match(sharedStyles,/prime-queue-monitor span,[\s\S]*?transform:\s*translateY\(1px\)/);
 assert.match(sharedStyles,/prime-queue-monitor,[\s\S]*?translateY\(-0\.6px\)/);
-assert.match(sharedStyles,/\.prime-splash-network \{ width: (100%|min\(100%, 430px\));/,'Cloud artwork is bounded to the portrait width');
-assert.match(sharedStyles,/#system-wide-proprietary-footer \.prime-system-footer__text\s*\{[^}]*font-family:\s*'Bebas Neue'[^}]*font-weight:\s*400/s);
+assert.match(sharedStyles,/\.prime-splash-network \{ width: 100%;[^}]*max-width: none;/,'Cloud artwork spans the full splash surface');
+assert.match(sharedStyles,/#system-wide-proprietary-footer \.prime-system-footer__text\s*\{[^}]*font-family:\s*'Roboto Condensed'[^}]*font-weight:\s*600/s);
 assert.match(sharedStyles,/--prime-footer-letter-spacing/,'Footer tracking fills the available strip width');
-assert.match(sharedStyles,/@font-face\s*\{\s*font-family:\s*'Bebas Neue'/,'Bebas Neue is bundled with the embedded storefront');
+assert.doesNotMatch(sharedStyles,/#system-wide-proprietary-footer \.prime-system-footer__text\s*\{[^}]*font-family:\s*'Bebas Neue'/s,'The proprietary footer does not use the old Bebas face');
 await act(async()=>root.render(createElement(splash,{title:'ADMIN ACCESS',subtitle:'VERIFYING TELEGRAM ADMIN SESSION...'})));
 assert.ok(document.body.classList.contains('splash-active'));
 assert.match(document.querySelector('img[data-splash-artwork]').getAttribute('src'),/^data:image\/svg\+xml;/,'Splash artwork is bundled without another network request');

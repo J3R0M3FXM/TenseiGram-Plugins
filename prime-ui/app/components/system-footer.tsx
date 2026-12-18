@@ -10,8 +10,9 @@ export default function SystemFooter() {
     const fit=()=>{
       if(!alive||!footer.current||!text.current||footer.current.clientWidth===0)return;
       const ctx=canvas.getContext('2d');if(!ctx)return;
-      const style=getComputedStyle(text.current);
-      ctx.font=`400 100px 'Bebas Neue'`;
+      // Measure with the same family and weight that are rendered. Keeping this
+      // in sync is what makes the tracking calculation fill the strip cleanly.
+      ctx.font=`600 100px 'Roboto Condensed', sans-serif`;
       const width=ctx.measureText(NOTICE).width;
       const available=Math.max(0,footer.current.clientWidth-12);
       if(width>0&&available>0){

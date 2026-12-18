@@ -348,20 +348,20 @@ export default function Shopfront() {
 
       {/* Search & Filter Controls (Below Header, matching the thin footer style/height) */}
       <div className={`prime-shopfront-search ${activeTab !== "shop" ? "hidden" : ""} px-3 py-1.5 bg-gray-50 border-b border-gray-200/80 flex flex-row gap-2 max-w-[430px] mx-auto w-full items-center select-none`}>
-        <div className="relative flex-[5] flex items-center">
+        <div className="prime-shopfront-search__input relative flex min-w-0 flex-[5] items-center">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
           <input
             type="text"
             placeholder="SEARCH PRODUCTS..."
-            className="w-full h-[32px] pl-8 pr-2 py-0 bg-white border border-gray-200 rounded shadow-xs focus:outline-none focus:ring-1 focus:ring-black focus:border-black transition-all font-heading font-normal uppercase text-[12px]"
+            className="block min-w-0 w-full h-[36px] min-h-[36px] pl-8 pr-2 py-0 bg-white border border-gray-200 rounded shadow-xs focus:outline-none focus:ring-1 focus:ring-black focus:border-black transition-all font-heading font-normal uppercase text-[12px]"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value.toUpperCase())}
           />
         </div>
-        <div className="relative flex-[3] flex items-center">
+        <div className="prime-shopfront-search__filter relative flex min-w-0 flex-[3] items-center">
           <Filter className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
           <select
-            className="w-full h-[32px] pl-8 pr-2 py-0 bg-white border border-gray-200 rounded shadow-xs focus:outline-none focus:ring-1 focus:ring-black focus:border-black appearance-none cursor-pointer font-heading font-normal uppercase text-[12px]"
+            className="block min-w-0 w-full h-[36px] min-h-[36px] pl-8 pr-2 py-0 bg-white border border-gray-200 rounded shadow-xs focus:outline-none focus:ring-1 focus:ring-black focus:border-black appearance-none cursor-pointer font-heading font-normal uppercase text-[12px]"
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
           >
