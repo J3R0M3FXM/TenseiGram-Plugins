@@ -42,10 +42,15 @@ public final class ProprietaryFooterView extends TextView {
         setIncludeFontPadding(false);
         if (robotoCondensedSemibold == null) {
             try {
-                // Android's sans-serif-condensed family is Roboto Condensed on
-                // supported Telegram devices. Use its bold face for the
-                // semibold-looking proprietary strip label.
-                robotoCondensedSemibold = Typeface.create("sans-serif-condensed", Typeface.BOLD);
+                Typeface family = Typeface.createFromAsset(context.getAssets(), "fonts/RobotoCondensed-Variable.ttf");
+                if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    robotoCondensedSemibold = Typeface.create(family, 600, false);
+                } else if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    robotoCondensedSemibold = new Typeface.Builder(context.getAssets(), "fonts/RobotoCondensed-Variable.ttf")
+                            .setFontVariationSettings("'wght' 600").build();
+                } else {
+                    robotoCondensedSemibold = family;
+                }
             } catch (Exception ignored) {
                 robotoCondensedSemibold = Typeface.DEFAULT_BOLD;
             }

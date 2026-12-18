@@ -1,1 +1,0 @@
-import{n as e,t}from"./index-YIi0n2gd.js";var n=e();function r({lat:e,lon:r,onLocationUpdate:i,interactive:a=!0,showMarker:o=!0}){return(0,n.jsx)(t,{lat:e,lon:r,zoom:14,interactive:a,showMarker:o,onLocationChange:a?i:void 0,label:`Warehouse Mapbox Map`})}export{r as default};
