@@ -52,6 +52,7 @@ assert.match(sharedStyles,/--prime-footer-letter-spacing/,'Footer tracking fills
 assert.doesNotMatch(sharedStyles,/#system-wide-proprietary-footer \.prime-system-footer__text\s*\{[^}]*font-family:\s*'Bebas Neue'/s,'The proprietary footer does not use the old Bebas face');
 await act(async()=>root.render(createElement(splash,{title:'ADMIN ACCESS',subtitle:'VERIFYING TELEGRAM ADMIN SESSION...'})));
 assert.ok(document.body.classList.contains('splash-active'));
+assert.ok(document.querySelector('[data-prime-splash]'), 'Native dock detects splash and stays hidden while it loads');
 assert.match(document.querySelector('img[data-splash-artwork]').getAttribute('src'),/^data:image\/svg\+xml;/,'Splash artwork is bundled without another network request');
 assert.match(document.querySelector('img[data-splash-brand]').getAttribute('src'),/^data:image\/png;/,'Splash branding is bundled without another network request');
 const splashSvg = new JSDOM(readFileSync('public/prime-splash-secure-connection.svg','utf8'), { contentType: 'image/svg+xml' }).window.document;
