@@ -1,6 +1,6 @@
 /* Shared portrait contract for all server-backed Admin modules. The header is
    in normal flow, so its measured height never has to be guessed by a page. */
-body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !important; }
+body:has(#mobile-portrait-viewport.admin-viewport) { background: #ffffff !important; }
 #mobile-portrait-viewport.admin-viewport {
   height: 100dvh; min-height: 0 !important; overflow: hidden !important;
 }

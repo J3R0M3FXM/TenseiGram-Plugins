@@ -1,0 +1,66 @@
+/* One visual contract for the embedded PRIME surfaces and the standalone mini app. */
+:root {
+  --prime-brand-body: 'Lato Condensed', 'Lato', 'Arial Narrow', sans-serif;
+  --prime-brand-heading: 'Roboto Condensed', sans-serif;
+  --prime-brand-footer-bg: #0f172a;
+  --prime-brand-footer-fg: #ffffff;
+}
+
+html,
+body {
+  color-scheme: light !important;
+}
+
+body {
+  background: #ffffff !important;
+  font-family: var(--prime-brand-body) !important;
+}
+
+#mobile-portrait-viewport {
+  background: #f9fafb !important;
+  color: #17212b;
+}
+
+#mobile-portrait-viewport :is(.prime-shopfront-shell, .prime-admin-app) {
+  background: #f9fafb !important;
+  color: #17212b !important;
+}
+
+#mobile-portrait-viewport :is(.prime-shopfront-shell, .prime-admin-app),
+#mobile-portrait-viewport :is(.prime-shopfront-shell, .prime-admin-app) :is(input, textarea, select, option, p, li, td, th, small, caption, span, div) {
+  font-family: var(--prime-brand-body) !important;
+}
+
+#mobile-portrait-viewport :is(.prime-shopfront-shell, .prime-admin-app) :is(h1, h2, h3, h4, h5, h6, button, label, legend, summary, [class*='title'], [class*='heading']) {
+  font-family: var(--prime-brand-heading) !important;
+  font-weight: 400 !important;
+}
+
+#system-wide-proprietary-footer {
+  background: var(--prime-brand-footer-bg) !important;
+  color: var(--prime-brand-footer-fg) !important;
+}
+
+#system-wide-proprietary-footer .prime-system-footer__text {
+  color: var(--prime-brand-footer-fg) !important;
+  font-family: var(--prime-brand-heading) !important;
+  font-weight: 600 !important;
+}
+
+/* The same secure-connection artwork is used by the native launcher splash. */
+#mobile-portrait-viewport .prime-splash-secure-art {
+  width: 100% !important;
+  max-width: none !important;
+  height: auto !important;
+  object-fit: fill !important;
+  animation: prime-splash-art-float 4s ease-in-out infinite;
+}
+
+@keyframes prime-splash-art-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #mobile-portrait-viewport .prime-splash-secure-art { animation: none; }
+}

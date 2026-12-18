@@ -2,6 +2,7 @@ package org.telegram.ui;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -112,13 +113,15 @@ public class PrimeServiceActivity extends BaseFragment {
 
   @Override
   public boolean isLightStatusBar() {
-    return !TenseiTheme.isDark(getParentActivity());
+    return true;
   }
 
   @Override
   public View createView(Context context) {
     active = this;
-    card = TenseiTheme.getCardColor(context);
+    // PRIME Shop/Admin are a fixed-light surface even when the surrounding
+    // OneGram client is using its dark account theme.
+    card = Color.WHITE;
     FrameLayout root = new FrameLayout(context);
     root.setBackgroundColor(card);
     controller =
@@ -213,7 +216,7 @@ public class PrimeServiceActivity extends BaseFragment {
     root.addView(web, body);
     status = new TextView(context);
     status.setGravity(Gravity.CENTER);
-    status.setTextColor(TenseiTheme.getTitleColor(context));
+    status.setTextColor(0xff17212b);
     status.setBackgroundColor(card);
     status.setTextSize(16);
     status.setPadding(AndroidUtilities.dp(24), 0, AndroidUtilities.dp(24), 0);
@@ -252,8 +255,8 @@ public class PrimeServiceActivity extends BaseFragment {
   }
 
   private void refreshNativeTheme() {
-    card = getThemedColor(Theme.key_windowBackgroundWhite);
-    int text = getThemedColor(Theme.key_dialogTextBlack);
+    final int text = 0xff17212b;
+    card = Color.WHITE;
     if (fragmentView != null) fragmentView.setBackgroundColor(card);
     if (dock != null) dock.setBackgroundColor(card);
     if (status != null) {

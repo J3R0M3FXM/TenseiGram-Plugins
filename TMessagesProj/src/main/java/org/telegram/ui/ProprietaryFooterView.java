@@ -15,6 +15,8 @@ public final class ProprietaryFooterView extends TextView {
     public static final int TELEGRAM_BLUE = 0xff2aabee;
     public static final int NAVIGATION_HEADROOM_DP = 8;
     public static final String NOTICE = "USE OF PRIME SYSTEM IS PROPRIETARY. DO NOT DISTRIBUTE OR COPY.";
+    private static final int BRAND_FOOTER_BACKGROUND = 0xff0f172a;
+    private static final int BRAND_FOOTER_TEXT = 0xffffffff;
     private static Typeface robotoCondensedSemibold;
 
     public static ProprietaryFooterView addBelowNavigation(FrameLayout container, View navigation, int navigationHeightPx) {
@@ -49,16 +51,19 @@ public final class ProprietaryFooterView extends TextView {
             }
         }
         setTypeface(robotoCondensedSemibold);
-        setTextColor(0xff011830);
-        setBackgroundColor(0xfff7f8fa);
+        setTextColor(BRAND_FOOTER_TEXT);
+        setBackgroundColor(BRAND_FOOTER_BACKGROUND);
         int horizontal = Math.round(6 * getResources().getDisplayMetrics().density);
         setPadding(horizontal, 0, horizontal, 0);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
     public void setThemeColors(int background, int text, boolean dark) {
-        setBackgroundColor(background);
-        setTextColor(dark ? TELEGRAM_BLUE : text);
+        // PRIME's web footer and native dock use one fixed light-brand strip.
+        // Do not inherit OneGram's account theme here: that made Shop, Admin,
+        // and the native dock render three different footer treatments.
+        setBackgroundColor(BRAND_FOOTER_BACKGROUND);
+        setTextColor(BRAND_FOOTER_TEXT);
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {

@@ -13,6 +13,7 @@ import "./globals.css";
 import "./admin/admin-portrait.css";
 import "./admin/admin-clean.css";
 import "./appearance.css";
+import "./brand-parity.css";
 import { startAppearance } from "../lib/appearance";
 import CartProvider from "./components/cart-context";
 import SystemFooter from "./components/system-footer";

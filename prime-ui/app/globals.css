@@ -2846,7 +2846,7 @@ h1, h2, h3, h4, h5, h6, button, label, .font-heading, .prime-page-heading__title
 #mobile-portrait-viewport .prime-product-card__action { width: 28px !important; height: 28px !important; padding: 0 !important; }
 
 /* Shared PRIME shell: cool-gray workspace, white surfaces, and navy framing. */
-html, body { background-color: #020617 !important; }
+html, body { background-color: #ffffff !important; }
 
 #mobile-portrait-viewport,
 #mobile-portrait-viewport .prime-shopfront-shell,

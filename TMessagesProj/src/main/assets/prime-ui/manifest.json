@@ -6,45 +6,45 @@
       "mime": "image/png",
       "sha256": "0bd2f72ec9f7ced170e6a59ecb1d928d271df2f7b3724f712635e7971e1a9d3f"
     },
-    "/assets/address-picker-map-DVGLcBYE.js": {
+    "/assets/address-picker-map-1uK-64QT.js": {
       "mime": "text/javascript",
-      "sha256": "db06675204dcca4c5801a0d55c3990b3059427f77fd4d71ac1922daff5eae7b2"
+      "sha256": "3e2b0ef95998355fbda7f13493971a661b9c7c0fff1d6ed7c9724851a575cb99"
     },
-    "/assets/debug-C7OXCu9E.js": {
+    "/assets/debug-1IjJPo-Y.js": {
       "mime": "text/javascript",
-      "sha256": "e8a5e1f23febc22ea5ab026c065eeea0da523b5d3c0051df1d4daf6848e50c55"
+      "sha256": "4f91679be3ff9037e6d414b1aaae1687e6c5b74a5d38378e16c949ae278dc4f7"
     },
     "/assets/fp.esm-DqOA1wjt.js": {
       "mime": "text/javascript",
       "sha256": "7f1515d1049740946cda21b5a0c732ee352963ab8d8a5f4f7ce047dcecd3ef64"
     },
-    "/assets/hd.main-EbiY-k_v.js": {
+    "/assets/hd.main-BhzdH7hJ.js": {
       "mime": "text/javascript",
-      "sha256": "30e2e7f8c79ed964442f82d025f2506eab312ba1ad2dc78d5410742778c8eb90"
+      "sha256": "498297414e8721679d1863a11f86b3fd9e318a102fb671319dbad499575fabc9"
     },
-    "/assets/hd.shared-AUP_tVkA.js": {
+    "/assets/hd.shared-CHXx4CnF.js": {
       "mime": "text/javascript",
-      "sha256": "1b5636f3f2ffd4bd91a5cde6900b587fcf60ac9b915b81b73e6ad18d523cf810"
+      "sha256": "13bcd414b564413b5d70ba8353915940388cf239a82586a295bb7d9a061ca7cb"
     },
-    "/assets/hd.worker-Cce2b8WX.js": {
+    "/assets/hd.worker-JXTiZHdh.js": {
       "mime": "text/javascript",
-      "sha256": "9110c86620019bccffb0b75977dfc9dc95446e845d6e59ff56d820a55ff4a5e1"
+      "sha256": "e6904bd85d4be45b7ccb793dae718fb01af96562351a63b41f035fa6f7428cc0"
     },
-    "/assets/hd_standard.model-2XJ9UAOJ.js": {
+    "/assets/hd_standard.model-Uz-QU_Kf.js": {
       "mime": "text/javascript",
-      "sha256": "5b8110e0bdb6046199912a2b158bfcf2feab642ab305a4c7b08e41e2d83fd82c"
+      "sha256": "7f8942a18a018e41eebb5cdb8095f02877e8e9f7c148b37f54125e02a025d875"
     },
-    "/assets/hd_standard.shared-BGzaFUSq.js": {
+    "/assets/hd_standard.shared-D4EYEdKl.js": {
       "mime": "text/javascript",
-      "sha256": "b03d8838eb2002674710b4e0b35b617ac126d2ad7bd34b31c14f39bf097a4e89"
+      "sha256": "4da0bf84cb0f1f52b63b9ad222721e0ba8e92afb9a9a777fc86576669061e144"
     },
-    "/assets/index-Bg6Juccl.css": {
+    "/assets/index-Cp69Yjsy.js": {
+      "mime": "text/javascript",
+      "sha256": "3cbf7aabbd4c07c9e81662e8ed439e8a6ab8feebfed53fe967f810023f124b55"
+    },
+    "/assets/index-DsGd9p02.css": {
       "mime": "text/css",
-      "sha256": "0146b26f3418d6c6b58b18297e97985145eb7602fe886e04f396ea5031ca93aa"
-    },
-    "/assets/index-CZFINEKT.js": {
-      "mime": "text/javascript",
-      "sha256": "b4361ce213b1a71ddf1e3637947ffde2bc28a27ccfb317848b0eba0c5bfe8f87"
+      "sha256": "3b458d81f6965756fff337920b55b4ef236a8f9ce0d5d9d2cf99fd95258f2730"
     },
     "/assets/lato-latin-400-normal-B11PyLys.woff": {
       "mime": "application/octet-stream",
@@ -70,13 +70,13 @@
       "mime": "application/octet-stream",
       "sha256": "3a5797f440bc67b59830cad81e59a71011e35cb45ed7f747b61a69b0a9b0d6ae"
     },
-    "/assets/lite.main-BabNTs0_.js": {
+    "/assets/lite.main-FGhxYac7.js": {
       "mime": "text/javascript",
-      "sha256": "715172382112702f06c0e03c5d7f7cf078c8837fca2261ac26b70d875e166c76"
+      "sha256": "ac3b06f50b3a65f2a0f859ead95551222bef5c0e7786433b8243eedd875403bf"
     },
-    "/assets/mapbox-gl-DTGoYtZI.js": {
+    "/assets/mapbox-gl-CQT_v7Ox.js": {
       "mime": "text/javascript",
-      "sha256": "91eb5e544d789c0121f0ab64fe0597b7efff3a90a1193038f5a6b11422d366e0"
+      "sha256": "96918f18c4dda8c73e5c3d79c62bc2d2ba5ce1097ddbb5e005446c6472023f6e"
     },
     "/assets/poppins-devanagari-600-normal-ClASKHrr.woff": {
       "mime": "application/octet-stream",
@@ -102,9 +102,9 @@
       "mime": "application/octet-stream",
       "sha256": "c90f6a00b43727786577d5e89cdd335b5946ae9325d9d1959e2fce39ecf78caf"
     },
-    "/assets/raster_array.main-AQp7EeEQ.js": {
+    "/assets/raster_array.main-yd2ndaHR.js": {
       "mime": "text/javascript",
-      "sha256": "0ea0c6923c58f969b3d2d32019c9e0e52ceae656a3c9fc44a3eb6bd4a19355c2"
+      "sha256": "573d064ec63deec052f379c146663d15171a6d44e2cfc7e627d7e36b5bb249c1"
     },
     "/assets/roboto-condensed-cyrillic-400-normal-Bgns473E.woff": {
       "mime": "application/octet-stream",
@@ -274,37 +274,37 @@
       "mime": "application/octet-stream",
       "sha256": "ef0402c3513ff389fd64f8ec4951f8ecc7bcf2557e52073999083a4acd987479"
     },
-    "/assets/shared-Cwd-PFPB.js": {
+    "/assets/shared-B4HaRPVK.js": {
       "mime": "text/javascript",
-      "sha256": "f25a1c46ceb4a56a522a3001d8fa22c9a240ea7c2330760bb66d95f05fed38bb"
+      "sha256": "0aa691fc6833fe2b851d00c936b1c14b0dc063200040e63ac134a8694a1ede9a"
     },
-    "/assets/standard.main-CcjBbj-V.js": {
+    "/assets/standard.main-D6rKQ_f-.js": {
       "mime": "text/javascript",
-      "sha256": "a0c1de64d1effa48931fcb71f575f98ae6c08e7a5031af6322776cbdd758add8"
+      "sha256": "fb1d7ca404dd48253569379ba4fe3c82da3a21ba95b194ed9d905c6aad5475e2"
     },
-    "/assets/standard.shared-C2aEKTTn.js": {
+    "/assets/standard.shared-D6J_Z4fu.js": {
       "mime": "text/javascript",
-      "sha256": "0d3611bbfa4d431b725021562522ba2ddfa0f537ec5042951f24cc60eb34b059"
+      "sha256": "a5fc147e5f7f9500d2e088c8c0eb421dedd6bc9123070d48044d34600a335e1d"
     },
-    "/assets/standard.worker-B7OKDLkN.js": {
+    "/assets/standard.worker-uz8D3Ebm.js": {
       "mime": "text/javascript",
-      "sha256": "51835d3477f3b9f6c0cf7dc1c9aecaa22b3a902960b03679369c43e356bf3032"
+      "sha256": "10a627802ee70a52321fc28390c0a4034a08d5924e3c30a3190946bc782f853c"
     },
-    "/assets/warehouse-map-D5LCpmGC.js": {
+    "/assets/warehouse-map-CnqDJzBv.js": {
       "mime": "text/javascript",
-      "sha256": "38f6193481be75cd6f0fcb28d011643d9192e09f0e57193c01951d86a9275ab0"
+      "sha256": "d2b78400bbe38e8425ffea6d0dbe66623fa32f891e17d32efb255afc51467610"
     },
-    "/assets/web-BMUX0Kv0.js": {
+    "/assets/web--1BbhcK-.js": {
       "mime": "text/javascript",
-      "sha256": "ee657150dd60754d40c0bd05796fdc2d9d1144a7fe5bdad78318ee02b945e015"
+      "sha256": "9f32a70704e5d9aa11b63f4ee25a7bb39200d9e2af188495048d46d413fa140e"
     },
-    "/assets/web-D4oMy1u3.js": {
+    "/assets/web-BzzIfnTZ.js": {
       "mime": "text/javascript",
-      "sha256": "8c99e883bed89227df3c218141e0d4216ebb0b6565b5446e59f074227540a738"
+      "sha256": "ff32d3a03b0edfde4fae792e28dfee265a34646053fab81acfef15c1e8cef22d"
     },
-    "/assets/web-DZ512z9E.js": {
+    "/assets/web-DkFoQrnb.js": {
       "mime": "text/javascript",
-      "sha256": "b2b199a09ab69fa3f5d3d6be2e915a76ea74189b1cae0475ca76918bf9f8683b"
+      "sha256": "0455fa427f065f736a34a0f1dd06db60315be6c1e39a2d96b943647834e1d6a5"
     },
     "/assets/worker-B5pXvaO-.js": {
       "mime": "text/javascript",
@@ -319,12 +319,12 @@
       "sha256": "72082f6cb4d04be2ecf7cc7d9e1e7d73787f0af8a5a278a47cade70c16b78341"
     },
     "/fonts/BebasNeue-Regular.ttf": {
-      "mime": "font/ttf",
+      "mime": "application/octet-stream",
       "sha256": "08e4623805102d819f58601e46e345648846075e363b2ceb23313c2d1c83ec73"
     },
     "/index.html": {
       "mime": "text/html",
-      "sha256": "9a6515c726cf3ed1f72c3a9314b4f8f7f1e30dee7b1bd11895c440f1ec5e8efb"
+      "sha256": "5024afe300e927ce26a2e5452eece7a95ee970841b2fed0c608221a521063fd6"
     },
     "/media-offline-worker.js": {
       "mime": "text/javascript",
@@ -438,9 +438,13 @@
       "mime": "image/png",
       "sha256": "79718b5beca8fb32520594a51ad78bd8304c3da10d5c5337203400be32222314"
     },
+    "/prime-splash-secure-connection.png": {
+      "mime": "image/png",
+      "sha256": "15c8e81060d92cc24b32c9279dfe71c0966fc917c675ed072ca2b8e365bc948f"
+    },
     "/prime-splash-secure-connection.svg": {
       "mime": "image/svg+xml",
-      "sha256": "8ee26d50d542419c978618c9c670a675ae5df5700955a973e6603c876490215b"
+      "sha256": "d1e6b0b13190ba849d46a928016519c8cc13a219cbaa5134723fcf4b2606cc3b"
     },
     "/prime-splash-servers.png": {
       "mime": "image/png",

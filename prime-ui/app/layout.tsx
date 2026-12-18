@@ -6,6 +6,7 @@ import "@fontsource/roboto-condensed/600.css";
 import "@fontsource/roboto-condensed/700.css";
 import "@fontsource/roboto-condensed/400.css";
 import "./globals.css";
+import "./brand-parity.css";
 import CartProvider from "./components/cart-context";
 import Script from "next/script";
 import SystemFooter from "./components/system-footer";
@@ -42,7 +43,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="anonymous" />
         <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
       </head>
-      <body suppressHydrationWarning className="font-sans bg-slate-950 text-gray-900 antialiased min-h-screen flex justify-center selection:bg-slate-900 selection:text-white">
+      <body suppressHydrationWarning className="bg-white text-gray-900 antialiased min-h-screen flex justify-center selection:bg-slate-900 selection:text-white">
         <div id="mobile-portrait-viewport" className="w-full max-w-[430px] min-h-screen bg-gray-50 flex flex-col relative shadow-2xl sm:border-x sm:border-slate-800/80">
           <CartProvider>
             {children}
