@@ -23,12 +23,12 @@ static class ViewGroup extends View{static class LayoutParams{LayoutParams(int w
 interface Update{void run(ValueAnimator a);}static class LinearInterpolator{}
 static class ValueAnimator{static final int INFINITE=-1;static boolean enabled=true;long duration;int repeat;boolean running;static boolean areAnimatorsEnabled(){return enabled;}static ValueAnimator ofFloat(float a,float b){return new ValueAnimator();}void setDuration(long d){duration=d;}void setRepeatCount(int r){repeat=r;}void setInterpolator(Object i){}void addUpdateListener(Update u){}Object getAnimatedValue(){return 0f;}void start(){running=true;}void cancel(){running=false;}void removeAllUpdateListeners(){}}
 static class OneGramSplash extends View{
-static boolean shown;ValueAnimator spin;float angle;final Runnable dismiss=()->{if(getParent() instanceof ViewGroup)((ViewGroup)getParent()).removeView(this);};OneGramSplash(Activity a){}
+static boolean shown;ValueAnimator animation;float progress;final Runnable dismiss=()->{if(getParent() instanceof ViewGroup)((ViewGroup)getParent()).removeView(this);};OneGramSplash(Activity a){}
 public static void install('''+methods+'''
 @Override protected void onDetachedFromWindow()'''+detached+'''}
 public static void main(String[]args){
 Activity a=new Activity();OneGramSplash.install(a,new Bundle());check(a.window.decor.added==0);SystemSplash system=new SystemSplash();a.intent.action=null;a.screen.exit.run(system);check(system.removed&&a.window.decor.added==1);
-OneGramSplash view=a.window.decor.child;check(view.spin.running&&view.spin.repeat==-1&&view.spin.duration==800&&view.delay==2400);ValueAnimator animator=view.spin;view.pending.run();check(a.window.decor.child==null&&!animator.running&&view.pending==null);
+OneGramSplash view=a.window.decor.child;check(view.animation.running&&view.animation.duration==2200&&view.delay==2400);ValueAnimator animator=view.animation;view.pending.run();check(a.window.decor.child==null&&!animator.running&&view.pending==null);
 // Rotation/activity recreation cannot replay it in the same process.
 a.intent=new Intent("MAIN");OneGramSplash.install(a,new Bundle());a.screen.exit.run(new SystemSplash());check(a.window.decor.added==1);
 // Notification/deep link opens never consume the first launcher display.
