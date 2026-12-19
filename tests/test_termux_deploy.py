@@ -338,3 +338,24 @@ class PublicRepositoryReviewBoundaryTest(unittest.TestCase):
                 agent.review_source()
                 self.assertFalse(any(call.args[0][:2]==['gh','api'] for call in executed.call_args_list))
             self.assertEqual(reported[0]['files']['index.html']['sha256'],a.digest(agent.checkout/'index.html'));self.assertNotIn('blob',reported[0]['files']['index.html']);self.assertNotIn('Private source fixture',json.dumps(reported))
+    def test_approved_backend_export_requires_private_visibility_and_targets_only_private_repo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,_,_,_=TermuxDeployTest().fixture(tmp);original=a.run
+            request={'nonce':'private-review123','paths':['app/components/admin/telegram-serverless-orders-panel.tsx'],'repository':a.BACKEND_REPO}
+            path=agent.sandbox/request['paths'][0];path.parent.mkdir(parents=True);path.write_text('Private backend-review fixture')
+            original(['git','add','.'],agent.sandbox);original(['git','commit','-m','fixture'],agent.sandbox);original(['git','merge','--ff-only',a.head(agent.sandbox)],agent.checkout)
+            privacy=[False];reported=[];uploads=[]
+            def fake(args,cwd=None,check=True):
+                if args[:2]==['gh','api']:
+                    data={'private':privacy[0]} if args[-1]==f'repos/{a.BACKEND_REPO}' else {'value':json.dumps(request)}
+                    return subprocess.CompletedProcess(args,0,json.dumps(data).encode(),b'')
+                if args[:2]==['gh','variable']:reported.append(json.loads(args[-1]));return subprocess.CompletedProcess(args,0,b'',b'')
+                return original(args,cwd,check)
+            def upload(args,**kwargs):
+                uploads.append(args);return subprocess.CompletedProcess(args,0,json.dumps({'sha':'a'*40}).encode(),b'')
+            with patch.object(a,'run',side_effect=fake):
+                with self.assertRaises(a.Blocked):agent.review_source()
+            privacy[0]=True
+            with patch.object(a,'run',side_effect=fake),patch.object(a.subprocess,'run',side_effect=lambda args,**kw: upload(args,**kw) if args[:2]==['gh','api'] else subprocess.CompletedProcess(args,0,b'Private backend-review fixture' if args[:2]==['git','show'] else b'',b'')):
+                agent.review_source()
+            self.assertEqual(len(uploads),1);self.assertEqual(uploads[0][-3],f'repos/{a.BACKEND_REPO}/git/blobs');self.assertEqual(reported[0]['repository'],a.BACKEND_REPO)

@@ -5,6 +5,7 @@ import argparse,base64,fcntl,hashlib,json,os,re,shutil,subprocess,sys,tarfile,te
 from pathlib import Path,PurePosixPath
 
 REPO='J3R0M3FXM/TenseiGram-Plugins'
+BACKEND_REPO='J3R0M3FXM/PRIME-TGCloud-Backend'
 CHANNEL='deploy/tgcloud-validated'
 APP='app8830494959'
 COMMIT_GIT=['git','-c','user.name=OneGram Deployment Agent','-c','user.email=onegram-deploy@localhost']
@@ -295,8 +296,10 @@ class Agent:
         receipt=self.state/'source-review.json'
         if receipt.exists() and json.loads(receipt.read_text()).get('nonce')==nonce:return
         hash_only=request.get('hashOnly') is True
+        export_repo=request.get('repository',REPO)
+        if export_repo not in (REPO,BACKEND_REPO):raise Blocked('Source review repository is outside the approved scope')
         if not hash_only:
-            privacy=json.loads(run(['gh','api',f'repos/{REPO}']).stdout)
+            privacy=json.loads(run(['gh','api',f'repos/{export_repo}']).stdout)
             if privacy.get('private') is not True:raise Blocked('Source-content export requires a private repository; hash-only review is available')
         files={};total=0
         for name in paths:
@@ -309,7 +312,7 @@ class Agent:
                 files[name]={'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)};continue
             if re.search(rb'(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|[0-9]{8,12}:[A-Za-z0-9_-]{30,})',data):raise Blocked('Credential-like source value withheld from review export')
             payload=json.dumps({'content':base64.b64encode(data).decode(),'encoding':'base64'}).encode()
-            result=subprocess.run(['gh','api','--method','POST',f'repos/{REPO}/git/blobs','--input','-'],input=payload,capture_output=True,timeout=60)
+            result=subprocess.run(['gh','api','--method','POST',f'repos/{export_repo}/git/blobs','--input','-'],input=payload,capture_output=True,timeout=60)
             if result.returncode:raise Blocked('Could not export reviewed source')
             sha=json.loads(result.stdout).get('sha','')
             if not re.fullmatch('[a-f0-9]{40}',sha):raise Blocked('Invalid source review blob')
@@ -327,7 +330,7 @@ class Agent:
                 entries[name]={'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)}
             data=json.dumps(entries,sort_keys=True).encode()
             if len(data)>1024*1024:raise Blocked('Frontend inventory exceeds limit')
-            result=subprocess.run(['gh','api','--method','POST',f'repos/{REPO}/git/blobs','--input','-'],input=json.dumps({'content':base64.b64encode(data).decode(),'encoding':'base64'}).encode(),capture_output=True,timeout=60)
+            result=subprocess.run(['gh','api','--method','POST',f'repos/{export_repo}/git/blobs','--input','-'],input=json.dumps({'content':base64.b64encode(data).decode(),'encoding':'base64'}).encode(),capture_output=True,timeout=60)
             if result.returncode:raise Blocked('Could not export frontend inventory')
             sha=json.loads(result.stdout).get('sha','')
             if not re.fullmatch('[a-f0-9]{40}',sha):raise Blocked('Invalid inventory blob')
@@ -336,7 +339,7 @@ class Agent:
         for name in paths:
             found=run(['git','show','HEAD:'+name],self.sandbox,check=False)
             sandboxHashes[name]=hashlib.sha256(found.stdout).hexdigest() if found.returncode==0 else None
-        report={'sandboxCommit':head(self.sandbox),'sandboxHashes':sandboxHashes,'nonce':nonce,'baseCommit':head(self.checkout),'tree':tree(self.checkout),'time':int(time.time()),'files':files,'frontendInventory':inventory}
+        report={'repository':export_repo,'sandboxCommit':head(self.sandbox),'sandboxHashes':sandboxHashes,'nonce':nonce,'baseCommit':head(self.checkout),'tree':tree(self.checkout),'time':int(time.time()),'files':files,'frontendInventory':inventory}
         result=run(['gh','variable','set','PRIME_TERMUX_SOURCE_RESPONSE','--repo',REPO,'--body',json.dumps(report)],check=False)
         if result.returncode:raise Blocked('Could not report scoped source review')
         save(receipt,report)
