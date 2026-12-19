@@ -396,3 +396,11 @@ class IsolatedPrivateReleaseTest(unittest.TestCase):
             with self.assertRaises(a.Blocked):agent.isolated_release(payload,sha,m)
             self.assertEqual([a.head(agent.sandbox),a.head(agent.checkout)],before)
             self.assertFalse((agent.state/'isolated-preparation.json').exists())
+
+class GithubFailureDiagnosticsTest(unittest.TestCase):
+    def test_endpoint_and_http_status_are_reported_without_response_body(self):
+        args=['gh','api',f'repos/{a.BACKEND_REPO}']
+        failure=subprocess.CompletedProcess(args,1,b'source or customer bytes',b'gh: HTTP 403. Authorization bearer SECRET_VALUE customer@example.test')
+        with patch.object(a.subprocess,'run',return_value=failure),self.assertRaises(a.Blocked) as error:a.run(args)
+        self.assertIn(a.BACKEND_REPO,str(error.exception));self.assertIn('HTTP 403',str(error.exception))
+        for value in ['SECRET_VALUE','customer@example.test','source or customer bytes']:self.assertNotIn(value,str(error.exception))

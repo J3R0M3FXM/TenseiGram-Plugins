@@ -35,6 +35,12 @@ def run(args,cwd=None,check=True):
     if check and p.returncode:
         checks=re.findall(r'scripts/(test-[a-zA-Z0-9_-]+\.mjs)',p.stderr.decode(errors='replace'))
         detail=(' Regression: '+checks[-1]+'.') if checks else ''
+        if args[:2]==['gh','api']:
+            target=next((str(part).split('?')[0] for part in args if str(part).startswith('repos/')),'GitHub endpoint')
+            # Endpoint and HTTP code identify the failing operation without logging
+            # response bodies, credentials, or customer/source content.
+            status=re.search(r'HTTP\s+(\d{3})',p.stderr.decode(errors='replace'),re.I)
+            detail+=' Endpoint: '+target+'.'+(' HTTP '+status.group(1)+'.' if status else ' Exit '+str(p.returncode)+'.')
         if 'push' in args and 'tgcloud' in args:
             diagnostic=push_diagnostics(p.stdout+b'\n'+p.stderr)
             if diagnostic:detail+=' Sanitized push diagnostics: '+diagnostic
