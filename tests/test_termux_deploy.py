@@ -185,6 +185,7 @@ class SourceReviewTest(unittest.TestCase):
             subprocess.run(['git','merge','--ff-only',str(a.head(agent.sandbox))],cwd=agent.checkout,check=True,capture_output=True)
             original=a.run;reported=[]
             def run(args,cwd=None,check=True):
+                if args[:2]==['gh','api'] and args[-1]==f'repos/{a.REPO}':return subprocess.CompletedProcess(args,0,b'{"private":true}',b'')
                 if args[:2]==['gh','api']:return subprocess.CompletedProcess(args,0,json.dumps({'value':json.dumps({'nonce':'review123','paths':[name]})}).encode(),b'')
                 if args[:2]==['gh','variable']:reported.append(json.loads(args[-1]));return subprocess.CompletedProcess(args,0,b'',b'')
                 return original(args,cwd,check)
@@ -207,6 +208,7 @@ class FrontendInventoryTest(unittest.TestCase):
             a.run(['git','merge','--ff-only',a.head(agent.sandbox)],agent.checkout)
             original=a.run;uploads=[];reports=[]
             def run(args,cwd=None,check=True):
+                if args[:2]==['gh','api'] and args[-1]==f'repos/{a.REPO}':return subprocess.CompletedProcess(args,0,b'{"private":true}',b'')
                 if args[:2]==['gh','api']:return subprocess.CompletedProcess(args,0,json.dumps({'value':json.dumps({'nonce':'inventory123','paths':['index.html'],'frontendInventory':True})}).encode(),b'')
                 if args[:2]==['gh','variable']:reports.append(json.loads(args[-1]));return subprocess.CompletedProcess(args,0,b'',b'')
                 return original(args,cwd,check)
@@ -314,3 +316,25 @@ class SourceReviewWithUnrelatedWorkTest(unittest.TestCase):
             with patch.object(agent,'review_source',side_effect=lambda:order.append('review')),patch.object(agent,'preflight',side_effect=a.Blocked('Unrelated work preserved')):
                 with self.assertRaises(a.Blocked):agent.once()
             self.assertEqual(order,['review']);self.assertTrue(a.clean(agent.sandbox));self.assertTrue(a.clean(agent.checkout))
+
+class PublicRepositoryReviewBoundaryTest(unittest.TestCase):
+    def test_public_repository_rejects_source_bytes_and_hash_only_never_uploads_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,_,_,_=TermuxDeployTest().fixture(tmp);original=a.run
+            (agent.sandbox/'index.html').write_text('Private source fixture: do not upload its bytes')
+            a.run(['git','add','index.html'],agent.sandbox);a.run(['git','commit','-m','private source fixture'],agent.sandbox);a.run(['git','merge','--ff-only',a.head(agent.sandbox)],agent.checkout)
+            request={'nonce':'public-review123','paths':['index.html']};reported=[]
+            def fake(args,cwd=None,check=True):
+                if args[:2]==['gh','api']:
+                    data={'private':False} if args[-1]==f'repos/{a.REPO}' else {'value':json.dumps(request)}
+                    return subprocess.CompletedProcess(args,0,json.dumps(data).encode(),b'')
+                if args[:2]==['gh','variable']:reported.append(json.loads(args[-1]));return subprocess.CompletedProcess(args,0,b'',b'')
+                return original(args,cwd,check)
+            with patch.object(a,'run',side_effect=fake):
+                with self.assertRaises(a.Blocked):agent.review_source()
+            self.assertFalse(reported)
+            request['hashOnly']=True
+            with patch.object(a,'run',side_effect=fake),patch.object(a.subprocess,'run',wraps=subprocess.run) as executed:
+                agent.review_source()
+                self.assertFalse(any(call.args[0][:2]==['gh','api'] for call in executed.call_args_list))
+            self.assertEqual(reported[0]['files']['index.html']['sha256'],a.digest(agent.checkout/'index.html'));self.assertNotIn('blob',reported[0]['files']['index.html']);self.assertNotIn('Private source fixture',json.dumps(reported))

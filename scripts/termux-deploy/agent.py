@@ -293,6 +293,10 @@ class Agent:
         if not re.fullmatch('[a-zA-Z0-9_-]{8,80}',nonce) or not isinstance(paths,list) or not paths or len(paths)>len(allowed) or len(set(paths))!=len(paths) or any(p not in allowed for p in paths):raise Blocked('Invalid scoped source review request')
         receipt=self.state/'source-review.json'
         if receipt.exists() and json.loads(receipt.read_text()).get('nonce')==nonce:return
+        hash_only=request.get('hashOnly') is True
+        if not hash_only:
+            privacy=json.loads(run(['gh','api',f'repos/{REPO}']).stdout)
+            if privacy.get('private') is not True:raise Blocked('Source-content export requires a private repository; hash-only review is available')
         files={};total=0
         for name in paths:
             safe_path(name)
@@ -300,6 +304,8 @@ class Agent:
             if found.returncode:files[name]={'missing':True};continue
             data=found.stdout;total+=len(data)
             if len(data)>1024*1024 or total>4*1024*1024 or b'\0' in data:raise Blocked('Source review exceeds limits')
+            if hash_only:
+                files[name]={'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)};continue
             if re.search(rb'(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|[0-9]{8,12}:[A-Za-z0-9_-]{30,})',data):raise Blocked('Credential-like source value withheld from review export')
             payload=json.dumps({'content':base64.b64encode(data).decode(),'encoding':'base64'}).encode()
             result=subprocess.run(['gh','api','--method','POST',f'repos/{REPO}/git/blobs','--input','-'],input=payload,capture_output=True,timeout=60)
