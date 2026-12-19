@@ -404,3 +404,14 @@ class GithubFailureDiagnosticsTest(unittest.TestCase):
         with patch.object(a.subprocess,'run',return_value=failure),self.assertRaises(a.Blocked) as error:a.run(args)
         self.assertIn(a.BACKEND_REPO,str(error.exception));self.assertIn('HTTP 403',str(error.exception))
         for value in ['SECRET_VALUE','customer@example.test','source or customer bytes']:self.assertNotIn(value,str(error.exception))
+
+class PrivateBlobTransportTest(unittest.TestCase):
+    def test_transient_blob_upload_retries_same_content_and_permission_failure_is_redacted(self):
+        good=subprocess.CompletedProcess([],0,json.dumps({'sha':'a'*40}).encode(),b'')
+        transient=subprocess.CompletedProcess([],1,b'',b'HTTP 502 transient upstream')
+        with patch.object(a.subprocess,'run',side_effect=[transient,good]) as calls,patch.object(a.time,'sleep'):
+            self.assertEqual(a.export_blob(a.BACKEND_REPO,b'candidate'),'a'*40)
+            self.assertEqual(calls.call_args_list[0].kwargs['input'],calls.call_args_list[1].kwargs['input'])
+        denied=subprocess.CompletedProcess([],1,b'private data',b'HTTP 403 bearer SECRET_VALUE')
+        with patch.object(a.subprocess,'run',return_value=denied) as calls,patch.object(a.time,'sleep'),self.assertRaises(a.Blocked) as error:a.export_blob(a.BACKEND_REPO,b'candidate')
+        self.assertEqual(calls.call_count,1);self.assertIn('HTTP 403',str(error.exception));self.assertNotIn('SECRET_VALUE',str(error.exception));self.assertNotIn('private data',str(error.exception))

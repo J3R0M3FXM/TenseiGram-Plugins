@@ -47,6 +47,23 @@ def run(args,cwd=None,check=True):
         raise Blocked('Command failed: '+str(args[0])+' '+str(args[1])+'.'+detail+' Raw command output remains on the device.')
     return p
 
+def export_blob(repository,data):
+    payload=json.dumps({'content':base64.b64encode(data).decode(),'encoding':'base64'}).encode()
+    for attempt in range(3):
+        try:
+            result=subprocess.run(['gh','api','--method','POST',f'repos/{repository}/git/blobs','--input','-'],input=payload,capture_output=True,timeout=60)
+            if result.returncode==0:
+                sha=json.loads(result.stdout).get('sha','')
+                if not re.fullmatch('[a-f0-9]{40}',sha):raise Blocked('Invalid private review blob identifier')
+                return sha
+            status=re.search(r'HTTP\s+(\d{3})',result.stderr.decode(errors='replace'),re.I)
+            code=int(status.group(1)) if status else 0
+            if code and code not in (408,429,500,502,503,504):raise Blocked('Private review upload rejected: HTTP '+str(code)+'. Repository: '+repository)
+        except subprocess.TimeoutExpired:
+            code=408
+        if attempt<2:time.sleep(2*(attempt+1))
+    raise Blocked('Private review upload failed after 3 attempts'+(' (HTTP '+str(code)+')' if code else '')+'. Repository: '+repository)
+
 def text(args,cwd=None):return run(args,cwd).stdout.decode().strip()
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
 
@@ -319,11 +336,7 @@ class Agent:
             if hash_only:
                 files[name]={'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)};continue
             if re.search(rb'(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|[0-9]{8,12}:[A-Za-z0-9_-]{30,})',data):raise Blocked('Credential-like source value withheld from review export')
-            payload=json.dumps({'content':base64.b64encode(data).decode(),'encoding':'base64'}).encode()
-            result=subprocess.run(['gh','api','--method','POST',f'repos/{export_repo}/git/blobs','--input','-'],input=payload,capture_output=True,timeout=60)
-            if result.returncode:raise Blocked('Could not export reviewed source')
-            sha=json.loads(result.stdout).get('sha','')
-            if not re.fullmatch('[a-f0-9]{40}',sha):raise Blocked('Invalid source review blob')
+            sha=export_blob(export_repo,data)
             files[name]={'blob':sha,'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)}
         inventory=None
         if request.get('frontendInventory') is True:
@@ -338,10 +351,7 @@ class Agent:
                 entries[name]={'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)}
             data=json.dumps(entries,sort_keys=True).encode()
             if len(data)>1024*1024:raise Blocked('Frontend inventory exceeds limit')
-            result=subprocess.run(['gh','api','--method','POST',f'repos/{export_repo}/git/blobs','--input','-'],input=json.dumps({'content':base64.b64encode(data).decode(),'encoding':'base64'}).encode(),capture_output=True,timeout=60)
-            if result.returncode:raise Blocked('Could not export frontend inventory')
-            sha=json.loads(result.stdout).get('sha','')
-            if not re.fullmatch('[a-f0-9]{40}',sha):raise Blocked('Invalid inventory blob')
+            sha=export_blob(export_repo,data)
             inventory={'blob':sha,'sha256':hashlib.sha256(data).hexdigest(),'files':len(entries)}
         sandboxHashes={}
         for name in paths:
