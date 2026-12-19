@@ -85,7 +85,7 @@ class InstallerTest(unittest.TestCase):
             (prefix/'etc/profile.d').mkdir(parents=True)
             (prefix/'etc/profile.d/start-services.sh').write_text('mkdir -p "$PREFIX/var/service/prime-tgcloud-deploy/supervise"\nmkfifo "$PREFIX/var/service/prime-tgcloud-deploy/supervise/ok"\n')
             programs={'pkg':'exit 0','npm':'exit 0','sv':'echo fixture-service-started','gh':'''if [ "$1" = api ]; then
- printf "print('fixture worker')\\n"
+ printf "cHJpbnQoJ2ZpeHR1cmUgd29ya2VyJykK\\n"
 fi
 exit 0'''}
             for name,body in programs.items():
