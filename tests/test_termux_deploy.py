@@ -306,3 +306,11 @@ class ProductModuleBundlingTest(unittest.TestCase):
     def test_unexpected_helper_or_import_shapes_are_rejected(self):
         for endpoint,helper in [('missing','unknown'),("import { updateVariantPrices } from '../lib/product-price-update.js';\n",'unknown')]:
             with self.assertRaises(a.Blocked):a.bundled_product_prices(endpoint,helper)
+
+class SourceReviewWithUnrelatedWorkTest(unittest.TestCase):
+    def test_read_only_review_precedes_blocked_promotion_without_merging_work(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,_,_,_=TermuxDeployTest().fixture(tmp);order=[]
+            with patch.object(agent,'review_source',side_effect=lambda:order.append('review')),patch.object(agent,'preflight',side_effect=a.Blocked('Unrelated work preserved')):
+                with self.assertRaises(a.Blocked):agent.once()
+            self.assertEqual(order,['review']);self.assertTrue(a.clean(agent.sandbox));self.assertTrue(a.clean(agent.checkout))

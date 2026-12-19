@@ -276,6 +276,14 @@ class Agent:
           'app/components/cart-context.tsx','app/page.tsx','lib/catalog-revision.ts',
           'lib/pos-recipient.ts','tgcloud/lib/product-price-update.js','scripts/validate-miniapp.mjs',
           'index.html','vite.config.ts','package.json','package-lock.json','tsconfig.miniapp.json','postcss.config.mjs',
+          'tgcloud/schema.js','tgcloud/lib/inventory.js','tgcloud/lib/order-lifecycle.js',
+          'tgcloud/lib/order-workflow.js','tgcloud/lib/order-controls.js','tgcloud/lib/order-cancellation.js',
+          'tgcloud/lib/order-credit-refunds.js','tgcloud/lib/orders.js','tgcloud/lib/order-notifications.js',
+          'tgcloud/lib/customer-order-notifications.js','tgcloud/lib/pos-invoice-refunds.js',
+          'tgcloud/lib/promo-claims.js','tgcloud/lib/credits.js',
+          'tgcloud/endpoints/manageOrders.js','tgcloud/endpoints/getMyOrders.js','tgcloud/endpoints/manageMyOrder.js',
+          'app/components/admin/pos-invoice-dialog.tsx','app/components/admin/telegram-serverless-orders-panel.tsx',
+
         }
         response=run(['gh','api',f'repos/{REPO}/actions/variables/PRIME_TERMUX_SOURCE_REQUEST'],check=False)
         if response.returncode or not response.stdout.strip():return
@@ -287,11 +295,12 @@ class Agent:
         if receipt.exists() and json.loads(receipt.read_text()).get('nonce')==nonce:return
         files={};total=0
         for name in paths:
-            source_path(name)
+            safe_path(name)
             found=run(['git','show','HEAD:'+name],self.checkout,check=False)
             if found.returncode:files[name]={'missing':True};continue
             data=found.stdout;total+=len(data)
             if len(data)>1024*1024 or total>4*1024*1024 or b'\0' in data:raise Blocked('Source review exceeds limits')
+            if re.search(rb'(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|[0-9]{8,12}:[A-Za-z0-9_-]{30,})',data):raise Blocked('Credential-like source value withheld from review export')
             payload=json.dumps({'content':base64.b64encode(data).decode(),'encoding':'base64'}).encode()
             result=subprocess.run(['gh','api','--method','POST',f'repos/{REPO}/git/blobs','--input','-'],input=payload,capture_output=True,timeout=60)
             if result.returncode:raise Blocked('Could not export reviewed source')
@@ -316,7 +325,11 @@ class Agent:
             sha=json.loads(result.stdout).get('sha','')
             if not re.fullmatch('[a-f0-9]{40}',sha):raise Blocked('Invalid inventory blob')
             inventory={'blob':sha,'sha256':hashlib.sha256(data).hexdigest(),'files':len(entries)}
-        report={'nonce':nonce,'baseCommit':head(self.checkout),'tree':tree(self.checkout),'time':int(time.time()),'files':files,'frontendInventory':inventory}
+        sandboxHashes={}
+        for name in paths:
+            found=run(['git','show','HEAD:'+name],self.sandbox,check=False)
+            sandboxHashes[name]=hashlib.sha256(found.stdout).hexdigest() if found.returncode==0 else None
+        report={'sandboxCommit':head(self.sandbox),'sandboxHashes':sandboxHashes,'nonce':nonce,'baseCommit':head(self.checkout),'tree':tree(self.checkout),'time':int(time.time()),'files':files,'frontendInventory':inventory}
         result=run(['gh','variable','set','PRIME_TERMUX_SOURCE_RESPONSE','--repo',REPO,'--body',json.dumps(report)],check=False)
         if result.returncode:raise Blocked('Could not report scoped source review')
         save(receipt,report)
@@ -359,6 +372,7 @@ class Agent:
 
     def once(self):
         pending=self.state/'pending.json'
+        if not pending.exists():self.review_source()
         if pending.exists():self.recover_failed_validation(pending)
         if pending.exists():
             p=json.loads(pending.read_text())
