@@ -3,8 +3,8 @@
 import json,os,re,subprocess,sys
 from pathlib import Path
 new=Path(sys.argv[1]).resolve()
-# Baseline identity extracted from the user-provided OneGram 13.2.25 APK.
-baseline={'package':'com.tensei.pluginlab','versionCode':73285,'signerSha256':'f52bb3a4a279efff50b95c19b3dbff76eabeceba7e9854e7727c78e1cba44177'}
+# Baseline identity extracted from the deployed main-plugins OneGram 13.2.27 build.
+baseline={'package':'com.tensei.pluginlab','versionCode':73335,'signerSha256':'f52bb3a4a279efff50b95c19b3dbff76eabeceba7e9854e7727c78e1cba44177'}
 tools=Path(os.environ['ANDROID_HOME'])/'build-tools/36.0.0'
 def identity(p):
  cert=subprocess.check_output([str(tools/'apksigner'),'verify','--print-certs',str(p)],text=True)
@@ -17,6 +17,6 @@ a,b=baseline,identity(new)
 assert a['package']==b['package']=='com.tensei.pluginlab','Package identity changed'
 assert a['signerSha256']==b['signerSha256'],'Signing key differs: cannot install as update'
 assert b['versionCode']>a['versionCode'],'Update version must be higher'
-report={'baselineSource':'User-provided OneGram 13.2.25 APK','baseline':a,'update':b,'updateCompatible':True}
+report={'baselineSource':'OneGram 13.2.27 main-plugins Actions build 50275835096','baseline':a,'update':b,'updateCompatible':True}
 Path('apk-update-verification.json').write_text(json.dumps(report,indent=2)+'\n')
 print(json.dumps(report,indent=2))
