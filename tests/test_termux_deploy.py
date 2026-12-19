@@ -359,3 +359,40 @@ class PublicRepositoryReviewBoundaryTest(unittest.TestCase):
             with patch.object(a,'run',side_effect=fake),patch.object(a.subprocess,'run',side_effect=lambda args,**kw: upload(args,**kw) if args[:2]==['gh','api'] else subprocess.CompletedProcess(args,0,b'Private backend-review fixture' if args[:2]==['git','show'] else b'',b'')):
                 agent.review_source()
             self.assertEqual(len(uploads),1);self.assertEqual(uploads[0][-3],f'repos/{a.BACKEND_REPO}/git/blobs');self.assertEqual(reported[0]['repository'],a.BACKEND_REPO)
+
+class IsolatedPrivateReleaseTest(unittest.TestCase):
+    def test_divergent_sandbox_work_is_preserved_and_failed_push_retries_exact_validated_release(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,payload,sha,m=TermuxDeployTest().fixture(tmp);original=a.run;calls=[];fail=[True]
+            (agent.sandbox/'userbot').mkdir();(agent.sandbox/'userbot/pending.js').write_text('Unpublished Sandbox work')
+            original(['git','add','.'],agent.sandbox);original(['git','commit','-m','keep unpublished userbot'],agent.sandbox)
+            m.update(isolatedValidation=True,preservedSandboxCommit=a.head(agent.sandbox));(payload/'manifest.json').write_text(json.dumps(m))
+            def fake(args,cwd=None,check=True):
+                calls.append(args)
+                if args[0]=='git':return original(args,cwd,check)
+                if args[:2]==['gh','api']:
+                    if args[-1]==f'repos/{a.BACKEND_REPO}':data={'private':True}
+                    elif args[-1].endswith('PRIME_TERMUX_BACKEND_RELEASE'):data={'value':json.dumps({'version':1,'repository':a.BACKEND_REPO,'commit':sha})}
+                    else:return subprocess.CompletedProcess(args,1,b'',b'Not found')
+                    return subprocess.CompletedProcess(args,0,json.dumps(data).encode(),b'')
+                if args==['npm','run','validate:miniapp']:
+                    import shutil;shutil.copytree(payload/'dist',Path(cwd)/'dist')
+                if 'push' in args and fail[0]:raise a.Blocked('Simulated connection failure')
+                return subprocess.CompletedProcess(args,0,a.APP.encode(),b'')
+            with patch.object(a,'run',side_effect=fake),patch.object(agent,'status'):
+                with self.assertRaises(a.Blocked):agent.once()
+                self.assertTrue((agent.state/'pending.json').exists())
+                fail[0]=False;agent.once();agent.once()
+            self.assertEqual((agent.sandbox/'userbot/pending.js').read_text(),'Unpublished Sandbox work');self.assertFalse((agent.checkout/'userbot').exists())
+            self.assertNotEqual(a.head(agent.checkout),a.head(agent.sandbox))
+            for root in (agent.sandbox,agent.checkout):self.assertEqual((root/'app/view.ts').read_text(),'new');self.assertTrue(a.clean(root))
+            self.assertEqual(a.regular_tree(agent.checkout/'dist'),m['assets']);self.assertEqual(calls.count(['npm','run','validate:miniapp']),1)
+            self.assertEqual(len([c for c in calls if 'push' in c]),2)
+            self.assertTrue((agent.state/'completed.json').exists());self.assertFalse((agent.state/'pending.json').exists())
+    def test_source_baseline_mismatch_never_changes_either_worktree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,payload,sha,m=TermuxDeployTest().fixture(tmp);before=[a.head(agent.sandbox),a.head(agent.checkout)]
+            m.update(isolatedValidation=True,preservedSandboxCommit=before[0]);m['sources']['app/view.ts']['before']='0'*64
+            with self.assertRaises(a.Blocked):agent.isolated_release(payload,sha,m)
+            self.assertEqual([a.head(agent.sandbox),a.head(agent.checkout)],before)
+            self.assertFalse((agent.state/'isolated-preparation.json').exists())

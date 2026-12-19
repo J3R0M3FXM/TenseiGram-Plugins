@@ -129,3 +129,19 @@ A failed validation never promotes or pushes the candidate. The owner/controller
 ## Module-cap-safe price deployment
 
 The validated source keeps the price writer as a reusable library. To stay within the app's remote module cap, deployment creates a private temporary backend workspace, inlines that exact function into the existing Products endpoint, and omits only the new helper module from the target list. It syntax-checks the bundled endpoint and reruns the real SQLite price regression through the endpoint's Admin gate. Static asset hashes remain identical. The temporary workspace links to the existing CLI state without copying or reading credentials, and its cleanup leaves the validated Checkout source unchanged. This packaging step neither deletes remote modules nor changes schemas or schedules.
+
+## Private backend releases with divergent Sandbox work
+
+The owner-approved private backend repository is `J3R0M3FXM/PRIME-TGCloud-Backend`.
+Source review may explicitly target that repository; the worker verifies `private: true`
+before writing any source blob. Public-repository review remains hash-only.
+
+`PRIME_TERMUX_BACKEND_RELEASE` pins a version-1 request containing that repository and
+an immutable release commit. Its manifest must explicitly set `isolatedValidation: true`
+and `preservedSandboxCommit` as well as the exact Checkout `baseCommit`. Source before
+hashes must match both worktrees. The complete existing validation runs in a detached
+Checkout-based local worktree. Only validated release source paths are committed to
+Sandbox; unrelated Sandbox work stays there. Checkout fast-forwards only to the isolated
+validated commit and receives its exact assets. Push retries retain both expected commits
+and cannot rebuild or publish another source version. Interrupted preparation is retained
+for inspection; it does not silently reset files or merge unrelated work.

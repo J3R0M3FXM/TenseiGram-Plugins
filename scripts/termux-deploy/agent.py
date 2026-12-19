@@ -256,7 +256,7 @@ class Agent:
             yield root,[name for name in pending['modules'] if name!=helper]
 
     def pending_deploy(self,pending):
-        if head(self.sandbox)!=pending['commit'] or head(self.checkout)!=pending['commit'] or not clean(self.sandbox) or not clean(self.checkout):raise Blocked('Worktrees changed after validation')
+        if head(self.sandbox)!=pending.get('sandboxCommit',pending['commit']) or head(self.checkout)!=pending['commit'] or not clean(self.sandbox) or not clean(self.checkout):raise Blocked('Worktrees changed after validation')
         if regular_tree(self.checkout/'dist')!=pending['assets']:raise Blocked('Checkout assets changed after validation')
         self.ensure_app()
         self.status('deploying',release=pending['release'],commit=pending['commit'])
@@ -284,6 +284,8 @@ class Agent:
           'tgcloud/lib/promo-claims.js','tgcloud/lib/credits.js',
           'tgcloud/endpoints/manageOrders.js','tgcloud/endpoints/getMyOrders.js','tgcloud/endpoints/manageMyOrder.js',
           'tgcloud/endpoints/getPublicOrderQueue.js','tgcloud/endpoints/getMyOrderQueuePosition.js',
+          'scripts/test-pos-invoice-delivery.mjs','scripts/test-checkout-idempotency.mjs',
+          'scripts/test-shopfront-queue.mjs','scripts/test-pos-invoice-image.mjs','scripts/test-orders-pending-payments.mjs',
           'app/components/admin/pos-invoice-dialog.tsx','app/components/admin/telegram-serverless-orders-panel.tsx',
 
         }
@@ -380,6 +382,83 @@ class Agent:
         save(folder/'recovery.json',{'release':job['release'],'baseCommit':m['baseCommit'],'time':int(time.time())})
         pending.unlink();self.status('recovered_validation',release=job['release'])
 
+    def private_release(self):
+        response=run(['gh','api',f'repos/{REPO}/actions/variables/PRIME_TERMUX_BACKEND_RELEASE'],check=False)
+        if response.returncode:return False
+        envelope=json.loads(response.stdout)
+        if 'value' not in envelope:return False
+        request=json.loads(envelope['value'])
+        if request.get('version')!=1 or request.get('repository')!=BACKEND_REPO or not re.fullmatch('[a-f0-9]{40}',request.get('commit','')):raise Blocked('Invalid private release request')
+        privacy=json.loads(run(['gh','api',f'repos/{BACKEND_REPO}']).stdout)
+        if privacy.get('private') is not True:raise Blocked('Backend release repository must be private')
+        sha=request['commit'];done=self.state/'completed.json'
+        if done.exists() and json.loads(done.read_text()).get('release')==sha:return True
+        folder=self.state/'releases'/sha;folder.mkdir(parents=True,exist_ok=True)
+        if not (folder/'payload').exists():
+            archive=folder/'release.tar.gz'
+            with archive.open('wb') as out:
+                result=subprocess.run(['gh','api',f'repos/{BACKEND_REPO}/tarball/{sha}'],stdout=out,stderr=subprocess.DEVNULL,timeout=300)
+            if result.returncode:raise Blocked('Could not download private release')
+            temp=folder/'unpacking'
+            if temp.exists():shutil.rmtree(temp)
+            temp.mkdir();unpack(archive,temp);temp.rename(folder/'payload')
+        payload=folder/'payload';m=manifest(payload)
+        self.isolated_release(payload,sha,m)
+        return True
+
+    def isolated_release(self,payload,sha,m):
+        # A source-divergent Sandbox is preserved. Validate only the Checkout-based
+        # candidate in a separate local worktree; never merge unrelated Sandbox work.
+        preserved=m.get('preservedSandboxCommit','')
+        if m.get('isolatedValidation') is not True or not re.fullmatch('[a-f0-9]{40}',preserved):raise Blocked('Private release requires an explicit preserved Sandbox baseline')
+        if common(self.sandbox)!=common(self.checkout):raise Blocked('Worktrees must share the local Git repository')
+        if head(self.sandbox)!=preserved or head(self.checkout)!=m['baseCommit'] or not clean(self.sandbox) or not clean(self.checkout):raise Blocked('Private release baseline changed; preserving local work')
+        for root in (self.sandbox,self.checkout):
+            for name,item in m['sources'].items():
+                if digest(no_symlink(root,name))!=item.get('before'):raise Blocked('Private release source baseline mismatch: '+name)
+        self.ensure_app()
+        folder=payload.parent;validation=folder/'validation'
+        if validation.exists():raise Blocked('Previous isolated validation retained for inspection')
+        run(['git','worktree','add','--detach',str(validation),m['baseCommit']],self.checkout)
+        save(self.state/'isolated-preparation.json',{'release':sha,'sandboxCommit':preserved,'checkoutCommit':m['baseCommit'],'worktree':str(validation)})
+        for name in ('node_modules','.tgcloud'):
+            source=self.checkout/name
+            if source.exists() and not (validation/name).exists():(validation/name).symlink_to(source.resolve(),target_is_directory=True)
+        self.status('validating',release=sha,isolated=True)
+        for name in m['sources']:
+            target=no_symlink(validation,name);target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(payload/'source'/name,target)
+        run(['npm','run','validate:miniapp'],validation)
+        if regular_tree(validation/'dist')!=m['assets']:raise Blocked('Isolated build differs from reviewed assets')
+        for name,item in m['sources'].items():
+            if digest(validation/name)!=item['sha256']:raise Blocked('Validated source changed: '+name)
+        run(['git','add','--',*m['sources']],validation)
+        staged=set(text(['git','diff','--cached','--name-only'],validation).splitlines())
+        if not staged.issubset(m['sources']):raise Blocked('Unexpected isolated staged files')
+        if staged:run(COMMIT_GIT+['commit','-m','Apply validated private TGCloud release '+sha[:12]],validation)
+        # Ignore only the two private local dependency links created above.
+        for name in ('node_modules','.tgcloud'):
+            if (validation/name).is_symlink():(validation/name).unlink()
+        if not clean(validation):raise Blocked('Validation produced unexpected source changes')
+        commit=head(validation)
+        if head(self.sandbox)!=preserved or head(self.checkout)!=m['baseCommit'] or not clean(self.sandbox) or not clean(self.checkout):raise Blocked('Worktrees changed during isolated validation')
+        # Record evidence before promotion; a partial promotion never auto-retries.
+        save(self.state/'isolated-preparation.json',{'release':sha,'phase':'promotion','validatedCommit':commit,'sandboxCommit':preserved,'checkoutCommit':m['baseCommit']})
+        for name in m['sources']:
+            target=no_symlink(self.sandbox,name);target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(payload/'source'/name,target)
+        run(['git','add','--',*m['sources']],self.sandbox)
+        staged=set(text(['git','diff','--cached','--name-only'],self.sandbox).splitlines())
+        if not staged.issubset(m['sources']):raise Blocked('Unexpected Sandbox staged files')
+        if staged:run(COMMIT_GIT+['commit','-m','Apply only validated invoice changes '+sha[:12]],self.sandbox)
+        sandbox_commit=head(self.sandbox)
+        run(['git','merge','--ff-only',commit],self.checkout)
+        if (self.checkout/'dist').exists():(self.checkout/'dist').rename(folder/'checkout-dist-before')
+        shutil.copytree(validation/'dist',self.checkout/'dist')
+        modules=[name for name in m['sources'] if name.startswith('tgcloud/')]
+        pending={'phase':'deploy','release':sha,'commit':commit,'sandboxCommit':sandbox_commit,'assets':m['assets'],'modules':modules}
+        save(self.state/'pending.json',pending)
+        (self.state/'isolated-preparation.json').unlink()
+        self.pending_deploy(pending)
+
     def once(self):
         pending=self.state/'pending.json'
         if not pending.exists():self.review_source()
@@ -388,6 +467,8 @@ class Agent:
             p=json.loads(pending.read_text())
             if p.get('phase')!='deploy':raise Blocked('Interrupted preparation; recovery files retained at '+str(self.state))
             self.pending_deploy(p);return
+        if self.private_release():return
+        if (self.state/'isolated-preparation.json').exists():raise Blocked('Interrupted isolated preparation retained for inspection')
         self.preflight()
         self.review_source()
         response=run(['gh','api',f'repos/{REPO}/git/ref/heads/{CHANNEL}'],check=False)
