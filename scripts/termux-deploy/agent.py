@@ -282,6 +282,7 @@ class Agent:
           'tgcloud/lib/customer-order-notifications.js','tgcloud/lib/pos-invoice-refunds.js',
           'tgcloud/lib/promo-claims.js','tgcloud/lib/credits.js',
           'tgcloud/endpoints/manageOrders.js','tgcloud/endpoints/getMyOrders.js','tgcloud/endpoints/manageMyOrder.js',
+          'tgcloud/endpoints/getPublicOrderQueue.js','tgcloud/endpoints/getMyOrderQueuePosition.js',
           'app/components/admin/pos-invoice-dialog.tsx','app/components/admin/telegram-serverless-orders-panel.tsx',
 
         }
