@@ -304,7 +304,7 @@ class Agent:
           'tgcloud/lib/order-workflow.js','tgcloud/lib/order-controls.js','tgcloud/lib/order-cancellation.js',
           'tgcloud/lib/order-credit-refunds.js','tgcloud/lib/orders.js','tgcloud/lib/order-notifications.js',
           'tgcloud/lib/customer-order-notifications.js','tgcloud/lib/pos-invoice-refunds.js',
-          'tgcloud/lib/promo-claims.js','tgcloud/lib/credits.js',
+          'tgcloud/lib/promo-claims.js','tgcloud/lib/credits.js','tgcloud/lib/promos.js',
           'tgcloud/endpoints/manageOrders.js','tgcloud/endpoints/getMyOrders.js','tgcloud/endpoints/manageMyOrder.js',
           'tgcloud/endpoints/getPublicOrderQueue.js','tgcloud/endpoints/getMyOrderQueuePosition.js',
           'scripts/test-pos-invoice-delivery.mjs','scripts/test-checkout-idempotency.mjs',
