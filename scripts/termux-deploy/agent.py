@@ -376,6 +376,20 @@ class Agent:
             found=run(['git','show','HEAD:'+name],self.sandbox,check=False)
             sandboxHashes[name]=hashlib.sha256(found.stdout).hexdigest() if found.returncode==0 else None
         report={'repository':export_repo,'sandboxCommit':head(self.sandbox),'sandboxHashes':sandboxHashes,'nonce':nonce,'baseCommit':head(self.checkout),'tree':tree(self.checkout),'time':int(time.time()),'files':files,'frontendInventory':inventory}
+        diagnostic=request.get('mediaFixtureDiagnostic')
+        if diagnostic:
+            release=diagnostic.get('release','');expected=diagnostic.get('testSha256','')
+            if not re.fullmatch('[a-f0-9]{40}',release) or expected!='5ff448703eeab3b89bc85d0f64146cb8166d78a8d2e364ace78a3d7f9ff31a53':raise Blocked('Invalid reviewed media fixture diagnostic')
+            candidate=self.state/'releases'/release/'validation';test=candidate/'cloudflare/prime-media/test-worker.mjs'
+            if not test.is_file() or digest(test)!=expected:raise Blocked('Reviewed media fixture changed')
+            probe=run(['node','cloudflare/prime-media/test-worker.mjs'],candidate,check=False)
+            error=probe.stderr.decode(errors='replace')
+            # Return only fixture line numbers and numeric assertion values; no raw output.
+            report['mediaFixtureDiagnostic']={'release':release,'exitCode':probe.returncode,
+              'lines':re.findall(r'test-worker\.mjs:(\d+):\d+',error),
+              'actual':re.findall(r'actual:\s*(\d+)',error),
+              'expected':re.findall(r'expected:\s*(\d+)',error),
+              'errorTypes':re.findall(r'\b(AssertionError|TypeError|ReferenceError|SyntaxError)\b',error)}
         result=run(['gh','variable','set','PRIME_TERMUX_SOURCE_RESPONSE','--repo',REPO,'--body',json.dumps(report)],check=False)
         if result.returncode:raise Blocked('Could not report scoped source review')
         save(receipt,report)
