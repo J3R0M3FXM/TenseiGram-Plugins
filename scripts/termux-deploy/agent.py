@@ -382,6 +382,8 @@ class Agent:
             if not re.fullmatch('[a-f0-9]{40}',release) or expected!='5ff448703eeab3b89bc85d0f64146cb8166d78a8d2e364ace78a3d7f9ff31a53':raise Blocked('Invalid reviewed media fixture diagnostic')
             candidate=self.state/'releases'/release/'validation';test=candidate/'cloudflare/prime-media/test-worker.mjs'
             if not test.is_file() or digest(test)!=expected:raise Blocked('Reviewed media fixture changed')
+            self.validation_dependencies(candidate)
+            run(['node_modules/.bin/rolldown','cloudflare/prime-media/src/index.mjs','--platform','browser','--format','esm','--file','cloudflare/prime-media/dist/worker.mjs'],candidate)
             probe=run(['node','cloudflare/prime-media/test-worker.mjs'],candidate,check=False)
             error=probe.stderr.decode(errors='replace')
             # Return only fixture line numbers and numeric assertion values; no raw output.
@@ -472,6 +474,23 @@ class Agent:
                 if reason.startswith(('Command failed:','Isolated build differs','Validated source changed:','Validation produced','Unexpected isolated','Worktrees changed during isolated')) and failure is None:failure=reason[:1500]
         return failure or 'Failure details unavailable in worker status history'
 
+    def validation_dependencies(self,validation):
+        for name in ('node_modules','.tgcloud','cloudflare/prime-media/node_modules'):
+            source=self.checkout/name;target=validation/name
+            if source.exists() and not target.exists():
+                target.parent.mkdir(parents=True,exist_ok=True);target.symlink_to(source.resolve(),target_is_directory=True)
+        media=validation/'cloudflare/prime-media'
+        if (media/'package.json').is_file() and not (media/'node_modules/aws4fetch/package.json').is_file():
+            # A nested Worker package has its own lockfile; root dependencies alone
+            # do not reproduce the canonical release-validation environment.
+            if (media/'node_modules').is_symlink():
+                (media/'node_modules').unlink()
+            lock=media/'package-lock.json'
+            if not lock.is_file():raise Blocked('Media validation dependency lockfile missing')
+            before={name:digest(media/name) for name in ('package.json','package-lock.json')}
+            run(['npm','ci','--ignore-scripts','--no-audit','--no-fund'],media)
+            if before!={name:digest(media/name) for name in before}:raise Blocked('Media dependency installation changed tracked manifests')
+
     def isolated_release(self,payload,sha,m):
         # A source-divergent Sandbox is preserved. Validate only the Checkout-based
         # candidate in a separate local worktree; never merge unrelated Sandbox work.
@@ -487,9 +506,7 @@ class Agent:
         if validation.exists():raise Blocked('Retained isolated validation: '+self.retained_validation_failure(sha))
         run(['git','worktree','add','--detach',str(validation),m['baseCommit']],self.checkout)
         save(self.state/'isolated-preparation.json',{'release':sha,'sandboxCommit':preserved,'checkoutCommit':m['baseCommit'],'worktree':str(validation)})
-        for name in ('node_modules','.tgcloud'):
-            source=self.checkout/name
-            if source.exists() and not (validation/name).exists():(validation/name).symlink_to(source.resolve(),target_is_directory=True)
+        self.validation_dependencies(validation)
         self.status('validating',release=sha,isolated=True)
         for name in m['sources']:
             target=no_symlink(validation,name);target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(payload/'source'/name,target)
@@ -502,7 +519,7 @@ class Agent:
         if not staged.issubset(m['sources']):raise Blocked('Unexpected isolated staged files')
         if staged:run(COMMIT_GIT+['commit','-m','Apply validated private TGCloud release '+sha[:12]],validation)
         # Ignore only the two private local dependency links created above.
-        for name in ('node_modules','.tgcloud'):
+        for name in ('node_modules','.tgcloud','cloudflare/prime-media/node_modules'):
             if (validation/name).is_symlink():(validation/name).unlink()
         if not clean(validation):raise Blocked('Validation produced unexpected source changes')
         commit=head(validation)
