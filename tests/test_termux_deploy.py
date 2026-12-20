@@ -415,3 +415,35 @@ class PrivateBlobTransportTest(unittest.TestCase):
         denied=subprocess.CompletedProcess([],1,b'private data',b'HTTP 403 bearer SECRET_VALUE')
         with patch.object(a.subprocess,'run',return_value=denied) as calls,patch.object(a.time,'sleep'),self.assertRaises(a.Blocked) as error:a.export_blob(a.BACKEND_REPO,b'candidate')
         self.assertEqual(calls.call_count,1);self.assertIn('HTTP 403',str(error.exception));self.assertNotIn('SECRET_VALUE',str(error.exception));self.assertNotIn('private data',str(error.exception))
+
+class RetainedValidationDiagnosticsTest(unittest.TestCase):
+    def test_original_failure_survives_later_retained_worktree_reports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,_,sha,_=TermuxDeployTest().fixture(tmp)
+            entries=[{'appId':a.APP,'state':'validating','release':sha},{'appId':a.APP,'state':'blocked','reason':'Command failed: npm run. Regression: test-current.mjs.'},{'appId':a.APP,'state':'blocked','reason':'Previous isolated validation retained for inspection'}]
+            (agent.state/'service.log').write_text('unstructured output is ignored\n'+'\n'.join(json.dumps(e) for e in entries))
+            self.assertEqual(agent.retained_validation_failure(sha),'Command failed: npm run. Regression: test-current.mjs.')
+            self.assertIn('unavailable',agent.retained_validation_failure('a'*40))
+
+class ValidationStageDiagnosticsTest(unittest.TestCase):
+    def test_only_static_gate_labels_are_reported_not_child_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);(root/'scripts').mkdir();(root/'scripts/validate-miniapp.mjs').write_text("run('node',['first.mjs'],'First Check');\nrun('node',['second.mjs'],'Second Check');\n")
+            args=['npm','run','validate:miniapp'];failure=subprocess.CompletedProcess(args,1,b'PASS: First Check\n',b'PRIVATE CUSTOMER VALUE\nError: Second Check failed\nSECRET_VALUE')
+            with patch.object(a.subprocess,'run',return_value=failure),self.assertRaises(a.Blocked) as error:a.run(args,root)
+            self.assertIn('Validation check: Second Check.',str(error.exception));self.assertNotIn('SECRET_VALUE',str(error.exception));self.assertNotIn('PRIVATE CUSTOMER VALUE',str(error.exception))
+
+class MediaValidationDependencyTest(unittest.TestCase):
+    def test_reuses_nested_worker_dependencies_without_installing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent=a.Agent(Path(tmp));agent.checkout.mkdir();root=Path(tmp)/'validation';root.mkdir()
+            package=agent.checkout/'cloudflare/prime-media/node_modules/aws4fetch';package.mkdir(parents=True);(package/'package.json').write_text('{}')
+            media=root/'cloudflare/prime-media';media.mkdir(parents=True);(media/'package.json').write_text('{}')
+            with patch.object(a,'run') as run:agent.validation_dependencies(root)
+            run.assert_not_called();self.assertTrue((media/'node_modules').is_symlink());self.assertTrue((media/'node_modules/aws4fetch/package.json').is_file())
+    def test_installs_only_locked_nested_dependencies_with_scripts_disabled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent=a.Agent(Path(tmp));agent.checkout.mkdir();root=Path(tmp)/'validation';media=root/'cloudflare/prime-media';media.mkdir(parents=True)
+            for name in ('package.json','package-lock.json'):(media/name).write_text('{}')
+            with patch.object(a,'run') as run:agent.validation_dependencies(root)
+            run.assert_called_once_with(['npm','ci','--ignore-scripts','--no-audit','--no-fund'],media)
