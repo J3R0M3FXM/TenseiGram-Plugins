@@ -426,6 +426,22 @@ class Agent:
         self.isolated_release(payload,sha,m)
         return True
 
+    def retained_validation_failure(self,sha):
+        log=self.state/'service.log'
+        if not log.is_file():return 'Failure details unavailable in worker status history'
+        with log.open('rb') as f:
+            f.seek(0,2);f.seek(max(0,f.tell()-2*1024*1024));lines=f.read().decode(errors='replace').splitlines()
+        active=False;failure=None
+        for line in lines:
+            try:entry=json.loads(line)
+            except (ValueError,TypeError):continue
+            if not isinstance(entry,dict) or entry.get('appId')!=APP:continue
+            if entry.get('state')=='validating' and entry.get('release')==sha:active=True;failure=None
+            elif active and entry.get('state')=='blocked':
+                reason=str(entry.get('reason',''))
+                if reason.startswith(('Command failed:','Isolated build differs','Validated source changed:','Validation produced','Unexpected isolated','Worktrees changed during isolated')) and failure is None:failure=reason[:1500]
+        return failure or 'Failure details unavailable in worker status history'
+
     def isolated_release(self,payload,sha,m):
         # A source-divergent Sandbox is preserved. Validate only the Checkout-based
         # candidate in a separate local worktree; never merge unrelated Sandbox work.
@@ -438,7 +454,7 @@ class Agent:
                 if digest(no_symlink(root,name))!=item.get('before'):raise Blocked('Private release source baseline mismatch: '+name)
         self.ensure_app()
         folder=payload.parent;validation=folder/'validation'
-        if validation.exists():raise Blocked('Previous isolated validation retained for inspection')
+        if validation.exists():raise Blocked('Retained isolated validation: '+self.retained_validation_failure(sha))
         run(['git','worktree','add','--detach',str(validation),m['baseCommit']],self.checkout)
         save(self.state/'isolated-preparation.json',{'release':sha,'sandboxCommit':preserved,'checkoutCommit':m['baseCommit'],'worktree':str(validation)})
         for name in ('node_modules','.tgcloud'):
