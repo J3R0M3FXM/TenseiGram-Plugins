@@ -389,7 +389,9 @@ class Agent:
               'lines':re.findall(r'test-worker\.mjs:(\d+):\d+',error),
               'actual':re.findall(r'actual:\s*(\d+)',error),
               'expected':re.findall(r'expected:\s*(\d+)',error),
-              'errorTypes':re.findall(r'\b(AssertionError|TypeError|ReferenceError|SyntaxError)\b',error)}
+              'errorTypes':re.findall(r'\b(AssertionError|TypeError|ReferenceError|SyntaxError)\b',error),
+              'codes':re.findall(r'\b(?:ERR_[A-Z_]+|EACCES|ENOENT|ENOMEM)\b',error),
+              'diagnostic':push_diagnostics(probe.stdout+b'\n'+probe.stderr),'stderrBytes':len(probe.stderr),'stdoutBytes':len(probe.stdout)}
         result=run(['gh','variable','set','PRIME_TERMUX_SOURCE_RESPONSE','--repo',REPO,'--body',json.dumps(report)],check=False)
         if result.returncode:raise Blocked('Could not report scoped source review')
         save(receipt,report)
