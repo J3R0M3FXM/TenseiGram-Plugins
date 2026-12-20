@@ -111,6 +111,51 @@ public class MessagingDesignTest {
   }
 
   @Test
+  public void enterReplacingSelectedTextContinuesListsAndRenumbersFollowingItems() {
+    try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("composer", false, 1f)) {
+      scenario.onActivity(
+          a -> {
+            a.editor.setText("7. CustomTail");
+            a.editor.setSelection(9, 13);
+            a.editor.getText().replace(9, 13, "\n");
+            assertEquals("7. Custom\n8. ", a.editor.getText().toString());
+            assertEquals(a.editor.length(), a.editor.getSelectionStart());
+            a.editor.setText("1. FirstTail\n2. Second");
+            a.editor.setSelection(8, 12);
+            a.editor.getText().replace(8, 12, "\n");
+            assertEquals("1. First\n2. \n3. Second", a.editor.getText().toString());
+            a.editor.setText("• ItemTail");
+            a.editor.setSelection(6, 10);
+            a.editor.getText().replace(6, 10, "\n");
+            assertEquals("• Item\n• ", a.editor.getText().toString());
+          });
+    }
+  }
+
+  @Test
+  public void removingAtAdjacentLinkBoundaryPreservesThePreviousLink() {
+    try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("composer", false, 1f)) {
+      scenario.onActivity(
+          a -> {
+            a.editor.setText("FirstSecond");
+            android.text.Editable text = a.editor.getText();
+            android.text.style.URLSpan first = new android.text.style.URLSpan("https://example.com/first");
+            android.text.style.URLSpan second = new android.text.style.URLSpan("https://example.com/second");
+            text.setSpan(first, 0, 5, 33);
+            text.setSpan(second, 5, 11, 33);
+            a.editor.setSelection(5);
+            assertEquals(1, org.telegram.ui.Components.composer.ComposerTextTools.removeLinks(a.editor));
+            assertEquals(0, text.getSpanStart(first));
+            assertEquals(-1, text.getSpanStart(second));
+            assertEquals("FirstSecond", text.toString());
+            a.editor.setSelection(5);
+            assertEquals(1, org.telegram.ui.Components.composer.ComposerTextTools.removeLinks(a.editor));
+            assertEquals(-1, text.getSpanStart(first));
+          });
+    }
+  }
+
+  @Test
   public void removeLinkPreservesWordsOtherLinksAndRichText() {
     try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("composer", false, 1f)) {
       scenario.onActivity(
