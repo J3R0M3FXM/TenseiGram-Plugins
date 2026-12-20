@@ -35,6 +35,19 @@ def run(args,cwd=None,check=True):
     if check and p.returncode:
         checks=re.findall(r'scripts/(test-[a-zA-Z0-9_-]+\.mjs)',p.stderr.decode(errors='replace'))
         detail=(' Regression: '+checks[-1]+'.') if checks else ''
+        if args==['npm','run','validate:miniapp'] and cwd:
+            gate=Path(cwd)/'scripts/validate-miniapp.mjs'
+            if gate.is_file():
+                # Export only labels present literally in the approved gate source.
+                # Never include arbitrary child stderr, customer data or credentials.
+                labels=set(re.findall(r"'([^'\\\n]*)'",gate.read_text()))
+                failures=re.findall(r'(?m)^Error: (.+) failed\s*$',p.stderr.decode(errors='replace'))
+                selected=next((label for label in reversed(failures) if label in labels),None)
+                if selected:detail+=' Validation check: '+selected[:180]+'.'
+                else:
+                    passed=re.findall(r'(?m)^PASS: (.+)$',p.stdout.decode(errors='replace'))
+                    selected=next((label for label in reversed(passed) if label in labels),None)
+                    if selected:detail+=' Last completed validation check: '+selected[:180]+'.'
         if args[:2]==['gh','api']:
             target=next((str(part).split('?')[0] for part in args if str(part).startswith('repos/')),'GitHub endpoint')
             # Endpoint and HTTP code identify the failing operation without logging
