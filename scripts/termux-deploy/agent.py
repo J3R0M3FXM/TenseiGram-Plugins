@@ -309,6 +309,10 @@ class Agent:
           'tgcloud/endpoints/getPublicOrderQueue.js','tgcloud/endpoints/getMyOrderQueuePosition.js',
           'scripts/test-pos-invoice-delivery.mjs','scripts/test-checkout-idempotency.mjs',
           'scripts/test-shopfront-queue.mjs','scripts/test-pos-invoice-image.mjs','scripts/test-orders-pending-payments.mjs',
+          'app/admin/admin-portrait.css','app/appearance.css','app/globals.css','app/layout.tsx',
+          'app/components/admin/telegram-serverless-system-panel.tsx','lib/appearance.ts',
+          'scripts/test-admin-portrait.mjs','scripts/test-admin-workspace.mjs',
+          'scripts/test-appearance-native.mjs','scripts/test-appearance.mjs',
           'app/components/admin/pos-invoice-dialog.tsx','app/components/admin/telegram-serverless-orders-panel.tsx',
 
         }
