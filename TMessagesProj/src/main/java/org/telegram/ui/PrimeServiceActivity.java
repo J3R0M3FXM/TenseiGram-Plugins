@@ -176,6 +176,13 @@ public class PrimeServiceActivity extends BaseFragment {
 
             @Override
             protected boolean onTrustedAppEvent(String type, String data) {
+              if ("onegram_print_slip".equals(type)) {
+                AndroidUtilities.runOnUIThread(() -> {
+                  if (MODE_ADMIN.equals(mode) && ownsSession() && visibleHost() == active && active != null)
+                    PrimeSlipPrinter.show(sessionActivity, data);
+                });
+                return true;
+              }
               if ("onegram_resolve_user".equals(type)) {
                 resolvePosRecipient(data);
                 return true;
