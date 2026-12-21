@@ -447,3 +447,36 @@ class MediaValidationDependencyTest(unittest.TestCase):
             for name in ('package.json','package-lock.json'):(media/name).write_text('{}')
             with patch.object(a,'run') as run:agent.validation_dependencies(root)
             run.assert_called_once_with(['npm','ci','--ignore-scripts','--no-audit','--no-fund'],media)
+
+class IndependentCloneReleaseTest(unittest.TestCase):
+    def test_independent_clones_keep_their_history_and_promote_only_validated_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,payload,sha,m=TermuxDeployTest().fixture(tmp);original=a.run
+            original(['git','worktree','remove',str(agent.checkout)],agent.sandbox)
+            original(['git','clone',str(agent.sandbox),str(agent.checkout)])
+            for key,value in [('user.name','Fixture'),('user.email','fixture@example.test')]:original(['git','config',key,value],agent.checkout)
+            self.assertNotEqual(a.common(agent.sandbox),a.common(agent.checkout))
+            m.update(isolatedValidation=True,preservedSandboxCommit=a.head(agent.sandbox))
+            base=m['baseCommit']
+            def fake(args,cwd=None,check=True):
+                if args==['npm','run','validate:miniapp']:
+                    import shutil;shutil.copytree(payload/'dist',Path(cwd)/'dist')
+                    return subprocess.CompletedProcess(args,0,b'',b'')
+                return original(args,cwd,check)
+            with patch.object(a,'run',side_effect=fake),patch.object(agent,'ensure_app'),patch.object(agent,'status'),patch.object(agent,'pending_deploy') as deploy:
+                agent.isolated_release(payload,sha,m)
+            deploy.assert_called_once()
+            for root in (agent.sandbox,agent.checkout):
+                self.assertEqual((root/'app/view.ts').read_text(),'new');self.assertTrue(a.clean(root))
+                self.assertEqual(original(['git','merge-base','--is-ancestor',base,'HEAD'],root,check=False).returncode,0)
+            self.assertEqual(a.regular_tree(agent.checkout/'dist'),m['assets'])
+    def test_paused_release_checks_app_access_without_downloading_or_applying_payload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent,payload,sha,m=TermuxDeployTest().fixture(tmp)
+            request={'version':1,'repository':a.BACKEND_REPO,'commit':sha,'paused':True}
+            response=subprocess.CompletedProcess([],0,json.dumps({'value':json.dumps(request)}).encode(),b'')
+            before=[a.head(agent.sandbox),a.head(agent.checkout)]
+            with patch.object(a,'run',return_value=response) as run,patch.object(agent,'ensure_app') as check,patch.object(agent,'status') as status,patch.object(agent,'isolated_release') as deploy:
+                self.assertTrue(agent.private_release())
+            run.assert_called_once();check.assert_called_once();deploy.assert_not_called();self.assertEqual(status.call_args.args[0],'release_paused')
+            self.assertEqual([a.head(agent.sandbox),a.head(agent.checkout)],before)
