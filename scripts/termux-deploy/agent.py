@@ -441,6 +441,11 @@ class Agent:
         if 'value' not in envelope:return False
         request=json.loads(envelope['value'])
         if request.get('version')!=1 or request.get('repository')!=BACKEND_REPO or not re.fullmatch('[a-f0-9]{40}',request.get('commit','')):raise Blocked('Invalid private release request')
+        if request.get('paused') is True:
+            # Verify existing app access without downloading or applying an obsolete release.
+            self.ensure_app()
+            self.status('release_paused',release=request['commit'],reason='Queued release paused for review against the current project baseline')
+            return True
         privacy=json.loads(run(['gh','api',f'repos/{BACKEND_REPO}']).stdout)
         if privacy.get('private') is not True:raise Blocked('Backend release repository must be private')
         sha=request['commit'];done=self.state/'completed.json'
@@ -496,7 +501,8 @@ class Agent:
         # candidate in a separate local worktree; never merge unrelated Sandbox work.
         preserved=m.get('preservedSandboxCommit','')
         if m.get('isolatedValidation') is not True or not re.fullmatch('[a-f0-9]{40}',preserved):raise Blocked('Private release requires an explicit preserved Sandbox baseline')
-        if common(self.sandbox)!=common(self.checkout):raise Blocked('Worktrees must share the local Git repository')
+        # Validation belongs to Checkout's repository; Sandbox receives only the
+        # exact validated source paths, so independent clones are supported.
         if head(self.sandbox)!=preserved or head(self.checkout)!=m['baseCommit'] or not clean(self.sandbox) or not clean(self.checkout):raise Blocked('Private release baseline changed; preserving local work')
         for root in (self.sandbox,self.checkout):
             for name,item in m['sources'].items():
