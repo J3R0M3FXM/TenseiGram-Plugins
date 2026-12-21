@@ -1,0 +1,54 @@
+name: Invoice and Bluetooth Slip Review
+on:
+  pull_request:
+    branches: [main-plugins]
+    paths:
+      - 'TMessagesProj/src/main/java/org/telegram/ui/PrimeSlip*.java'
+      - 'prime-ui/**'
+      - 'tests/test_slip_print_job.py'
+      - 'ui-tests/android/**'
+      - '.github/workflows/invoice-bluetooth-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: invoice-bluetooth-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  prime-assets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: prime-ui/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Source regressions
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
+      - name: Check invoice and slip rendering
+        working-directory: prime-ui
+        run: |
+          npm ci
+          npm run typecheck:miniapp
+          node scripts/test-pos-invoice-image.mjs
+          node scripts/test-orders-pending-payments.mjs
+          node scripts/test-delivery-slip.mjs
+          npm run build:miniapp
+      - name: Package the exact reviewed frontend
+        run: python3 scripts/package_prime_assets.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rebuilt-prime-assets
+          path: TMessagesProj/src/main/assets/prime-ui/
+          if-no-files-found: error
+          retention-days: 3
+  android-ui:
+    needs: prime-assets
+    uses: ./.github/workflows/prime-webview-check.yml
+    with:
+      rebuilt_assets: true
