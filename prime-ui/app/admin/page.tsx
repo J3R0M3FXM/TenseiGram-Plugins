@@ -1,4 +1,6 @@
 "use client";
+import TelegramSecretaryConfigurator from "@/app/components/admin/telegram-secretary-configurator";
+import OneGramBroadcast from "@/app/components/admin/onegram-broadcast";
 import ExpensesPanel from '@/app/components/admin/expenses-panel';
 import StoreStatusControl from '@/app/components/admin/store-status-control';
 import NativeRuntimeGate from '@/app/components/admin/native-runtime-gate';
@@ -6,7 +8,7 @@ import NativeRuntimeGate from '@/app/components/admin/native-runtime-gate';
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { matchesAdminOrderFilter } from "@/lib/admin-order-filters";
-import { FolderOpen, Boxes, ChevronRight, CreditCard, Film, Layers, Package, Receipt, ShoppingBag, Sliders, Tag, Truck, User, Users, ClipboardList, Search } from "lucide-react";
+import { MessageSquare, FolderOpen, Boxes, ChevronRight, CreditCard, Film, Layers, Package, Receipt, ShoppingBag, Sliders, Tag, Truck, User, Users, ClipboardList, Search } from "lucide-react";
 import AssetLibraryPanel from "@/app/components/admin/asset-library-panel";
 import TelegramServerlessCatalogPanel from "@/app/components/admin/telegram-serverless-catalog-panel";
 import TelegramServerlessCustomersPanel from "@/app/components/admin/telegram-serverless-customers-panel";
@@ -29,10 +31,11 @@ import { clearNativeAdminSession, readNativeAdminSession, resumeNativeAdminLogin
 import { Capacitor } from "@capacitor/core";
 import { initializeAdminPushNotifications } from "@/lib/admin-push-notifications";
 
-type ModuleId = "expenses" | "assets" | "orders" | "pos" | "customers" | "visitors" | "inventory" | "products" | "warehouse" | "couriers" | "payments" | "charges" | "promos" | "media" | "system" | "support";
+type ModuleId = "expenses" | "assets" | "orders" | "pos" | "customers" | "visitors" | "inventory" | "products" | "warehouse" | "couriers" | "payments" | "charges" | "promos" | "media" | "broadcast" | "system" | "support";
 type Screen = { module: ModuleId; orderId?: string; filter?: string } | null;
 const modules: Array<{ id: ModuleId; name: string; icon: any; accent: string; description: string }> = [
   {id:"expenses",name:"Expenses",icon:Receipt,accent:"#bd2435",description:"Income, expenses and cash flow"},
+  {id:"broadcast",name:"Secretary",icon:MessageSquare,accent:"#0089b9",description:"Menus, replies, broadcasts and stories"},
   {id:"assets",name:"Assets",icon:FolderOpen,accent:"#0089b9",description:"Reusable images, videos and files"},
   {id:'support',name:'Support',icon:Users,accent:'#0089b9',description:'Customer Tickets and FAQs'},
   { id: "orders", name: "Orders", icon: ClipboardList, accent: "#ff8500", description: "Payment proofs and order flow" }, { id: "pos", name: "POS", icon: ShoppingBag, accent: "#07964d", description: "Store and delivery sales" }, { id: "customers", name: "Customers", icon: Users, accent: "#3159c9", description: "Accounts, credits and tiers" }, { id: "visitors", name: "Visitors", icon: User, accent: "#d28b08", description: "Enrolled app visitors" }, { id: "inventory", name: "Inventory", icon: Boxes, accent: "#7048df", description: "Stock and reservations" }, { id: "products", name: "Products", icon: Package, accent: "#00868e", description: "Live product catalog" }, { id: "warehouse", name: "Warehouse", icon: Layers, accent: "#ff8500", description: "Warehouse configuration" }, { id: "couriers", name: "Couriers", icon: Truck, accent: "#f14b37", description: "Delivery options and rates" }, { id: "payments", name: "Payments", icon: CreditCard, accent: "#0089b9", description: "Methods and receipts" }, { id: "charges", name: "Charges", icon: Receipt, accent: "#526787", description: "Fee and discount rules" }, { id: "promos", name: "Promos", icon: Tag, accent: "#008db6", description: "Vouchers and rules" }, { id: "media", name: "Media", icon: Film, accent: "#008e48", description: "Customer video gallery" }, { id: "system", name: "System", icon: Sliders, accent: "#0064ff", description: "Diagnostics and settings" },
@@ -98,7 +101,7 @@ export default function AdminPage() {
   useEffect(() => { if (authorized && pathOrder) setScreen({ module: "orders", orderId: pathOrder }); }, [authorized, pathOrder]);
   if (checking) return <SplashScreen title="ADMIN ACCESS" subtitle="VERIFYING TELEGRAM ADMIN SESSION..." progress={bootProgress} />; if (!authorized && connectionFailed) return <SessionConnectionError onRetry={() => { setChecking(true); setAuthAttempt(attempt => attempt + 1); }} />; if (!authorized) return <AdminGate onNativeLogin={Capacitor.isNativePlatform() ? () => { void startNativeAdminLogin("https://auth.codespacelabs.online").then(() => setAuthAttempt(attempt => attempt + 1)).catch(() => undefined); } : undefined} />;
   const back = () => setScreen(null); const open = (id: ModuleId) => { if (id === "warehouse" || id === "couriers") setLogisticsSection(id === "warehouse" ? "warehouse" : "courier"); setScreen({ module: id }); };
-  const withAdminShell = (content: ReactNode) => <NativeRuntimeGate onReady={setRuntimeReady}><div className="prime-admin-app" data-admin-layout="clean"><header className="prime-admin-global-header"><PrimeIdentityHeader accessLabel="CORE ADMIN ACCESS" /><PrimeOrderQueue queue={publicOrderQueue} /></header>{content}</div></NativeRuntimeGate>;
+  const withAdminShell = (content: ReactNode) => <NativeRuntimeGate onReady={setRuntimeReady}><div className="prime-admin-app" data-admin-layout="clean"><header className="prime-admin-global-header"><PrimeIdentityHeader accessLabel="CORE ADMIN ACCESS" /><PrimeOrderQueue queue={publicOrderQueue} /></header><OneGramBroadcast/>{content}</div></NativeRuntimeGate>;
   if (screen?.module === "expenses") return withAdminShell(<ExpensesPanel onBack={back} />);
   if (screen?.module === "orders") return withAdminShell(<TelegramServerlessOrdersPanel initialOrderId={screen.orderId || null} initialFilter={screen.filter || "all"} onBack={back} />);
   if (screen?.module === "products") return withAdminShell(<TelegramServerlessCatalogPanel inventoryMode={false} onBack={back} />);
@@ -110,6 +113,7 @@ export default function AdminPage() {
   if (screen?.module === "charges" || screen?.module === "promos") return withAdminShell(<TelegramServerlessRulesPanel mode={screen.module} onBack={back} />);
   if (screen?.module === "assets") return withAdminShell(<AssetLibraryPanel onBack={back} />);
   if (screen?.module === "media") return withAdminShell(<TelegramServerlessMediaPanel onBack={back} />);
+  if (screen?.module === "broadcast") return withAdminShell(<TelegramSecretaryConfigurator serverless onBack={back} />);
   if (screen?.module === "system") return withAdminShell(<TelegramServerlessSystemPanel onBack={back} />);
   if (screen?.module === 'support') return withAdminShell(<div className="serverless-admin-panel"><SupportTickets admin onBack={back}/></div>);
   if (screen?.module === "pos") return withAdminShell(<TelegramServerlessPosPanel onBack={back} />);
@@ -120,7 +124,7 @@ export default function AdminPage() {
   const moduleGroups: Array<{ title: string; ids: ModuleId[] }> = [
     { title: "Commerce", ids: ["orders", "pos", "products", "inventory"] },
     { title: "Fulfillment", ids: ["warehouse", "couriers"] },
-    { title: "Customers & Content", ids: ["customers", "visitors", "assets", "media", "support"] },
+    { title: "Customers & Content", ids: ["customers", "visitors", "assets", "media", "broadcast", "support"] },
     { title: "Rules & System", ids: ["expenses", "payments", "charges", "promos", "system"] },
   ];
   const searchTerms: Record<ModuleId, string> = {
@@ -129,7 +133,7 @@ export default function AdminPage() {
     couriers: "delivery pricing distance rate bands", customers: "account points credit tiers device fingerprints",
     visitors: "enrollment identity device", payments: "methods bank wallet qr payment links sms bridge",
     expenses: "expense income cash flow receipt categories ledger export", charges: "fees schedule", promos: "voucher discounts eligibility rewards", assets: "upload image video files",
-    media: "gallery categories takedown",
+    media: "gallery categories takedown", broadcast: "group channel inline buttons menus automation scheduler",
     support: "tickets faq replies attachments", system: "diagnostics api tomtom ocr iplocate",
   };
   const query = moduleSearch.trim().toLowerCase();

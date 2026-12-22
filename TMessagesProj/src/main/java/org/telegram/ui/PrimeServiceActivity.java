@@ -176,6 +176,13 @@ public class PrimeServiceActivity extends BaseFragment {
 
             @Override
             protected boolean onTrustedAppEvent(String type, String data) {
+              if ("onegram_composer_ready".equals(type)) {
+                AndroidUtilities.runOnUIThread(() -> {
+                  composerReady = true;
+                  deliverBroadcastDraft();
+                });
+                return true;
+              }
               if ("onegram_print_slip".equals(type)) {
                 AndroidUtilities.runOnUIThread(() -> {
                   if (MODE_ADMIN.equals(mode) && ownsSession() && visibleHost() == active && active != null)
@@ -257,6 +264,7 @@ public class PrimeServiceActivity extends BaseFragment {
       if (controller.failedSession)
         status.setText("PRIME connection needs attention. Tap to reconnect.");
       controller.updateNavigationForSplash();
+      controller.deliverBroadcastDraft();
     } else connect();
     return root;
   }
@@ -313,6 +321,27 @@ public class PrimeServiceActivity extends BaseFragment {
             : 0;
     web.setLayoutParams(params);
     if (status != null) status.setLayoutParams(new FrameLayout.LayoutParams(params));
+  }
+
+  // Deliver drafts only to a ready, authenticated admin surface on the same account.
+  private boolean composerReady;
+
+  private void deliverBroadcastDraft() {
+    PrimeServiceActivity host = visibleHost();
+    if (!composerReady || !MODE_ADMIN.equals(mode) || !ownsSession() || host == null
+        || host != active || web == null || host.getArguments() == null) return;
+    Bundle args = host.getArguments();
+    if (!args.containsKey("broadcastTarget")) return;
+    try {
+      JSONObject draft = new JSONObject();
+      draft.put("target", args.getString("broadcastTarget"));
+      draft.put("message", args.getString("broadcastText"));
+      web.notifyEvent("onegram_broadcast_draft", draft);
+      args.remove("broadcastTarget");
+      args.remove("broadcastText");
+    } catch (org.json.JSONException error) {
+      org.telegram.messenger.FileLog.e(error);
+    }
   }
 
   private void resolvePosRecipient(String data) {
@@ -381,6 +410,7 @@ public class PrimeServiceActivity extends BaseFragment {
     }
     if (!ownsSession() || web == null) return;
     failedSession = false;
+    composerReady = false;
     splashVisible = true;
     updateNavigationForSplash();
     final int attempt = ++generation;

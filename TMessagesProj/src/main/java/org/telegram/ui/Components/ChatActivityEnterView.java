@@ -5071,6 +5071,27 @@ public class ChatActivityEnterView extends FrameLayout implements
         final boolean self = parentFragment != null && UserObject.isUserSelf(parentFragment.getCurrentUser());
         boolean scheduleButtonValue = parentFragment != null && parentFragment.canScheduleMessage();
         boolean sendWithoutSoundButtonValue = !(self || slowModeTimer > 0 && !isInScheduleMode());
+        final TLRPC.Chat destination = parentFragment == null ? null : parentFragment.getCurrentChat();
+        if (destination != null && dialog_id == -destination.id && !ChatObject.isMonoForum(destination)
+                && containsSendMessage && audioToSend == null && !isEditingMessage()
+                && replyingMessageObject == null && getThreadMessage() == null
+                && messageEditText != null && !TextUtils.isEmpty(messageEditText.getText())) {
+            options.add(R.drawable.msg_link, "Inline buttons via PRIME bot", () -> {
+                if (messageSendPreview != null) {
+                    messageSendPreview.dismiss(false);
+                    messageSendPreview = null;
+                }
+                // The Bot API offsets channel and supergroup IDs by one trillion.
+                long target = ChatObject.isChannel(destination) ? -1000000000000L - destination.id : -destination.id;
+                android.os.Bundle args = new android.os.Bundle();
+                args.putString(org.telegram.ui.PrimeServiceActivity.ARG_MODE, org.telegram.ui.PrimeServiceActivity.MODE_ADMIN);
+                args.putString("broadcastTarget", Long.toString(target));
+                args.putString("broadcastText", messageEditText.getText().toString());
+                org.telegram.ui.PrimeServiceActivity service = new org.telegram.ui.PrimeServiceActivity(args);
+                service.setCurrentAccount(currentAccount);
+                parentFragment.presentFragment(service);
+            });
+        }
         if (scheduleButtonValue) {
             options.add(R.drawable.msg_calendar2, getString(self ? R.string.SetReminder : R.string.ScheduleMessage), () -> {
                 AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), new AlertsCreator.ScheduleDatePickerDelegate() {

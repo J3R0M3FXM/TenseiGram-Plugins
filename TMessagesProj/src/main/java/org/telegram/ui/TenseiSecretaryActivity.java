@@ -46,7 +46,8 @@ public class TenseiSecretaryActivity extends BaseFragment {
     private LinearLayout previewCard;
     private boolean previewReady;
     private static final int REQUEST_SECRETARY_MEDIA = 7421;
-    private TextView mediaSelectionStatus;
+    private TextView mediaSelectionStatus, chooseMedia;
+    private String selectedMediaKind;
     private LinearLayout draftTree;
     private JSONArray draftMenus = new JSONArray();
     private final ArrayList<ButtonFields> buttons = new ArrayList<>();
@@ -90,6 +91,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
     @Override
     public View createView(Context context) {
         buttons.clear();
+        selectedMediaKind = TenseiConfig.secretaryContentType;
         previewReady = false;
         final int text = textColor();
         final int muted = mutedColor();
@@ -156,7 +158,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
         mediaPath = addInput(context, contentFields, TenseiConfig.secretaryMediaPath, "Media File", "Choose a photo or video from this device", false, text);
         mediaPath.setFocusable(false);
         mediaPath.setClickable(false);
-        TextView chooseMedia = action(context, "Choose Photo / Video", 0xffffffff, accent, 14, true);
+        chooseMedia = action(context, "Choose Photo / Video", 0xffffffff, accent, 14, true);
         chooseMedia.setOnClickListener(v -> openSecretaryMediaPicker());
         contentFields.addView(chooseMedia, LayoutHelper.createLinear(-1, 44, 0, 0, 0, 8));
         mediaSelectionStatus = bodyText(context,
@@ -314,6 +316,8 @@ public class TenseiSecretaryActivity extends BaseFragment {
                 int count;
                 while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
             }
+            selectedMediaKind = contentTypeValue();
+            mediaSelectionStatus.setTextColor(mutedColor());
             mediaPath.setText(target.getAbsolutePath());
             if (mediaSelectionStatus != null) mediaSelectionStatus.setText("Selected: " + target.getName());
             refreshPreview();
@@ -330,7 +334,13 @@ public class TenseiSecretaryActivity extends BaseFragment {
         if (selected != null && selected.getTag() != null) kind = String.valueOf(selected.getTag());
         boolean media = "photo".equals(kind) || "video".equals(kind);
         setInputVisible(message, !media);
-        setInputVisible(mediaPath, media);
+        setInputVisible(mediaPath, false);
+        chooseMedia.setVisibility(media ? View.VISIBLE : View.GONE);
+        chooseMedia.setText("photo".equals(kind) ? "Choose Photo" : "Choose Video");
+        mediaSelectionStatus.setVisibility(media ? View.VISIBLE : View.GONE);
+        mediaSelectionStatus.setTextColor(muted);
+        mediaSelectionStatus.setText(kind.equals(selectedMediaKind) && mediaPath.length() > 0
+                ? new File(mediaPath.getText().toString()).getName() : "No " + kind + " selected");
         setInputVisible(caption, media);
         contentHint.setText(media ? ("photo".equals(kind) ? "Choose a photo file from your device. Telegram sends it as an actual photo attachment." : "Choose a video file from your device. Telegram sends it as an actual video attachment.") : "Send a text message.");
         contentHint.setTextColor(muted);
@@ -367,7 +377,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
                 loaded = true;
             }
         }
-        if (!loaded) addButton(context, "", "", text, muted);
+
     }
 
     private void addButton(Context context, String textValue, String urlValue, int textColor, int mutedColor) {
@@ -380,17 +390,13 @@ public class TenseiSecretaryActivity extends BaseFragment {
         header.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView remove = bodyText(context, "Remove", dangerColor(), 13);
         remove.setGravity(Gravity.CENTER);
+        remove.setMinHeight(AndroidUtilities.dp(44));
         remove.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(5), 0, AndroidUtilities.dp(5));
         header.addView(remove, LayoutHelper.createLinear(-2, -2));
         card.addView(header, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 5));
         fields.text = addInput(context, card, textValue, "Button Label", "Label", false, textColor);
         fields.url = addInput(context, card, urlValue, "Button URL", "https:// or tg:// link", false, textColor);
         remove.setOnClickListener(v -> {
-            if (buttons.size() == 1) {
-                fields.text.setText("");
-                fields.url.setText("");
-                return;
-            }
             buttons.remove(fields);
             buttonList.removeView(card);
             relabelButtons();
@@ -528,7 +534,7 @@ public class TenseiSecretaryActivity extends BaseFragment {
         String kind = selected == null ? "text" : String.valueOf(selected.getTag());
         boolean media = !"text".equals(kind);
         if (media) {
-            TextView placeholder = action(context, ("photo".equals(kind) ? "Photo" : "Video") + " preview placeholder", mutedColor(), fieldColor(), 13, false);
+            TextView placeholder = action(context, mediaSelectionStatus.getText().toString(), mutedColor(), fieldColor(), 13, false);
             previewCard.addView(placeholder, LayoutHelper.createLinear(-1, 72, 0, 0, 0, 6));
         }
         String value = (media ? caption : message).getText().toString();
@@ -557,6 +563,34 @@ public class TenseiSecretaryActivity extends BaseFragment {
         int checked = contentType.getCheckedRadioButtonId();
         View selected = checked == -1 ? null : contentType.findViewById(checked);
         if (selected != null && selected.getTag() != null) kind = String.valueOf(selected.getTag());
+        if ("text".equals(kind) && message.getText().toString().trim().isEmpty() && TenseiConfig.secretaryEnabled) {
+            message.setError("Enter a welcome message");
+            message.requestFocus();
+            return;
+        }
+        if (!"text".equals(kind) && (!kind.equals(selectedMediaKind) || !new File(mediaPath.getText().toString()).isFile())) {
+            mediaSelectionStatus.setText("Choose a " + kind + " before saving.");
+            mediaSelectionStatus.setTextColor(dangerColor());
+            chooseMedia.requestRectangleOnScreen(new android.graphics.Rect(0, 0, chooseMedia.getWidth(), chooseMedia.getHeight()));
+            return;
+        }
+        for (ButtonFields fields : buttons) {
+            String label = fields.text.getText().toString().trim();
+            String link = fields.url.getText().toString().trim();
+            if (label.isEmpty() && link.isEmpty()) continue;
+            if (label.isEmpty() || label.length() > 64) {
+                fields.text.setError("Use a label of 1–64 characters");
+                fields.text.requestFocus();
+                return;
+            }
+            android.net.Uri uri = android.net.Uri.parse(link);
+            if (!("https".equals(uri.getScheme()) || "http".equals(uri.getScheme()) || "tg".equals(uri.getScheme()))
+                    || android.text.TextUtils.isEmpty(uri.getHost()) || uri.getUserInfo() != null || link.contains(" ")) {
+                fields.url.setError("Enter a valid web or Telegram link");
+                fields.url.requestFocus();
+                return;
+            }
+        }
         TenseiConfig.secretaryContentType = kind;
         TenseiConfig.secretaryMessage = message.getText().toString().trim();
         TenseiConfig.secretaryMediaPath = mediaPath.getText().toString().trim();
