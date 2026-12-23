@@ -291,6 +291,22 @@ public class MessagingDesignTest {
   }
 
   @Test
+  public void tallComposerDoesNotStretchEmptyCaption() {
+    try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("composer", false, 1f)) {
+      InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+      scenario.onActivity(a -> {
+        int width = View.MeasureSpec.makeMeasureSpec(a.composer.getWidth(), View.MeasureSpec.EXACTLY);
+        int height = View.MeasureSpec.makeMeasureSpec(
+            org.telegram.ui.Components.composer.MessagingUi.dp(a, 1000), View.MeasureSpec.EXACTLY);
+        a.composer.measure(width, height);
+        int max = a.editor.getLineHeight() * 4 + a.editor.getPaddingTop() + a.editor.getPaddingBottom();
+        assertTrue(a.editor.getMeasuredHeight() > 0);
+        assertTrue(a.editor.getMeasuredHeight() <= max);
+      });
+    }
+  }
+
+  @Test
   public void largerTextKeepsAllDestinationsReachableAndPostVisible() {
     try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("composer", true, 1.4f)) {
       InstrumentationRegistry.getInstrumentation().waitForIdleSync();
@@ -301,6 +317,16 @@ public class MessagingDesignTest {
             assertTrue(a.composer.destinations.get(2).getRight() <= a.composer.getWidth());
             assertTrue(
                 a.composer.post.getHeight() >= 40 * a.getResources().getDisplayMetrics().density);
+            for (android.widget.TextView button : new android.widget.TextView[] {
+                a.composer.post, a.composer.schedule, a.composer.save}) {
+              android.text.Layout layout = button.getLayout();
+              assertNotNull(layout);
+              assertTrue(layout.getLineCount() > 0);
+              for (int line = 0; line < layout.getLineCount(); line++) {
+                assertEquals(0, layout.getEllipsisCount(line));
+              }
+              assertTrue(layout.getHeight() <= button.getHeight() - button.getPaddingTop() - button.getPaddingBottom());
+            }
             screenshot(a, "composer-large-text");
           });
     }

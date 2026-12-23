@@ -54,11 +54,11 @@ public final class ComposerSurface extends FrameLayout {
     content.setOrientation(1);
     content.setGravity(Gravity.TOP);
     content.setPadding(dp(c, 12), dp(c, 12), dp(c, 12), dp(c, 12));
-    scroll.addView(content, new ScrollView.LayoutParams(-1, -1));
+    scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
     editor = new LinearLayout(c);
     editor.setOrientation(1);
     editor.setPadding(dp(c, 10), dp(c, 10), dp(c, 10), 0);
-    content.addView(editor, new LinearLayout.LayoutParams(-1, 0, 1));
+    content.addView(editor, new LinearLayout.LayoutParams(-1, -2));
     mediaFrame = new FrameLayout(c);
     editor.addView(mediaFrame, new LinearLayout.LayoutParams(-1, dp(c, 104)));
     mediaFrame.setClipToOutline(true);
@@ -84,7 +84,7 @@ public final class ComposerSurface extends FrameLayout {
     mediaCopy.addView(mediaSubtitle);
     caption.setPadding(dp(c, 4), dp(c, 12), dp(c, 4), dp(c, 8));
     caption.setBackground(null);
-    editor.addView(caption, new LinearLayout.LayoutParams(-1, 0, 1));
+    editor.addView(caption, new LinearLayout.LayoutParams(-1, -2));
     toolbar = new LinearLayout(c);
     toolbar.setGravity(Gravity.CENTER_VERTICAL);
     editor.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(c, 44)));
@@ -117,14 +117,14 @@ public final class ComposerSurface extends FrameLayout {
     labelParams.topMargin = dp(c, 4);
     content.addView(crossLabel, labelParams);
     LinearLayout targetRow = new LinearLayout(c);
-    content.addView(
-        targetRow,
-        new LinearLayout.LayoutParams(
-            -1, dp(c, Math.max(76, 28 + 44 * c.getResources().getConfiguration().fontScale))));
+    targetRow.setBaselineAligned(false);
+    content.addView(targetRow, new LinearLayout.LayoutParams(-1, -2));
     String[] names = {"Chats", "Groups", "Channels"}, glyphs = {"chat", "groups", "channel"};
     for (int i = 0; i < 3; i++) {
       final int kind = i;
       Destination d = new Destination(c, names[i], glyphs[i]);
+      d.setMinimumHeight(dp(c, 76));
+      d.setPadding(0, dp(c, 5), 0, dp(c, 5));
       destinations.add(d);
       LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1);
       if (i > 0) p.leftMargin = dp(c, 8);
@@ -162,25 +162,32 @@ public final class ComposerSurface extends FrameLayout {
     dock.setOrientation(1);
     dock.setPadding(dp(c, 12), dp(c, 8), dp(c, 12), dp(c, 12));
     addView(dock, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-    LinearLayout actionsRow = new LinearLayout(c);
-    actionsRow.setGravity(Gravity.CENTER_VERTICAL);
-    actionsRow.setBaselineAligned(false);
-    dock.addView(actionsRow, new LinearLayout.LayoutParams(-1, -2));
     post = action(c, "Post Now", null, palette, true);
     schedule = action(c, "Schedule", null, palette, false);
     save = action(c, "Save Draft", null, palette, false);
+    // Keep one row when the labels fit. At large font scales give the primary
+    // action its own row and let the secondary labels use the remaining width.
     TextView[] buttons = {post, schedule, save};
-    for (int i = 0; i < buttons.length; i++) {
-      TextView button = buttons[i];
+    int widest = 0;
+    for (TextView button : buttons) {
       button.setTextSize(14);
-      button.setSingleLine();
-      button.setEllipsize(android.text.TextUtils.TruncateAt.END);
       button.setPadding(dp(c, 5), dp(c, 8), dp(c, 5), dp(c, 8));
-      LinearLayout.LayoutParams p =
-          new LinearLayout.LayoutParams(
-              0, dp(c, Math.max(48, 24 + 20 * c.getResources().getConfiguration().fontScale)), 1);
-      if (i > 0) p.leftMargin = dp(c, 8);
-      actionsRow.addView(button, p);
+      widest = Math.max(widest, (int) Math.ceil(button.getPaint().measureText(button.getText().toString()))
+          + button.getPaddingLeft() + button.getPaddingRight());
+    }
+    boolean stacked = 3 * widest + dp(c, 40) > dp(c, c.getResources().getConfiguration().screenWidthDp);
+    if (stacked) {
+      LinearLayout.LayoutParams primary = new LinearLayout.LayoutParams(-1, -2);
+      primary.bottomMargin = dp(c, 8);
+      dock.addView(post, primary);
+    }
+    LinearLayout actionsRow = new LinearLayout(c);
+    actionsRow.setBaselineAligned(false);
+    dock.addView(actionsRow, new LinearLayout.LayoutParams(-1, -2));
+    for (int i = stacked ? 1 : 0; i < buttons.length; i++) {
+      LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1);
+      if (actionsRow.getChildCount() > 0) p.leftMargin = dp(c, 8);
+      actionsRow.addView(buttons[i], p);
     }
     post.setOnClickListener(v -> actions.post());
     schedule.setOnClickListener(v -> actions.schedule());
