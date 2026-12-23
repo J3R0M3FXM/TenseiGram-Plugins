@@ -40,7 +40,7 @@ public final class ComposerTextTools implements TextWatcher {
   public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
 
   public void onTextChanged(CharSequence s, int start, int before, int count) {
-    if (!changing) newline = before == 0 && count == 1 && s.charAt(start) == '\n' ? start : -1;
+    if (!changing) newline = count == 1 && s.charAt(start) == '\n' ? start : -1;
   }
 
   public void afterTextChanged(Editable text) {
@@ -132,10 +132,17 @@ public final class ComposerTextTools implements TextWatcher {
     int start = Math.max(0, Math.min(editor.getSelectionStart(), editor.getSelectionEnd())),
         end = Math.max(start, Math.max(editor.getSelectionStart(), editor.getSelectionEnd()));
     ArrayList<URLSpan> result = new ArrayList<>();
+    ArrayList<URLSpan> ending = new ArrayList<>();
     for (URLSpan span : text.getSpans(start, end, URLSpan.class)) {
       int a = text.getSpanStart(span), b = text.getSpanEnd(span);
-      if (start == end ? a <= start && start <= b : a < end && b > start) result.add(span);
+      if (start == end) {
+        if (a <= start && start < b) result.add(span);
+        else if (a < start && start == b) ending.add(span);
+      } else if (a < end && b > start) result.add(span);
     }
+    // At a shared boundary prefer the link starting at the caret, while retaining
+    // link removal at the end of a linked word when no other link starts there.
+    if (start == end && result.isEmpty()) result.addAll(ending);
     return result.toArray(new URLSpan[0]);
   }
 
