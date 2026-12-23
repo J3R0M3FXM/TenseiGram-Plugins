@@ -67,7 +67,7 @@ public final class ComposerSurface extends FrameLayout {
     mediaFrame.setFocusable(true);
     mediaFrame.setOnClickListener(v -> actions.media());
     mediaPreview = new ImageView(c);
-    mediaPreview.setScaleType(ImageView.ScaleType.CENTER_CROP);
+    mediaPreview.setScaleType(ImageView.ScaleType.FIT_CENTER);
     mediaPreview.setVisibility(GONE);
     mediaFrame.addView(mediaPreview, new FrameLayout.LayoutParams(-1, -1));
     mediaCopy = new LinearLayout(c);
@@ -282,12 +282,9 @@ public final class ComposerSurface extends FrameLayout {
   public void setAttachmentPreview(android.graphics.Bitmap bitmap) {
     mediaPreview.setImageBitmap(bitmap);
     mediaPreview.setVisibility(bitmap == null ? GONE : VISIBLE);
-    mediaIcon.setVisibility(bitmap == null ? VISIBLE : GONE);
-    mediaCopy.setGravity(
-        bitmap == null ? Gravity.CENTER : Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-    mediaSubtitle.setVisibility(bitmap == null ? VISIBLE : GONE);
-    mediaTitle.setBackground(
-        bitmap == null ? null : shape(getContext(), wash(colors.surface, 235), 0, 8));
+    mediaCopy.setVisibility(bitmap == null ? VISIBLE : GONE);
+    mediaFrame.setContentDescription(bitmap == null
+        ? "Add or change photo or video" : mediaTitle.getText() + ". Tap to replace or remove");
   }
 
   public void setDestinationCount(int kind, int count) {

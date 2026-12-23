@@ -57,6 +57,34 @@ public class MessagingDesignTest {
   }
 
   @Test
+  public void firstStoryCopyKeepsPhotoForChatsAndX() throws IOException {
+    File root = new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getFilesDir(),
+        "composer-test");
+    org.telegram.ui.Components.ComposerDraftStore store =
+        new org.telegram.ui.Components.ComposerDraftStore(root);
+    String id = store.create(123);
+    try {
+      byte[] photo = {1, 2, 3, 4};
+      File source = store.copyMedia(id, 123, new ByteArrayInputStream(photo), false);
+      java.util.Properties record = store.read(id, 123);
+      record.setProperty("media", source.getAbsolutePath());
+      record.setProperty("story", "true");
+      record.setProperty("x", "true");
+      record.setProperty("targets1", "-11,-12,-13");
+      record.setProperty("targets2", "-14");
+      store.save(id, 123, record);
+      assertFalse(new File(source.getParentFile(), "story-source.jpg").exists());
+      File story = store.prepareStoryCopy(id, 123, false);
+      assertArrayEquals(photo, java.nio.file.Files.readAllBytes(story.toPath()));
+      assertTrue(story.delete());
+      assertArrayEquals(photo, java.nio.file.Files.readAllBytes(source.toPath()));
+      assertEquals("draft", store.read(id, 123).getProperty("state"));
+    } finally {
+      store.delete(id, 123);
+    }
+  }
+
+  @Test
   public void numberedListsContinueAndExitOnEmptyEnter() {
     try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("composer", false, 1f)) {
       scenario.onActivity(

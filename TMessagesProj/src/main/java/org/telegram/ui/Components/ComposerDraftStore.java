@@ -121,6 +121,43 @@ public final class ComposerDraftStore {
     return target;
   }
 
+  /** Immediate story uploads must never consume the media shared by Telegram chats and X. */
+  public synchronized File prepareStoryCopy(String id, long owner, boolean video) throws IOException {
+    Properties draft = read(id, owner);
+    if (!"draft".equals(draft.getProperty("state"))) throw new IOException("Draft was submitted");
+    File directory = dir(id);
+    String extension = video ? ".mp4" : ".jpg";
+    File source = new File(directory, "media" + extension);
+    long size = source.length();
+    if (!source.isFile() || size == 0 || !source.getAbsolutePath().equals(draft.getProperty("media")))
+      throw new IOException("Draft attachment unavailable. Choose the photo or video again.");
+
+    // Android can report zero usable bytes for a destination that does not exist yet.
+    long available = directory.getUsableSpace();
+    long required = size + 32L * 1024 * 1024;
+    if (available < required) {
+      long missingMiB = (required - available + 1048575L) / 1048576L;
+      throw new IOException("Free at least " + missingMiB
+          + " MiB to prepare My Story, then retry. Your draft is saved.");
+    }
+    File target = new File(directory, "story-source" + extension);
+    File temporary = File.createTempFile("story-", ".tmp", directory);
+    try {
+      try (InputStream in = new FileInputStream(source);
+          FileOutputStream out = new FileOutputStream(temporary)) {
+        byte[] buffer = new byte[65536];
+        int count;
+        while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+        out.getFD().sync();
+      }
+      if (temporary.length() != size || !temporary.renameTo(target))
+        throw new IOException("Could not save the story copy. Your draft is saved. Try again.");
+      return target;
+    } finally {
+      if (temporary.exists()) temporary.delete();
+    }
+  }
+
   public synchronized void delete(String id, long owner) throws IOException {
     Properties p = read(id, owner);
     if (!"draft".equals(p.getProperty("state")))

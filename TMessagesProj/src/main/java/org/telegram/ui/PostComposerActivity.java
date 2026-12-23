@@ -519,6 +519,7 @@ public class PostComposerActivity extends BaseFragment {
               AndroidUtilities.runOnUIThread(
                   () -> {
                     busy = false;
+                    status.setText("");
                     error(e);
                   });
             }
@@ -985,20 +986,7 @@ public class PostComposerActivity extends BaseFragment {
     Utilities.globalQueue.postRunnable(
         () -> {
           try {
-            File copy =
-                new File(
-                    story.file.getParentFile(),
-                    story.isVideo ? "story-source.mp4" : "story-source.jpg");
-            if (copy.getUsableSpace() < story.file.length() + 32L * 1024 * 1024)
-              throw new IOException("Not enough space to prepare the story copy");
-            try (InputStream in = new FileInputStream(story.file);
-                FileOutputStream out = new FileOutputStream(copy)) {
-              byte[] buffer = new byte[65536];
-              int n;
-              while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
-              out.getFD().sync();
-            }
-            story.file = copy;
+            story.file = store.prepareStoryCopy(draftId, owner, story.isVideo);
             AndroidUtilities.runOnUIThread(
                 () -> {
                   busy = false;
@@ -1012,6 +1000,7 @@ public class PostComposerActivity extends BaseFragment {
                   myStory.setEnabled(true);
                   xPost.setEnabled(true);
                   audience.setEnabled(true);
+                  status.setText("Story preparation failed. Nothing was queued. You can retry this draft.");
                   error(e);
                 });
           }

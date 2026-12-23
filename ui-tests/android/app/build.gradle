@@ -9,7 +9,7 @@ android {
 tasks.register('copyPrimeLoader', Copy) {
  from '../../../TMessagesProj/src/main/java/org/telegram/ui/PrimeAppAssets.java'
  from '../../../TMessagesProj/src/main/java/org/telegram/ui/ProprietaryFooterView.java'
- from('../../../TMessagesProj/src/main/java/org/telegram/ui/Components') { include 'AccountTilesView.java', 'LocalAccountTiles.java', 'XWebPolicy.java', 'XPostMediaBridge.java', 'RetainedServiceSessions.java'; into 'Components' }
+ from('../../../TMessagesProj/src/main/java/org/telegram/ui/Components') { include 'ComposerDraftStore.java', 'AccountTilesView.java', 'LocalAccountTiles.java', 'XWebPolicy.java', 'XPostMediaBridge.java', 'RetainedServiceSessions.java'; into 'Components' }
  from('../../../TMessagesProj/src/main/java/org/telegram/ui/Components/composer') { include 'MessagingUi.java', 'ComposerSurface.java', 'ContactListSurface.java', 'ComposerScheduleView.java', 'ComposerTextTools.java', 'PublicationHistorySurface.java'; into 'Components/composer' }
  into "$buildDir/generated/prime/org/telegram/ui"
 }
