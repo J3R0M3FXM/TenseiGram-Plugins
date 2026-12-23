@@ -176,6 +176,10 @@ public class PrimeServiceActivity extends BaseFragment {
 
             @Override
             protected boolean onTrustedAppEvent(String type, String data) {
+              if ("onegram_composer_done".equals(type)) {
+                AndroidUtilities.runOnUIThread(() -> finishComposer(data));
+                return true;
+              }
               if ("onegram_composer_ready".equals(type)) {
                 AndroidUtilities.runOnUIThread(() -> {
                   composerReady = true;
@@ -209,6 +213,20 @@ public class PrimeServiceActivity extends BaseFragment {
             @Override
             protected WebResourceResponse interceptAppAsset(
                 Uri uri, boolean mainFrame, String method) {
+              PrimeServiceActivity host = sessionHost;
+              if (host != null && host == active && MODE_ADMIN.equals(mode) && ownsSession()
+                  && !mainFrame && "GET".equals(method) && assets.sameOrigin(uri)) {
+                String nonce = host.composerNonce;
+                java.io.File file = host.composerMedia;
+                if (file != null && nonce != null && ("/__composer/" + nonce).equals(uri.getPath())) {
+                  try {
+                    String mime = file.getName().endsWith(".mp4") ? "video/mp4" : "image/jpeg";
+                    WebResourceResponse response = new WebResourceResponse(mime, null, new java.io.FileInputStream(file));
+                    response.setResponseHeaders(java.util.Collections.singletonMap("Cache-Control", "no-store"));
+                    return response;
+                  } catch (java.io.IOException ignored) { return null; }
+                }
+              }
               return assets.intercept(uri, mainFrame, method);
             }
           };
@@ -325,11 +343,47 @@ public class PrimeServiceActivity extends BaseFragment {
 
   // Deliver drafts only to a ready, authenticated admin surface on the same account.
   private boolean composerReady;
+  private JSONObject composerPost;
+  private volatile java.io.File composerMedia;
+  private volatile String composerNonce;
+  private Runnable composerComplete;
+
+  void setComposerPost(JSONObject post, java.io.File file, Runnable complete) throws org.json.JSONException {
+    composerNonce = java.util.UUID.randomUUID().toString();
+    composerMedia = file;
+    composerComplete = complete;
+    composerPost = post.put("nonce", composerNonce);
+  }
+
+  private void finishComposer(String data) {
+    PrimeServiceActivity host = visibleHost();
+    if (!MODE_ADMIN.equals(mode) || !ownsSession() || host == null || host != active
+        || host.composerNonce == null) return;
+    try {
+      JSONObject result = new JSONObject(data);
+      if (!host.composerNonce.equals(result.optString("nonce"))) return;
+      if (result.optBoolean("sent") && host.composerComplete != null) host.composerComplete.run();
+      host.clearComposer();
+      host.finishFragment();
+    } catch (org.json.JSONException ignored) {}
+  }
+
+  private void clearComposer() {
+    composerPost = null;
+    composerNonce = null;
+    composerMedia = null;
+    composerComplete = null;
+  }
 
   private void deliverBroadcastDraft() {
     PrimeServiceActivity host = visibleHost();
     if (!composerReady || !MODE_ADMIN.equals(mode) || !ownsSession() || host == null
         || host != active || web == null || host.getArguments() == null) return;
+    if (host.composerPost != null) {
+      web.notifyEvent("onegram_broadcast_draft", host.composerPost);
+      host.composerPost = null;
+      return;
+    }
     Bundle args = host.getArguments();
     if (!args.containsKey("broadcastTarget")) return;
     try {
@@ -574,6 +628,7 @@ public class PrimeServiceActivity extends BaseFragment {
 
   @Override
   public void onFragmentDestroy() {
+    clearComposer();
     if (active == this) active = null;
     PrimeServiceActivity owner = controller == null ? this : controller;
     if (owner.sessionHost == this) {

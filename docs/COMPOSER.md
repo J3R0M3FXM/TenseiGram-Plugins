@@ -5,7 +5,7 @@ Creation actions use the native Telegram screens. New Chat lists contacts and kn
 filters names/handles/IDs, resolves handles with Telegram's username resolver, and opens known IDs.
 An unknown numeric ID cannot be globally resolved by Telegram without peer access data.
 
-Composer is full width, vertically centered when its contents fit, and scrollable on small screens
+Composer fits the caption to its content and scrolls on small screens
 or with the keyboard open. It handles one photo/video per composition, or a text-only message.
 Media uses the native album picker, with the system document picker when gallery permission is
 unavailable. Local copies survive picker cleanup and restarts. Video edits are retained for chat
@@ -61,3 +61,18 @@ rows with compact circular selection indicators and a prominent selected-count c
 The Android harness loads these exact production layout classes with offline example identities.
 It verifies action routing, selection feedback, light/dark appearance, larger text, and primary-action
 bounds, and exports native rendered previews in the UI-check artifact. It does not make test posts.
+
+### Telegram deep-link buttons
+
+Use **+ Inline button** below the caption toolbar. Enter a label and a Telegram
+link such as `https://t.me/primenetworkphbot?startapp=shop`. Composer saves
+up to twelve buttons with the draft and pairs them in insertion order.
+Removing a button closes the gap. A final unpaired button spans the row.
+
+Use Post Now and review the destinations in PRIME Admin. The PRIME bot sends
+plain text or a media caption. Private recipients must have started the bot.
+Groups and channels must allow posting by the bot. Photos are uploaded to the
+public PRIME media library and videos use PRIME asset storage. Review the
+per-destination results before continuing to My Story or X. Each destination
+is claimed once per draft. Use a new draft for a separate post.
+Without buttons, normal Telegram delivery and scheduling remain available.

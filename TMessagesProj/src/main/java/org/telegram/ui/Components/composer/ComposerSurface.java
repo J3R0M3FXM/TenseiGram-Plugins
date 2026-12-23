@@ -29,6 +29,7 @@ public final class ComposerSurface extends FrameLayout {
 
   public final android.widget.Switch myStory, xPost;
   public final AudienceChoice audience;
+  public final ComposerLinks links;
   public final TextView mediaTitle, mediaSubtitle, status, schedule, save, post;
   public final ImageView mediaPreview;
   public final ArrayList<Destination> destinations = new ArrayList<>();
@@ -112,6 +113,10 @@ public final class ComposerSurface extends FrameLayout {
       tool.setOnClickListener(v -> actions.format(index));
       toolbar.addView(tool, new LinearLayout.LayoutParams(0, -1, 1));
     }
+    links = new ComposerLinks(c, palette);
+    LinearLayout.LayoutParams linkParams = new LinearLayout.LayoutParams(-1, -2);
+    linkParams.topMargin = dp(c, 8);
+    content.addView(links, linkParams);
     crossLabel = text(c, "Cross-Post To", 13, true);
     LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-1, dp(c, 32));
     labelParams.topMargin = dp(c, 4);
@@ -236,6 +241,7 @@ public final class ComposerSurface extends FrameLayout {
     settings.setBackground(shape(c, p.surface, p.line, 16));
     mediaFrame.setBackground(ripple(c, wash(p.blue, 18), wash(p.blue, 100), 12, p.blue));
     dock.setBackgroundColor(p.surface);
+    links.setColors(p);
     crossLabel.setTextColor(p.muted);
     mediaTitle.setTextColor(p.text);
     mediaSubtitle.setTextColor(p.muted);

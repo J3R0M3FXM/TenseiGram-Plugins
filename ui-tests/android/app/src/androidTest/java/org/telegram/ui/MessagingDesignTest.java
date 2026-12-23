@@ -57,6 +57,35 @@ public class MessagingDesignTest {
   }
 
   @Test
+  public void deepLinksPersistAndPackTwoPerRow() {
+    try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("composer", false, 1f)) {
+      scenario.onActivity(a -> {
+        try {
+          org.json.JSONArray input = new org.json.JSONArray();
+          for (int i = 0; i < 3; i++) {
+            input.put(new org.json.JSONObject().put("text", "Open " + i)
+                .put("url", "tg://resolve?domain=primenetworkphbot&start=order" + i));
+          }
+          a.composer.links.restore(input.toString());
+          a.composer.links.restore(a.composer.links.collect(false).toString());
+          org.json.JSONArray links = a.composer.links.collect(true);
+          assertEquals(3, links.length());
+          assertEquals(1, links.getJSONObject(0).getInt("row"));
+          assertEquals(1, links.getJSONObject(1).getInt("row"));
+          assertEquals(2, links.getJSONObject(2).getInt("row"));
+          assertEquals("https://t.me/primenetworkphbot?start=order0", links.getJSONObject(0).getString("url"));
+          input.getJSONObject(0).put("url", "tg://settings");
+          a.composer.links.restore(input.toString());
+          try {
+            a.composer.links.collect(true);
+            fail("Unexpected deep-link handler");
+          } catch (IOException expected) { /* rejected */ }
+        } catch (Exception e) { throw new AssertionError(e); }
+      });
+    }
+  }
+
+  @Test
   public void firstStoryCopyKeepsPhotoForChatsAndX() throws IOException {
     File root = new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getFilesDir(),
         "composer-test");

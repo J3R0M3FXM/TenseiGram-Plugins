@@ -24,6 +24,7 @@ public class PostComposerActivity extends BaseFragment {
   private static final int MEDIA_REQUEST = 5490;
   private ComposerDraftStore store;
   private String draftId;
+  private Runnable afterBotDelivery;
   private long owner;
   private boolean busy, submitted, discarded;
   private EditTextCaption caption;
@@ -298,6 +299,11 @@ public class PostComposerActivity extends BaseFragment {
       surface.setColors(palette());
       caption.setTextColor(palette().text);
       caption.setHintTextColor(palette().muted);
+    }
+    if (afterBotDelivery != null && owns()) {
+      Runnable complete = afterBotDelivery;
+      afterBotDelivery = null;
+      AndroidUtilities.runOnUIThread(complete, 350);
     }
   }
 
@@ -575,6 +581,7 @@ public class PostComposerActivity extends BaseFragment {
         "entities",
         android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP));
     bytes.cleanup();
+    record.setProperty("links", surface.links.collect(false).toString());
     record.setProperty("story", "" + myStory.isChecked());
     record.setProperty("audience", "" + audience.getSelectedItemPosition());
     record.setProperty("x", "" + xPost.isChecked());
@@ -731,6 +738,7 @@ public class PostComposerActivity extends BaseFragment {
       record = p;
       submitted = false;
       caption.setText(text());
+      surface.links.restore(p.getProperty("links", "[]"));
       myStory.setChecked(Boolean.parseBoolean(p.getProperty("story")));
       xPost.setChecked(Boolean.parseBoolean(p.getProperty("x")));
       storyExcluded.clear();
@@ -779,6 +787,15 @@ public class PostComposerActivity extends BaseFragment {
 
   private void chooseSchedule() {
     if (submitted) return;
+    try {
+      if (surface.links.collect(false).length() > 0) {
+        error(new IOException("Inline buttons use Post Now. Remove the buttons to schedule a normal post."));
+        return;
+      }
+    } catch (IOException e) {
+      error(e);
+      return;
+    }
     ComposerScheduleView fields =
         new ComposerScheduleView(
             getContext(),
@@ -817,6 +834,19 @@ public class PostComposerActivity extends BaseFragment {
         throw new IOException("My Story and X cross-post require a photo or video");
       LinkedHashSet<Long> destinations = new LinkedHashSet<>();
       for (Set<Long> set : targets) destinations.addAll(set);
+      int buttons = surface.links.collect(true).length();
+      if (buttons > 0) {
+        if (destinations.isEmpty()) throw new IOException("Select Chats, Groups or Channels for inline buttons.");
+        if (date > 0) throw new IOException("Use Post Now for inline buttons.");
+        if (media == null && caption.getText().toString().trim().isEmpty())
+          throw new IOException("Enter a message for the buttons.");
+        if (caption.length() > (media == null ? 4096 : 1024))
+          throw new IOException("Bot posts allow 4096 characters or 1024 with media.");
+        if (media != null && new File(media.path).length() > (media.isVideo ? 50L : 10L) * 1024 * 1024)
+          throw new IOException("For bot posts use a photo up to 10 MiB or an MP4 up to 50 MiB.");
+        if (media != null && media.videoEditedInfo != null && media.videoEditedInfo.needConvert())
+          throw new IOException("Choose an original video for a bot post.");
+      }
       if (destinations.isEmpty() && !myStory.isChecked() && !xPost.isChecked())
         throw new IOException("Choose at least one destination");
       if (media != null && caption.length() > getMessagesController().maxCaptionLength)
@@ -864,10 +894,12 @@ public class PostComposerActivity extends BaseFragment {
       String message =
           "Queue "
               + destinations.size()
-              + " Telegram chat/group/channel messages "
+              + (buttons == 0 ? " Telegram chat/group/channel messages "
+                  : " plain-text Telegram posts via the PRIME bot with " + buttons + " deep-link button(s) ")
               + when
               + (myStory.isChecked() ? ", plus My Story (" + audience.getSelectedItem() + ")" : "")
               + "?"
+              + (buttons > 0 ? " Review delivery in PRIME Admin. Story and X run only after all bot posts are confirmed." : "")
               + (date > 0 && myStory.isChecked()
                   ? " Android may delay scheduled story publication."
                   : "")
@@ -990,7 +1022,13 @@ public class PostComposerActivity extends BaseFragment {
             AndroidUtilities.runOnUIThread(
                 () -> {
                   busy = false;
-                  if (owns()) submitReady(date, destinations, story);
+                  if (!owns()) return;
+                  caption.setEnabled(true);
+                  myStory.setEnabled(true);
+                  xPost.setEnabled(true);
+                  audience.setEnabled(true);
+                  status.setText("");
+                  submitReady(date, destinations, story);
                 });
           } catch (Exception e) {
             AndroidUtilities.runOnUIThread(
@@ -1007,6 +1045,39 @@ public class PostComposerActivity extends BaseFragment {
         });
   }
 
+  private void reviewBotPost(LinkedHashSet<Long> destinations, StoryEntry story) throws Exception {
+    org.json.JSONArray peers = new org.json.JSONArray();
+    for (long id : destinations) {
+      TLRPC.Chat chat = id < 0 ? getMessagesController().getChat(-id) : null;
+      TLRPC.User user = id > 0 ? getMessagesController().getUser(id) : null;
+      if (chat == null && (user == null || user.bot || user.deleted))
+        throw new IOException("Choose reachable people, groups or channels for bot posts.");
+      long target = chat != null && ChatObject.isChannel(chat) ? id - 1000000000000L : id;
+      peers.put(new org.json.JSONObject().put("id", Long.toString(target))
+          .put("name", chat == null ? UserObject.getUserName(user) : chat.title));
+    }
+    org.json.JSONObject post = new org.json.JSONObject()
+        .put("id", draftId).put("owner", Long.toString(owner))
+        .put("message", record.getProperty("caption", ""))
+        .put("targets", peers).put("buttons", surface.links.collect(true))
+        .put("mediaType", media == null ? "none" : media.isVideo ? "video" : "photo");
+    android.os.Bundle args = new android.os.Bundle();
+    args.putString(PrimeServiceActivity.ARG_MODE, PrimeServiceActivity.MODE_ADMIN);
+    PrimeServiceActivity review = new PrimeServiceActivity(args);
+    review.setCurrentAccount(currentAccount);
+    String expected = draftId;
+    review.setComposerPost(post, media == null ? null : new File(media.path), () -> {
+      if (!owns() || !expected.equals(draftId) || submitted) return;
+      busy = true;
+      afterBotDelivery = () -> {
+        busy = false;
+        if (owns() && expected.equals(draftId) && !submitted)
+          submitReady(0, new LinkedHashSet<>(), story);
+      };
+    });
+    if (!presentFragment(review)) throw new IOException("Unable to open PRIME Admin for review.");
+  }
+
   private void submitReady(int date, LinkedHashSet<Long> destinations, StoryEntry story) {
     if (busy || submitted || !owns()) return;
     try {
@@ -1014,6 +1085,10 @@ public class PostComposerActivity extends BaseFragment {
         throw new IOException(
             "The selected time is too close or has passed. Choose a new schedule before posting.");
       freeze();
+      if (!destinations.isEmpty() && surface.links.collect(true).length() > 0) {
+        reviewBotPost(destinations, story);
+        return;
+      }
       record.setProperty("state", "submitted — check native queues");
       record.setProperty("submittedAt", "" + System.currentTimeMillis());
       record.setProperty("schedule", "" + date);
@@ -1121,7 +1196,7 @@ public class PostComposerActivity extends BaseFragment {
         && !submitted
         && !discarded
         && owns()
-        && (draftId != null || caption.length() > 0 || media != null)) save(true);
+        && (draftId != null || caption.length() > 0 || media != null || surface.links.getChildCount() > 2)) save(true);
     super.onPause();
   }
 

@@ -54,6 +54,13 @@ final class PrimeAppAssets {
         return true;
     }
 
+    boolean sameOrigin(Uri uri) {
+        Uri trusted = telegramUrl;
+        return trusted != null && uri != null && "https".equals(uri.getScheme())
+                && trusted.getHost().equalsIgnoreCase(uri.getHost())
+                && trusted.getPort() == uri.getPort() && uri.getUserInfo() == null;
+    }
+
     WebResourceResponse intercept(Uri uri, boolean mainFrame, String method) {
         Uri trusted = telegramUrl;
         if (trusted == null || uri == null || !"GET".equals(method)

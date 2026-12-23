@@ -75,6 +75,36 @@ assert.equal(sends.length,1);
 assert.equal(sends[0].input.message,"Group notice");
 assert.equal(sends[0].input.target,"-100123");
 assert.deepEqual(sends[0].input.buttons.map(b=>b.row),[1,2,1]);
+const posted = new Map();
+const done = [];
+window.Telegram.WebView.postEvent = (event,value,data)=>done.push({event,data});
+let failOnce = true;
+globalThis.__broadcastCall = async (name, input) => {
+  assert.equal(name, "sendSecretaryBroadcast");
+  if (input.action==="status") return {status:posted.has(input.operationKey)?"sent":"not_found"};
+  assert.equal(input.action,"composer");
+  if(input.target==="-24" && failOnce){failOnce=false;throw Error("Bot cannot post");}
+  assert(!posted.has(input.operationKey));
+  posted.set(input.operationKey,input);
+  return {status:"sent"};
+};
+const batch={
+  id:"c".repeat(32),nonce:"12345678-1234-1234-1234-123456789012",owner:"111",
+  message:"Test",mediaType:"none",
+  targets:["123","-24","-100123"].map(id=>({id,name:"Target "+id})),
+  buttons:[1,1,2].map((row,i)=>({text:"Shop "+i,url:"https://t.me/shop?start="+i,row}))
+};
+await act(async()=>listener("onegram_broadcast_draft",batch));
+assert.equal(posted.size,0);
+await click("Send via PRIME bot");
+assert.equal(posted.size,2);
+assert(!button("Finish and continue in Composer"));
+await click("Check and retry unsent posts");
+assert.deepEqual([...posted.values()].map(p=>p.target),["123","-100123","-24"]);
+assert.deepEqual([...posted.values()][0].buttons.map(b=>b.row),[1,1,2]);
+await click("Finish and continue in Composer");
+assert.deepEqual(done,[{event:"onegram_composer_done",data:{nonce:batch.nonce,sent:true}}]);
+console.log("PASS: explicit Composer send, private chat, group, channel, two-column keyboard, partial retry and completion");
 await act(async()=>root.unmount());
 assert.equal(listener,null);
 console.log("PASS: OneGram chat handoff, explicit send and inline button placement");
