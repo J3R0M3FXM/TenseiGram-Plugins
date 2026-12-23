@@ -3712,6 +3712,11 @@ public class ChatActivity extends BaseFragment implements
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(final int id) {
+                if (id == ForwardLog.MENU_ID) {
+                    ForwardLog.show(ChatActivity.this, dialog_id,
+                        mid -> scrollToMessageId(mid, 0, true, 0, true, 0));
+                    return;
+                }
                 if (id == com.exteragram.messenger.plugins.PluginMenus.ACTION_ID) {
                     java.util.Map<String,Object> pluginContext = com.exteragram.messenger.plugins.PluginMenus.context(ChatActivity.this);
                     pluginContext.put("dialog_id", dialog_id);
@@ -4327,6 +4332,9 @@ public class ChatActivity extends BaseFragment implements
                 userFull = getMessagesController().getUserFull(currentUser.id);
             }
             headerItem = menu.addItem(chat_menu_options, otherIcon);
+            if (chatMode == 0 && ForwardLog.eligible(currentChat)) {
+                headerItem.lazilyAddSubItem(ForwardLog.MENU_ID, R.drawable.msg_share, "Forward log");
+            }
             headerItem.lazilyAddSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID, R.drawable.ic_tensei_gear, "Plugin actions");
             headerItem.hideSubItem(com.exteragram.messenger.plugins.PluginMenus.ACTION_ID);
             headerItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
@@ -22045,6 +22053,9 @@ public class ChatActivity extends BaseFragment implements
                     }
                     FileLog.d("ChatActivity didReceiveNewMessages return: opened scheduled messages");
                     return;
+                }
+                if (chatMode == 0 && !scheduled && !isPaused && LaunchActivity.getSafeLastFragment() == this) {
+                    ForwardLog.incoming(this, did, arr);
                 }
                 processNewMessages(arr);
             } else if (ChatObject.isChannel(currentChat) && !currentChat.megagroup && chatInfo != null && did == -chatInfo.linked_chat_id) {
