@@ -49,7 +49,7 @@ final class PrimeSlipPrinter {
       ArrayList<BluetoothDevice> devices = new ArrayList<>();
       if (adapter.isEnabled()) devices.addAll(adapter.getBondedDevices());
       AlertDialog.Builder dialog = new AlertDialog.Builder(activity)
-          .setTitle("Print delivery slip · 50 × 70 mm")
+          .setTitle("Print delivery slip · 50 × 80 mm")
           .setNegativeButton("Cancel", null)
           .setNeutralButton("Bluetooth settings", (d, which) -> {
             try { activity.startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); }
@@ -93,7 +93,7 @@ final class PrimeSlipPrinter {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(png,0,png.length,bounds);
-        if (bounds.outWidth != 409 || bounds.outHeight != 573) throw new IllegalArgumentException();
+        if (bounds.outWidth != 409 || bounds.outHeight != 655) throw new IllegalArgumentException();
         bitmap = BitmapFactory.decodeByteArray(png,0,png.length);
         if (bitmap == null) throw new IllegalArgumentException();
         try (BluetoothSocket socket = device.createRfcommSocketToServiceRecord(SPP)) {
@@ -113,7 +113,7 @@ final class PrimeSlipPrinter {
             stream.flush();
             Thread.sleep(20);
           }
-          // 573 raster rows already advance one full sticker.
+          // 655 raster rows already advance one full sticker.
         }
         info(activity,"Slip sent to printer.");
       } catch(Exception error) {
