@@ -127,8 +127,10 @@ assert.match(source,/collect:[\s\S]*?selectedOrder.payableOnDelivery/);
 assert.match(source,/disabled=\{detailLoading \|\| Boolean\(detailError\)\}/);
 const native=readFileSync('../TMessagesProj/src/main/java/org/telegram/ui/PrimeSlipPrinter.java','utf8');
 assert.match(native,/BOND_BONDED/);assert.match(native,/0x1d,0x76,0x30,0,49/);
+assert.ok(native.includes('options.getBoolean("slow", true)') && native.includes('options.getBoolean("dark", true)'));
+assert.ok(native.includes('threshold = dark ? 192 : 160') && native.includes('gray<threshold'));
 assert.match(native,/top \+= 16/);
-assert.match(native,/stream\.flush\(\);\s*Thread\.sleep\(100\);\s*}[^{}]*Thread\.sleep\(1200\);/);
+assert.match(native,/stream\.flush\(\);\s*Thread\.sleep\(slow \? 180 : 100\);\s*}[^{}]*Thread\.sleep\(slow \? 2500 : 1200\);/);
 console.log('PASS: 50 × 80 mm sticker slip, recipient typography, complete fields, conditional collection, real barcode, fixed-height wrapping and incomplete-order guards.');
 
 // Exercise the actual dialog and native bridge without opening a physical printer.

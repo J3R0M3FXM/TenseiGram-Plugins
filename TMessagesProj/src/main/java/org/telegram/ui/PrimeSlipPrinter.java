@@ -8,12 +8,15 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothSocket;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Build;
 import android.provider.Settings;
 import android.util.Base64;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -64,11 +67,26 @@ final class PrimeSlipPrinter {
           String name = device.getName();
           names[i] = (name == null ? "Paired device" : name) + "\n" + device.getAddress();
         }
+        SharedPreferences options = activity.getSharedPreferences("prime_slip_print", Activity.MODE_PRIVATE);
+        LinearLayout settings = new LinearLayout(activity);
+        settings.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(16 * activity.getResources().getDisplayMetrics().density);
+        settings.setPadding(pad, 0, pad, 0);
+        CheckBox slow = new CheckBox(activity);
+        slow.setText("Slower Bluetooth transfer (about 10 s)");
+        slow.setChecked(options.getBoolean("slow", true));
+        settings.addView(slow);
+        CheckBox dark = new CheckBox(activity);
+        dark.setText("Darker text and logos");
+        dark.setChecked(options.getBoolean("dark", true));
+        settings.addView(dark);
+        dialog.setView(settings);
         dialog.setSingleChoiceItems(names, -1, null);
         dialog.setPositiveButton("Print", (d, which) -> {
           int selected = ((AlertDialog)d).getListView().getCheckedItemPosition();
           if (selected < 0) { info(activity, "Choose a paired printer first."); return; }
-          send(activity, devices.get(selected), image);
+          options.edit().putBoolean("slow", slow.isChecked()).putBoolean("dark", dark.isChecked()).apply();
+          send(activity, devices.get(selected), image, slow.isChecked(), dark.isChecked());
         });
       }
       AlertDialog picker = dialog.show();
@@ -82,7 +100,7 @@ final class PrimeSlipPrinter {
     }
   }
 
-  private static void send(Activity activity, BluetoothDevice device, String image) {
+  private static void send(Activity activity, BluetoothDevice device, String image, boolean slow, boolean dark) {
     if (!busy.compareAndSet(false,true)) return;
     info(activity,"Connecting to printer…");
     new Thread(() -> {
@@ -99,6 +117,8 @@ final class PrimeSlipPrinter {
         try (BluetoothSocket socket = device.createRfcommSocketToServiceRecord(SPP)) {
           socket.connect();
           OutputStream stream = socket.getOutputStream();
+          // Keep print geometry fixed. Only the gray edge pixels change with contrast.
+          final int threshold = dark ? 192 : 160;
           stream.write(new byte[]{0x1b,0x40});
           // Limit each ESC/POS band to 784 data bytes for small Bluetooth buffers.
           for (int top=0;top<bitmap.getHeight();top += 16) {
@@ -108,15 +128,15 @@ final class PrimeSlipPrinter {
             for(int y=0;y<rows;y++) for(int x=0;x<392;x++) {
               int color = bitmap.getPixel(x+8,top+y);
               int gray = (((color >> 16)&255)*299 + ((color >> 8)&255)*587 + (color&255)*114)/1000;
-              if (gray<160 && (color>>>24)>127) raster[y*49+x/8] |= (byte)(0x80 >> (x%8));
+              if (gray<threshold && (color>>>24)>127) raster[y*49+x/8] |= (byte)(0x80 >> (x%8));
             }
             stream.write(raster);
             stream.flush();
-            Thread.sleep(100);
+            Thread.sleep(slow ? 180 : 100);
           }
           // Closing immediately after flush can discard the last queued bands.
           // Keep the link open without advancing past the 655-row label.
-          Thread.sleep(1200);
+          Thread.sleep(slow ? 2500 : 1200);
         }
         info(activity,"Slip sent to printer.");
       } catch(Exception error) {
