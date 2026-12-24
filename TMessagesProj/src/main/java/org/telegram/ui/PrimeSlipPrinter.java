@@ -100,8 +100,9 @@ final class PrimeSlipPrinter {
           socket.connect();
           OutputStream stream = socket.getOutputStream();
           stream.write(new byte[]{0x1b,0x40});
-          for (int top=0;top<bitmap.getHeight();top+=64) {
-            int rows = Math.min(64, bitmap.getHeight()-top);
+          // Limit each ESC/POS band to 784 data bytes for small Bluetooth buffers.
+          for (int top=0;top<bitmap.getHeight();top += 16) {
+            int rows = Math.min(16, bitmap.getHeight()-top);
             stream.write(new byte[]{0x1d,0x76,0x30,0,49,0,(byte)rows,0});
             byte[] raster = new byte[49*rows];
             for(int y=0;y<rows;y++) for(int x=0;x<392;x++) {
@@ -111,9 +112,11 @@ final class PrimeSlipPrinter {
             }
             stream.write(raster);
             stream.flush();
-            Thread.sleep(20);
+            Thread.sleep(100);
           }
-          // 655 raster rows already advance one full sticker.
+          // Closing immediately after flush can discard the last queued bands.
+          // Keep the link open without advancing past the 655-row label.
+          Thread.sleep(1200);
         }
         info(activity,"Slip sent to printer.");
       } catch(Exception error) {
