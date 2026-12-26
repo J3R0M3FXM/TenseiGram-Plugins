@@ -10,7 +10,7 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 
 import android.net.Uri;
-import android.os.Bundle;
+
 import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import android.text.Editable;
@@ -43,12 +43,16 @@ import java.util.ArrayList;
 import java.util.Collections;
 import android.graphics.Typeface;
 
-/**
- * Native OneGram file vault. Files are uploaded to the account's Saved
- * Messages dialog, while this screen keeps a small local folder index so the
- * experience stays fast and does not depend on a webview.
- */
-public class ColdStorageActivity extends BaseFragment {
+import java.io.File;
+import androidx.core.content.FileProvider;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.FileLoader;
+import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.NotificationCenter;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ColdStorageIndex.StorageItem;
+
+public class ColdStorageActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
     private static final int REQUEST_FILES = 4101;
     private static final String PREFS = "onegram_cold_storage";
     private static final String ITEMS_KEY = "items";
@@ -57,7 +61,8 @@ public class ColdStorageActivity extends BaseFragment {
     private static final int STATUS_UPLOADED = 1;
     private static final int STATUS_FAILED = 2;
 
-    private final ArrayList<StorageItem> items = new ArrayList<>();
+    private final ColdStorageIndex index = new ColdStorageIndex();
+    private final ArrayList<StorageItem> items = index.items;
     private SharedPreferences preferences;
     private LinearLayout list;
     private TextView pathView;
@@ -77,7 +82,7 @@ public class ColdStorageActivity extends BaseFragment {
     private boolean dark;
     private boolean selectionMode;
     private boolean gridMode;
-    private static final String[] TABS = {"Files", "Recent", "Starred", "Failed"};
+    private static final String[] TABS = {"Files", "Recent", "Starred", "Transfers", "Offline", "Trash"};
     private static final String[] SORTS = {"Name", "Newest", "Largest"};
     private static final String[] TYPES = {"All Types", "Folders", "Video", "Audio", "Images", "Documents", "APKs", "Archives", "Other"};
     private static final String[] KEYS = {"", "folder", "video", "audio", "image", "document", "apk", "archive", "other"};
@@ -90,25 +95,12 @@ public class ColdStorageActivity extends BaseFragment {
     private Typeface regular, strong, heading;
     private final ArrayList<StorageItem> selectedItems = new ArrayList<>();
 
-    private static final class StorageItem {
-        String name;
-        String path;
-        String uri;
-        String mime;
-        long size;
-        long created;
-        boolean folder, starred;
-        int status = STATUS_UPLOADED;
-        String error = "";
-
-        String fullPath() {
-            return TextUtils.isEmpty(path) ? name : path + "/" + name;
-        }
-    }
-
     @Override
     public boolean onFragmentCreate() {
         super.onFragmentCreate();
+        owner = UserConfig.getInstance(currentAccount).getClientUserId();
+        if (owner == 0) return false;
+        for (int event : events) getNotificationCenter().addObserver(this, event);
         hasOwnBackground = true;
         return true;
     }
@@ -126,7 +118,8 @@ public class ColdStorageActivity extends BaseFragment {
         titleColor = TenseiTheme.getTitleColor(context);
         subtitleColor = TenseiTheme.getSubtitleColor(context);
         accent = TenseiTheme.getSwitchTrackChecked(context);
-        preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        preferences = context.getSharedPreferences(PREFS + "_" + owner, Context.MODE_PRIVATE);
+        hidden.addAll(preferences.getStringSet("hidden", Collections.emptySet()));
         gridMode = preferences.getBoolean(VIEW_MODE_KEY, false);
         regular = Typeface.createFromAsset(context.getAssets(), "fonts/Lato-Regular.ttf");
         strong = Typeface.createFromAsset(context.getAssets(), "fonts/Lato-Bold.ttf");
@@ -136,6 +129,15 @@ public class ColdStorageActivity extends BaseFragment {
         selectionMode = false;
         selectedItems.clear();
         loadItems();
+        SharedPreferences legacy = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (!legacy.contains("migrated") && legacy.contains(ITEMS_KEY) && !preferences.contains(ITEMS_KEY)) {
+            // Legacy builds used a shared index. Do not expose its entries to another signed-in account.
+            if (UserConfig.getActivatedAccountsCount() == 1) {
+                preferences.edit().putString(ITEMS_KEY, legacy.getString(ITEMS_KEY, "[]")).apply();
+                legacy.edit().putBoolean("migrated", true).apply();
+                loadItems();
+            }
+        }
 
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setTitle("Cold Storage");
@@ -153,9 +155,20 @@ public class ColdStorageActivity extends BaseFragment {
         root.setBackgroundColor(background);
         LinearLayout nav = new LinearLayout(context);
         nav.setBackgroundColor(card);
+        int[] icons = {R.drawable.msg_folders, R.drawable.msg_recent, R.drawable.msg_fave,
+                R.drawable.msg_retry, R.drawable.msg_download, R.drawable.msg_delete};
         for (int i = 0; i < tabs.length; i++) {
-            int index = i;
-            tabs[i] = button(nav, TABS[i], () -> navigate(index, ""));
+            int position = i;
+            tabs[i] = text(context, TABS[i], i == 3 ? 13 : 12, titleColor, true);
+            tabs[i].setGravity(Gravity.CENTER);
+            tabs[i].setOnClickListener(v -> navigate(position, ""));
+            if (i == 3) continue;
+            android.graphics.drawable.Drawable glyph = context.getResources().getDrawable(icons[i]).mutate();
+            glyph.setBounds(0, 0, AndroidUtilities.dp(21), AndroidUtilities.dp(21));
+            tabs[i].setCompoundDrawables(null, glyph, null, null);
+            tabs[i].setCompoundDrawablePadding(AndroidUtilities.dp(3));
+            tabs[i].setMinHeight(AndroidUtilities.dp(58));
+            nav.addView(tabs[i], lp(0, -2, 0, 0, 0, 0, 1));
         }
         root.addView(nav);
         browser = new ScrollView(context);
@@ -167,10 +180,15 @@ public class ColdStorageActivity extends BaseFragment {
         totals.setGravity(Gravity.CENTER_VERTICAL);
         summaryView = text(context, "", 13, subtitleColor, false);
         totals.addView(summaryView, lp(0, -2, 14, 0, 0, 0, 1));
-        TextView cloud = text(context, "Saved Messages", 14, accent, true);
-        cloud.setGravity(Gravity.CENTER);
-        cloud.setOnClickListener(v -> openCloudVault());
-        totals.addView(cloud, lp(-2, 48, 6, 0, 14, 0));
+        summaryView.setOnClickListener(v -> storageDetails());
+        summaryView.setGravity(Gravity.CENTER_VERTICAL);
+        summaryView.setMinHeight(AndroidUtilities.dp(48));
+        syncButton = text(context, syncing ? "Syncing…" : "Sync Now", 14, accent, true);
+        syncButton.setGravity(Gravity.CENTER);
+        syncButton.setOnClickListener(v -> sync(0));
+        tabs[3].setPadding(AndroidUtilities.dp(6), 0, AndroidUtilities.dp(6), 0);
+        totals.addView(tabs[3], lp(-2, 48, 0, 0, 6, 0));
+        totals.addView(syncButton, lp(-2, 48, 6, 0, 14, 0));
         content.addView(totals);
         searchView = new EditText(context);
         searchView.setSingleLine(true);
@@ -179,6 +197,7 @@ public class ColdStorageActivity extends BaseFragment {
         searchView.setHintTextColor(subtitleColor);
         searchView.setHint("Search all folders");
         searchView.setCompoundDrawablesWithIntrinsicBounds(R.drawable.msg_search, 0, 0, 0);
+        searchView.getCompoundDrawables()[0].mutate().setColorFilter(subtitleColor, PorterDuff.Mode.SRC_IN);
         searchView.setCompoundDrawablePadding(AndroidUtilities.dp(10));
         searchView.setPadding(AndroidUtilities.dp(14), 0, AndroidUtilities.dp(14), 0);
         searchView.setBackgroundColor(card);
@@ -227,6 +246,7 @@ public class ColdStorageActivity extends BaseFragment {
         content.addView(list);
         actions = new LinearLayout(context);
         actions.setBackgroundColor(card);
+        button(actions, "Storage", this::storageDetails);
         button(actions, "New Folder", this::createFolder);
         TextView upload = button(actions, "Upload Files", this::pickFiles);
         upload.setBackgroundColor(accent);
@@ -237,10 +257,11 @@ public class ColdStorageActivity extends BaseFragment {
         selectionInfo = button(selectionBar, "", this::exitSelection);
         selectionInfo.setContentDescription("Cancel Selection");
         button(selectionBar, "Select All", this::selectAllVisible);
-        button(selectionBar, "Remove", this::deleteSelected).setTextColor(dark ? 0xffff9090 : 0xffb3261e);
+        button(selectionBar, "Actions", () -> options(new ArrayList<>(selectedItems))).setTextColor(accent);
         root.addView(selectionBar);
         fragmentView = root;
         render();
+        sync(0);
         return root;
     }
 
@@ -324,14 +345,266 @@ public class ColdStorageActivity extends BaseFragment {
         return "other";
     }
 
-    private void openCloudVault() {
-        try {
-            Bundle args = new Bundle();
-            args.putLong("dialog_id", UserConfig.getInstance(currentAccount).getClientUserId());
-            presentFragment(new ChatActivity(args));
-        } catch (Exception e) {
-            showNotice("Cloud vault is not available");
+    private static final String MARKER = "[Cold Storage] ";
+    private static final int EXPORT = 4102;
+    private final java.util.Set<String> hidden = new java.util.HashSet<>();
+    private final java.util.Set<String> active = new java.util.HashSet<>();
+    private final java.util.Map<String, ArrayList<Runnable>> downloads = new java.util.HashMap<>();
+    private TextView syncButton;
+    private StorageItem exportItem;
+    private long owner;
+    private boolean syncing, closed;
+
+    private boolean attached() {
+        return !closed && getParentActivity() != null && owner != 0
+                && UserConfig.getInstance(currentAccount).getClientUserId() == owner;
+    }
+
+    @Override public void onFragmentDestroy() {
+        closed = true;
+        for (int event : events) getNotificationCenter().removeObserver(this, event);
+        downloads.clear();
+        super.onFragmentDestroy();
+    }
+
+    private final java.util.Map<Integer, String> pending = new java.util.HashMap<>();
+    private final int[] events = { NotificationCenter.messageReceivedByServer,
+            NotificationCenter.didReceiveNewMessages, NotificationCenter.messageSendError,
+            NotificationCenter.fileLoaded, NotificationCenter.fileLoadFailed };
+
+    @Override public void didReceivedNotification(int event, int account, Object... args) {
+        if (account != currentAccount || !attached() || preferences == null) return;
+        if (event == NotificationCenter.didReceiveNewMessages) {
+            if (args.length > 1 && Long.valueOf(owner).equals(args[0]) && args[1] instanceof ArrayList) {
+                for (Object value : (ArrayList<?>) args[1]) {
+                    if (!(value instanceof MessageObject)) continue;
+                    MessageObject object = (MessageObject) value;
+                    String caption = object.messageOwner.message;
+                    if (object.getId() < 0 && caption != null && caption.startsWith(MARKER))
+                        pending.put(object.getId(), caption.substring(MARKER.length()));
+                }
+            }
+            return;
         }
+        if (event == NotificationCenter.messageSendError) {
+            String path = pending.remove(args[0]);
+            if (path != null) {
+                for (StorageItem entry : items) {
+                    if (entry.remoteId == 0 && path.equals(entry.remotePath)) entry.status = STATUS_FAILED;
+                }
+                saveItems();
+                render();
+            }
+            return;
+        }
+        if (event == NotificationCenter.messageReceivedByServer) {
+            pending.remove(args[0]);
+            if (args.length > 2 && args[2] instanceof TLRPC.Message && merge((TLRPC.Message) args[2])) {
+                saveItems();
+                render();
+            }
+            return;
+        }
+        ArrayList<Runnable> waiting = downloads.remove((String) args[0]);
+        if (waiting != null) for (Runnable callback : waiting) callback.run();
+    }
+
+    private void sync(int offset) {
+        if (!attached() || (offset == 0 && syncing)) return;
+        syncing = true;
+        syncButton.setText("Syncing…");
+        TLRPC.TL_messages_search search = new TLRPC.TL_messages_search();
+        search.peer = getMessagesController().getInputPeer(owner);
+        search.q = "Cold Storage";
+        search.saved_reaction = null;
+        search.filter = new TLRPC.TL_inputMessagesFilterEmpty();
+        search.limit = 80;
+        search.offset_id = offset;
+        int request = getConnectionsManager().sendRequest(search, (response, error) ->
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!attached()) return;
+                    if (error == null && response instanceof TLRPC.messages_Messages) {
+                        TLRPC.messages_Messages page = (TLRPC.messages_Messages) response;
+                        boolean changed = false;
+                        int last = 0;
+                        for (TLRPC.Message message : page.messages) {
+                            changed |= merge(message);
+                            last = message.id;
+                        }
+                        if (changed) { saveItems(); render(); }
+                        if (last > 0 && (offset == 0 || last < offset) && page.messages.size() >= search.limit) {
+                            sync(last);
+                            return;
+                        }
+                        preferences.edit().putLong("checked", System.currentTimeMillis()).apply();
+                        syncButton.setText("Sync Now");
+                    } else syncButton.setText("Retry Sync");
+                    syncing = false;
+                }));
+        getConnectionsManager().bindRequestToGuid(request, classGuid);
+    }
+
+    private boolean merge(TLRPC.Message message) {
+        if (message.id <= 0 || MessageObject.getDialogId(message) != owner || message.fwd_from != null
+                || message.message == null || !message.message.startsWith(MARKER)
+                || hidden.contains(String.valueOf(message.id))) return false;
+        TLRPC.Document document = MessageObject.getDocument(message);
+        if (document == null) return false;
+        String key = message.message.substring(MARKER.length());
+        String path = key.replaceFirst("\\n#[0-9a-f-]{36}$", "");
+        if (path.isEmpty() || path.length() > 1024 || path.endsWith("/") || path.contains("//")
+                || path.startsWith("/") || path.split("/").length > 64) return false;
+        StorageItem match = null;
+        for (StorageItem item : items) {
+            if (item.remoteId == message.id) return false;
+            if (!item.folder && item.remoteId == 0 && key.equals(item.remotePath)
+                    && (item.size <= 0 || item.size == document.size)
+                    && (match == null || Math.abs(item.created - message.date * 1000L)
+                    < Math.abs(match.created - message.date * 1000L))) match = item;
+        }
+        if (match == null) {
+            match = new StorageItem();
+            int slash = path.lastIndexOf('/');
+            match.path = index.ensureFolders(slash < 0 ? "" : path.substring(0, slash));
+            match.name = index.unique(match.path, path.substring(slash + 1), false);
+            match.created = message.date * 1000L;
+            match.remotePath = key;
+            items.add(match);
+        }
+        for (StorageItem item : items) {
+            if (item == match || (item.remoteId == 0 && !item.folder && key.equals(item.remotePath) && !key.equals(path))) {
+                item.remoteId = message.id;
+                item.status = STATUS_UPLOADED;
+                item.size = document.size;
+                item.error = "";
+                if (document.mime_type != null) item.mime = document.mime_type;
+            }
+        }
+        return true;
+    }
+
+    private File offline(StorageItem item) {
+        File dir = new File(ApplicationLoader.applicationContext.getFilesDir(), "cold-storage/" + owner);
+        return new File(dir, item.id);
+    }
+
+    private Uri source(StorageItem item) {
+        File file = offline(item);
+        if (file.isFile()) return FileProvider.getUriForFile(ApplicationLoader.applicationContext,
+                ApplicationLoader.getApplicationId() + ".provider", file);
+        return TextUtils.isEmpty(item.uri) ? null : Uri.parse(item.uri);
+    }
+
+    private void access(StorageItem item, String action) {
+        if (active.contains(item.id)) return;
+        if (hasLocalSource(item)) {
+            if (action.equals("Keep Offline")) copy(item, source(item), null, "");
+            else deliver(item, action);
+            return;
+        }
+        if (item.remoteId <= 0) {
+            showNotice("No readable copy yet. Sync and try again.");
+            sync(0);
+            return;
+        }
+        active.add(item.id);
+        render();
+        TLRPC.TL_messages_getMessages request = new TLRPC.TL_messages_getMessages();
+        request.id.add(item.remoteId);
+        int token = getConnectionsManager().sendRequest(request, (result, error) ->
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!attached()) return;
+                    if (result instanceof TLRPC.messages_Messages) {
+                        for (TLRPC.Message m : ((TLRPC.messages_Messages) result).messages) {
+                            TLRPC.Document doc = MessageObject.getDocument(m);
+                            if (m.id != item.remoteId || MessageObject.getDialogId(m) != owner || doc == null
+                                    || !(MARKER + item.remotePath).equals(m.message)) continue;
+                            File file = getFileLoader().getPathToAttach(doc);
+                            Runnable ready = () -> {
+                                if (file.isFile() && file.length() == doc.size)
+                                    copy(item, Uri.fromFile(file), null, action);
+                                else transferFailed(item);
+                            };
+                            if (file.isFile() && file.length() == doc.size) ready.run();
+                            else {
+                                String name = FileLoader.getAttachFileName(doc);
+                                ArrayList<Runnable> listeners = downloads.get(name);
+                                if (listeners == null) downloads.put(name, listeners = new ArrayList<>());
+                                listeners.add(ready);
+                                getFileLoader().loadFile(doc, new MessageObject(currentAccount, m, false, false),
+                                        FileLoader.PRIORITY_HIGH, 0);
+                            }
+                            return;
+                        }
+                    }
+                    transferFailed(item);
+                }));
+        getConnectionsManager().bindRequestToGuid(token, classGuid);
+    }
+
+    private void transferFailed(StorageItem item) {
+        active.remove(item.id);
+        showNotice("File unavailable. Check the connection and available space, then retry.");
+        render();
+    }
+
+    private void copy(StorageItem item, Uri input, Uri output, String next) {
+        active.add(item.id);
+        render();
+        File dest = offline(item);
+        android.content.ContentResolver resolver = ApplicationLoader.applicationContext.getContentResolver();
+        new Thread(() -> {
+            File temp = new File(dest.getParentFile(), item.id + ".part");
+            try {
+                if (output == null) dest.getParentFile().mkdirs();
+                long total = 0;
+                try (java.io.InputStream in = resolver.openInputStream(input);
+                     java.io.OutputStream out = output == null ? new java.io.FileOutputStream(temp)
+                             : resolver.openOutputStream(output, "wt")) {
+                    byte[] buffer = new byte[65536];
+                    int read;
+                    while ((read = in.read(buffer)) != -1) {
+                        out.write(buffer, 0, read);
+                        total += read;
+                    }
+                }
+                if (item.size > 0 && total != item.size) throw new java.io.IOException();
+                if (output == null && !temp.renameTo(dest)) throw new java.io.IOException();
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!attached()) return;
+                    active.remove(item.id);
+                    if (!items.contains(item)) { dest.delete(); return; }
+                    render();
+                    if (output != null) showNotice("File saved");
+                    else if (next.isEmpty() || next.equals("Keep Offline")) showNotice("Available offline");
+                    else if (item.trashed == 0 && !isPaused()) deliver(item, next);
+                });
+            } catch (Exception error) {
+                temp.delete();
+                AndroidUtilities.runOnUIThread(() -> { if (attached()) transferFailed(item); });
+            }
+        }, "ColdStorageCopy").start();
+    }
+
+    private void deliver(StorageItem item, String action) {
+        try {
+            Uri uri = source(item);
+            String type = TextUtils.isEmpty(item.mime) ? "application/octet-stream" : item.mime;
+            if (action.equals("Save As")) {
+                exportItem = item;
+                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType(type).putExtra(Intent.EXTRA_TITLE, item.name), EXPORT);
+                return;
+            }
+            Intent intent = new Intent(action.equals("Share") ? Intent.ACTION_SEND : Intent.ACTION_VIEW);
+            if (action.equals("Share")) {
+                intent.setType(type);
+                intent.putExtra(Intent.EXTRA_STREAM, uri);
+                intent.setClipData(android.content.ClipData.newRawUri(item.name, uri));
+            } else intent.setDataAndType(uri, type);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getParentActivity().startActivity(action.equals("Share") ? Intent.createChooser(intent, "Share File") : intent);
+        } catch (Exception error) { showNotice("No compatible app available"); }
     }
 
     private void pickFiles() {
@@ -352,6 +625,15 @@ public class ColdStorageActivity extends BaseFragment {
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
         super.onActivityResultFragment(requestCode, resultCode, data);
+        if (requestCode == EXPORT) {
+            StorageItem item = exportItem;
+            exportItem = null;
+            if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null && item != null && attached()) {
+                if (data.getData().equals(source(item))) showNotice("Choose a different file");
+                else copy(item, source(item), data.getData(), "");
+            }
+            return;
+        }
         if (requestCode != REQUEST_FILES || resultCode != Activity.RESULT_OK || data == null) {
             return;
         }
@@ -367,6 +649,7 @@ public class ColdStorageActivity extends BaseFragment {
         ArrayList<Uri> uploadUris = new ArrayList<>();
         ArrayList<StorageItem> uploadItems = new ArrayList<>();
         for (Uri uri : selected) {
+            if (uri == null || !"content".equals(uri.getScheme())) continue;
             try {
                 getParentActivity().getContentResolver().takePersistableUriPermission(uri,
                         data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
@@ -374,10 +657,11 @@ public class ColdStorageActivity extends BaseFragment {
             }
             StorageItem item = itemFromUri(uri);
             if (item == null) continue;
-            if (find(currentPath, item.name, false) != null) {
-                item.name = uniqueName(item.name, currentPath);
+            if (index.find(currentPath, item.name, false) != null) {
+                item.name = index.unique(currentPath, item.name, false);
             }
             items.add(item);
+            item.remotePath = item.fullPath() + "\n#" + item.id;
             uploadUris.add(uri);
             uploadItems.add(item);
         }
@@ -406,7 +690,8 @@ public class ColdStorageActivity extends BaseFragment {
         } catch (Exception ignored) {
         }
         if (TextUtils.isEmpty(item.name)) item.name = "file-" + System.currentTimeMillis();
-        item.name = item.name.replace("/", "_").trim();
+        item.name = item.name.replace("/", "_").replace('\n', ' ').trim();
+        if (item.name.isEmpty()) item.name = "File";
         item.created = System.currentTimeMillis();
         item.folder = false;
         item.status = STATUS_UPLOADING;
@@ -415,6 +700,7 @@ public class ColdStorageActivity extends BaseFragment {
     }
 
     private void uploadToCloud(ArrayList<Uri> uris, ArrayList<StorageItem> uploadItems) {
+        if (owner == 0 || UserConfig.getInstance(currentAccount).getClientUserId() != owner) return;
         int queued = 0;
         int failed = 0;
         try {
@@ -422,7 +708,14 @@ public class ColdStorageActivity extends BaseFragment {
             long self = UserConfig.getInstance(currentAccount).getClientUserId();
             for (int i = 0; i < uris.size(); i++) {
                 StorageItem item = uploadItems.get(i);
-                String marker = "[Cold Storage] " + item.fullPath();
+                item.remotePath = item.fullPath() + "\n#" + item.id;
+                String marker = MARKER + item.remotePath;
+                if (marker.length() > 1024 || item.remotePath.split("/").length > 64) {
+                    item.status = STATUS_FAILED;
+                    item.error = "Shorten the file or folder name";
+                    failed++;
+                    continue;
+                }
                 ArrayList<Uri> one = new ArrayList<>();
                 one.add(uris.get(i));
                 try {
@@ -439,7 +732,7 @@ public class ColdStorageActivity extends BaseFragment {
             }
             saveItems();
             render();
-            showNotice("Submitted: " + queued + "  ·  Failed: " + failed);
+            showNotice("Queued: " + queued + "  ·  Failed: " + failed);
         } catch (Exception e) {
             for (StorageItem item : uploadItems) {
                 item.status = STATUS_FAILED;
@@ -452,10 +745,7 @@ public class ColdStorageActivity extends BaseFragment {
     }
 
     private String shortError(Exception error) {
-        String message = error == null ? "Upload error" : error.getMessage();
-        if (TextUtils.isEmpty(message)) message = "Upload error";
-        message = message.replace('\n', ' ').trim();
-        return message.length() > 42 ? message.substring(0, 42) + "…" : message;
+        return "Could not start upload";
     }
 
     private void createFolder() {
@@ -471,7 +761,7 @@ public class ColdStorageActivity extends BaseFragment {
                 .setPositiveButton("Create", (dialog, which) -> {
                     String name = input.getText().toString().trim().replace("/", "_");
                     if (TextUtils.isEmpty(name)) return;
-                    if (find(currentPath, name, true) != null) {
+                    if (index.find(currentPath, name, true) != null) {
                         showNotice("A Folder With That Name Already Exists");
                         return;
                     }
@@ -487,34 +777,38 @@ public class ColdStorageActivity extends BaseFragment {
     }
 
     private boolean matches(StorageItem item, String type) {
+        if (section == 5 ? !item.trashRoot : item.trashed != 0) return false;
+        if (section == 4 && (item.folder || !offline(item).isFile())) return false;
         if (section == 0 && query.isEmpty() && !currentPath.equals(item.path)) return false;
         if (section == 1 && item.folder) return false;
         if (section == 2 && !item.starred) return false;
-        if (section == 3 && (item.folder || item.status != STATUS_FAILED)) return false;
+        if (section == 3 && (item.folder || (item.remoteId > 0 && !active.contains(item.id)))) return false;
         if (!type.isEmpty() && !type.equals(item.folder ? "folder" : categoryKey(item))) return false;
         return query.isEmpty() || item.fullPath().toLowerCase().contains(query);
     }
 
     private void render() {
-        if (list == null || getParentActivity() == null) return;
+        if (list == null || !attached()) return;
         int files = 0, failed = 0;
         long bytes = 0;
         ArrayList<StorageItem> results = new ArrayList<>();
         for (StorageItem item : items) {
-            if (!item.folder) {
+            if (!item.folder && item.trashed == 0) {
                 files++;
                 bytes += item.size;
                 if (item.status == STATUS_FAILED) failed++;
             }
             if (matches(item, categoryFilter)) results.add(item);
         }
-        summaryView.setText((files == 0 ? "0 B" : formatSize(bytes)) + " indexed  ·  " + files + (files == 1 ? " file" : " files"));
+        summaryView.setText((files == 0 ? "0 B" : formatSize(bytes)) + "  ·  " + files + (files == 1 ? " file" : " files"));
         for (int i = 0; i < tabs.length; i++) {
             tabs[i].setSelected(i == section);
             tabs[i].setTextColor(i == section ? accent : titleColor);
+            if (i != 3) tabs[i].getCompoundDrawables()[1].setColorFilter(
+                    i == section ? accent : subtitleColor, PorterDuff.Mode.SRC_IN);
             tabs[i].setBackgroundColor(i == section ? selectedColor() : Color.TRANSPARENT);
         }
-        tabs[3].setText(failed == 0 ? "Failed" : "Failed (" + failed + ")");
+        tabs[3].setText(failed == 0 ? "Transfers" : "Transfers · " + failed + " failed");
         for (int i = 0; i < KEYS.length; i++) if (KEYS[i].equals(categoryFilter)) filterButton.setText(TYPES[i]);
         int order = section == 1 ? 1 : sort;
         sortButton.setText(SORTS[order]);
@@ -539,7 +833,8 @@ public class ColdStorageActivity extends BaseFragment {
         if (visible.isEmpty()) {
             String[] empty = {"This folder is empty. Upload files or create a folder below.",
                     "Recent files will appear here.", "Open a file or folder menu and choose Star.",
-                    "No failed submissions. Check Saved Messages for delivery status."};
+                    "No pending transfers.", "Choose Keep Offline from a file menu to use it without a connection.",
+                    "Trash is empty. Removed items stay here until you restore or remove them."};
             TextView message = text(getParentActivity(), filtered ? "No matches. Clear the filters or try another name." : empty[section], 15, subtitleColor, false);
             message.setGravity(Gravity.CENTER);
             list.addView(message, lp(-1, -2, 28, 48, 28, 24));
@@ -620,10 +915,12 @@ public class ColdStorageActivity extends BaseFragment {
                 toggleSelection(item);
                 return;
             }
-            if (item.folder) {
+            if (section == 5) {
+                showItemMenu(item);
+            } else if (item.folder) {
                 navigate(0, item.fullPath());
             } else {
-                openFile(item);
+                access(item, "Open");
             }
         });
         row.setOnLongClickListener(v -> {
@@ -682,10 +979,12 @@ public class ColdStorageActivity extends BaseFragment {
                 toggleSelection(item);
                 return;
             }
-            if (item.folder) {
+            if (section == 5) {
+                showItemMenu(item);
+            } else if (item.folder) {
                 navigate(0, item.fullPath());
             } else {
-                openFile(item);
+                access(item, "Open");
             }
         });
         box.setOnLongClickListener(v -> {
@@ -704,17 +1003,21 @@ public class ColdStorageActivity extends BaseFragment {
     }
 
     private int statusColor(StorageItem item) {
+        if (item.trashed > 0) return subtitleColor;
         if (item.status == STATUS_FAILED) return dark ? 0xffff8b8b : 0xffc62828;
-        if (item.status == STATUS_UPLOADING) return dark ? 0xffffcc66 : 0xff9a6400;
+        if (item.remoteId == 0 || active.contains(item.id)) return dark ? 0xffffcc66 : 0xff9a6400;
         return dark ? 0xff65d79b : 0xff16794f;
     }
 
     private String statusLabel(StorageItem item) {
+        if (item.trashed > 0) return "In Trash";
+        if (active.contains(item.id)) return "Transferring…";
         if (item.status == STATUS_UPLOADING) return "Uploading…";
         if (item.status == STATUS_FAILED) {
-            return TextUtils.isEmpty(item.error) ? "Failed · Retry from menu" : "Failed · " + item.error;
+            return item.error.startsWith("Shorten") ? "Shorten the file or folder name" : "Upload failed · Retry from menu";
         }
-        return "Submitted to Telegram";
+        return (item.remoteId > 0 ? "Synced" : "Awaiting confirmation")
+                + (offline(item).isFile() ? "  ·  Offline" : "");
     }
 
     private void enterSelection(StorageItem item) {
@@ -756,31 +1059,14 @@ public class ColdStorageActivity extends BaseFragment {
         render();
     }
 
-    private void deleteSelected() {
-        if (selectedItems.isEmpty()) return;
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Remove Selected Items?")
-                .setMessage("Selected entries and folder contents will be removed from this index. Copies in Saved Messages are kept.")
-                .setPositiveButton("Delete", (dialog, which) -> {
-                    ArrayList<StorageItem> deleting = new ArrayList<>(selectedItems);
-                    for (StorageItem item : deleting) removeFromIndex(item);
-                    selectedItems.clear();
-                    selectionMode = false;
-                    saveItems();
-                    render();
-                }).setNegativeButton("Cancel", null).create());
-    }
-
-    private void removeFromIndex(StorageItem item) {
-        String prefix = item.fullPath() + "/";
-        for (int i = items.size() - 1; i >= 0; i--) {
-            StorageItem candidate = items.get(i);
-            if (candidate == item || (item.folder && candidate.fullPath().startsWith(prefix))) items.remove(i);
-        }
-    }
-
     private int fileIcon(StorageItem item) {
-        String mime = item.mime == null ? "" : item.mime.toLowerCase();
-        return mime.startsWith("video/") ? R.drawable.msg_video : R.drawable.msg_filehq;
+        switch (categoryKey(item)) {
+            case "video": return R.drawable.msg_video;
+            case "audio": return R.drawable.msg_filled_data_music;
+            case "image": return R.drawable.msg_photos;
+            case "archive": return R.drawable.msg_archive;
+            default: return R.drawable.msg_filehq;
+        }
     }
 
     private String fileType(StorageItem item) {
@@ -793,29 +1079,143 @@ public class ColdStorageActivity extends BaseFragment {
         return "File";
     }
 
+    private interface Choice { void accept(String label); }
+
+    private void menu(String title, ArrayList<String> labels, Choice choice) {
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(title)
+                .setItems(labels.toArray(new CharSequence[0]), (d, which) -> choice.accept(labels.get(which)))
+                .setNegativeButton("Cancel", null).create());
+    }
+
     private void showItemMenu(StorageItem item) {
-        ArrayList<String> actions = new ArrayList<>();
-        if (!item.folder && !TextUtils.isEmpty(item.uri)) {
-            actions.add("Share File");
+        options(new ArrayList<>(java.util.Collections.singletonList(item)));
+    }
+
+    private void options(ArrayList<StorageItem> selection) {
+        if (selection.isEmpty()) { showNotice("Select at least one item"); return; }
+        StorageItem first = selection.get(0);
+        boolean single = selection.size() == 1;
+        ArrayList<String> labels = new ArrayList<>();
+        if (section == 5) {
+            labels.add("Restore");
+            labels.add("Remove from Library");
+        } else {
+            if (single && !first.folder) {
+                labels.add("Open");
+                labels.add("Share");
+                labels.add("Save As");
+                labels.add(offline(first).isFile() ? "Remove Offline Copy" : "Keep Offline");
+                if (first.status == STATUS_FAILED) labels.add("Retry Upload");
+            }
+            labels.add("Move to Folder");
+            labels.add("Make a Copy");
+            if (single) labels.add("Rename");
+            labels.add(single && first.starred ? "Unstar" : "Star");
+            if (!single) labels.add("Unstar");
+            labels.add("Move to Trash");
         }
-        if (!item.folder && item.status == STATUS_FAILED) actions.add("Retry Upload");
-        if (!item.folder) actions.add("Open Saved Messages");
-        actions.add(item.starred ? "Unstar" : "Star");
-        actions.add("Rename");
-        actions.add("Remove from Index");
-        CharSequence[] values = actions.toArray(new CharSequence[0]);
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(item.name).setItems(values, (dialog, which) -> {
-            String action = actions.get(which);
-            if (action.startsWith("Share")) shareFile(item);
-            else if (action.startsWith("Retry")) retryUpload(item);
-            else if (action.startsWith("Open Saved")) openCloudVault();
-            else if ("Star".equals(action) || "Unstar".equals(action)) {
-                item.starred = !item.starred;
-                saveItems();
-                render();
-            } else if (action.startsWith("Rename")) rename(item);
-            else delete(item);
-        }).setNegativeButton("Cancel", null).create());
+        if (single) labels.add("Details");
+        menu(single ? first.name : selection.size() + " Selected", labels, action -> {
+            switch (action) {
+                case "Move to Folder":
+                case "Make a Copy":
+                    chooseFolder(selection, action.equals("Make a Copy"));
+                    return;
+                case "Star":
+                case "Unstar":
+                    for (StorageItem item : selection) item.starred = action.equals("Star");
+                    break;
+                case "Restore":
+                    for (StorageItem item : selection) index.restore(item);
+                    showNotice("Restored to Files");
+                    break;
+                case "Move to Trash":
+                case "Remove from Library":
+                    confirmRemoval(selection, section == 5);
+                    return;
+                case "Details": details(first); return;
+                case "Rename": rename(first); return;
+                case "Retry Upload": retryUpload(first); return;
+                case "Remove Offline Copy":
+                    if (first.remoteId == 0 && TextUtils.isEmpty(first.uri)) {
+                        showNotice("Sync before removing the only available copy.");
+                        return;
+                    }
+                    if (!offline(first).delete()) showNotice("Could not remove offline copy");
+                    break;
+                default: access(first, action); return;
+            }
+            saveItems();
+            exitSelection();
+        });
+    }
+
+    private void chooseFolder(ArrayList<StorageItem> selection, boolean copy) {
+        ArrayList<String> paths = new ArrayList<>();
+        ArrayList<StorageItem> roots = index.roots(selection);
+        for (StorageItem item : items) {
+            if (item.folder && item.trashed == 0 && index.allowed(roots, item.fullPath())) paths.add(item.fullPath());
+        }
+        Collections.sort(paths, String.CASE_INSENSITIVE_ORDER);
+        paths.add(0, "");
+        ArrayList<String> labels = new ArrayList<>();
+        for (String path : paths) labels.add(path.isEmpty() ? "My Files" : "My Files / " + path);
+        menu(copy ? "Copy to" : "Move to", labels, label -> {
+            String destination = paths.get(labels.indexOf(label));
+            if (!index.transfer(selection, destination, copy)) return;
+            saveItems();
+            navigate(0, destination);
+        });
+    }
+
+    private void confirmRemoval(ArrayList<StorageItem> selection, boolean purge) {
+        showDialog(new AlertDialog.Builder(getParentActivity())
+                .setTitle(purge ? "Remove from Library?" : "Move to Trash?")
+                .setMessage(purge ? "Remove these entries and their offline copies on this device. Cloud originals are retained. This cannot be undone."
+                        : "Selected items and folder contents can be restored from Trash on this device.")
+                .setPositiveButton(purge ? "Remove" : "Move to Trash", (d, which) -> {
+                    if (purge) {
+                        java.util.Set<String> batches = new java.util.HashSet<>();
+                        for (StorageItem item : selection) if (item.trashRoot) batches.add(item.batch);
+                        for (StorageItem item : new ArrayList<>(items)) {
+                            if (!batches.contains(item.batch)) continue;
+                            if (item.remoteId > 0) hidden.add(String.valueOf(item.remoteId));
+                            offline(item).delete();
+                            items.remove(item);
+                        }
+                    } else index.trash(selection);
+                    saveItems();
+                    exitSelection();
+                }).setNegativeButton("Cancel", null).create());
+    }
+
+    private void details(StorageItem item) {
+        String detail = (item.folder ? folderCount(item) + " items" : fileType(item) + "  ·  " + formatSize(item.size))
+                + "\nMy Files / " + item.fullPath()
+                + "\nAdded " + android.text.format.DateFormat.format("MMM d, yyyy · h:mm a", item.created);
+        if (!item.folder) detail += "\n" + statusLabel(item);
+        if (item.trashed > 0) detail += "\nTrashed " + android.text.format.DateFormat.format("MMM d, yyyy", item.trashed);
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(item.name)
+                .setMessage(detail).setPositiveButton("Done", null).create());
+    }
+
+    private void storageDetails() {
+        long offlineBytes = 0;
+        int pending = 0, folders = 0, synced = 0;
+        for (StorageItem item : items) {
+            if (item.folder) { if (item.trashed == 0) folders++; continue; }
+            offlineBytes += offline(item).length();
+            if (item.trashed > 0) continue;
+            if (item.remoteId > 0) synced++;
+            else if (item.status != STATUS_FAILED) pending++;
+        }
+        long checked = preferences.getLong("checked", 0);
+        String report = summaryView.getText() + "\n" + folders + " folders · " + synced + " synced · " + pending + " pending"
+                + "\nOffline storage: " + (offlineBytes == 0 ? "0 B" : formatSize(offlineBytes))
+                + "\nLast check: " + (checked == 0 ? "Pending" : android.text.format.DateFormat.format("MMM d, h:mm a", checked))
+                + "\n\nSync finds uploaded files. Folder changes, stars, copies and Trash stay on this device. Copies share the original cloud file.";
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Storage Details")
+                .setMessage(report).setPositiveButton("Done", null).create());
     }
 
     private void retryUpload(StorageItem item) {
@@ -859,92 +1259,27 @@ public class ColdStorageActivity extends BaseFragment {
                 .setPositiveButton("Save", (dialog, which) -> {
                     String name = input.getText().toString().trim().replace("/", "_");
                     if (TextUtils.isEmpty(name) || name.equals(item.name)) return;
-                    String oldFull = item.fullPath();
-                    item.name = name;
-                    if (item.folder) {
-                        String newFull = item.fullPath();
-                        for (StorageItem child : items) {
-                            if (child.path.equals(oldFull)) child.path = newFull;
-                            else if (child.path.startsWith(oldFull + "/")) {
-                                child.path = newFull + child.path.substring(oldFull.length());
-                            }
-                        }
+                    if (!index.rename(item, name)) {
+                        showNotice("That name is already in use.");
+                        return;
                     }
                     saveItems();
                     render();
                 }).setNegativeButton("Cancel", null).create());
     }
 
-    private void delete(StorageItem item) {
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Remove From Cold Storage?")
-                .setMessage(item.folder ? "The folder and its local index will be removed. Cloud uploads remain in Saved Messages." :
-                        "The local index will be removed. The uploaded Telegram cloud copy remains in Saved Messages.")
-                .setPositiveButton("Remove", (dialog, which) -> {
-                    removeFromIndex(item);
-                    saveItems();
-                    render();
-                }).setNegativeButton("Cancel", null).create());
-    }
-
-    private void shareFile(StorageItem item) {
-        try {
-            Intent intent = new Intent(Intent.ACTION_SEND);
-            intent.setType(TextUtils.isEmpty(item.mime) ? "application/octet-stream" : item.mime);
-            intent.putExtra(Intent.EXTRA_STREAM, Uri.parse(item.uri));
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            getParentActivity().startActivity(Intent.createChooser(intent, "Share " + item.name));
-        } catch (Exception e) {
-            showNotice("No App Can Share This File");
-        }
-    }
-
-    private void openFile(StorageItem item) {
-        try {
-            if (!hasLocalSource(item)) {
-                openCloudVault();
-                return;
-            }
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(item.uri));
-            intent.setDataAndType(Uri.parse(item.uri), TextUtils.isEmpty(item.mime) ? "*/*" : item.mime);
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            getParentActivity().startActivity(intent);
-        } catch (Exception e) {
-            showNotice("No App Can Open This File");
-        }
-    }
-
     private boolean hasLocalSource(StorageItem item) {
         try (ParcelFileDescriptor descriptor = getParentActivity().getContentResolver()
-                .openFileDescriptor(Uri.parse(item.uri), "r")) {
+                .openFileDescriptor(source(item), "r")) {
             return descriptor != null;
         } catch (Exception ignored) {
             return false;
         }
     }
 
-    private StorageItem find(String path, String name, boolean folder) {
-        for (StorageItem item : items) if (item.path.equals(path) && item.name.equalsIgnoreCase(name) && item.folder == folder) return item;
-        return null;
-    }
-
-    private String uniqueName(String original, String path) {
-        String base = original;
-        String ext = "";
-        int dot = original.lastIndexOf('.');
-        if (dot > 0) {
-            base = original.substring(0, dot);
-            ext = original.substring(dot);
-        }
-        int n = 2;
-        String result = original;
-        while (find(path, result, false) != null) result = base + " (" + n++ + ")" + ext;
-        return result;
-    }
-
     private int folderCount(StorageItem folder) {
         int count = 0;
-        String prefix = folder.fullPath() + "/";
-        for (StorageItem item : items) if (item.path.equals(folder.fullPath()) || item.path.startsWith(prefix)) count++;
+        for (StorageItem item : items) if (item.batch.equals(folder.batch) && folder.contains(item)) count++;
         return count;
     }
 
@@ -962,6 +1297,13 @@ public class ColdStorageActivity extends BaseFragment {
                 item.mime = object.optString("mime", "");
                 item.size = object.optLong("size", 0);
                 item.created = object.optLong("created", 0);
+                item.id = object.optString("id", item.id);
+                if (!item.id.matches("[0-9a-f-]{36}")) item.id = java.util.UUID.randomUUID().toString();
+                item.remoteId = object.optInt("remoteId", 0);
+                item.remotePath = object.optString("remotePath", item.fullPath());
+                item.trashed = object.optLong("trashed", 0);
+                item.trashRoot = object.optBoolean("trashRoot", false);
+                item.batch = object.optString("batch", "");
                 item.starred = object.optBoolean("starred", false);
                 item.folder = object.optBoolean("folder", false);
                 item.status = object.optInt("status", STATUS_UPLOADED);
@@ -988,6 +1330,12 @@ public class ColdStorageActivity extends BaseFragment {
                 object.put("mime", item.mime);
                 object.put("size", item.size);
                 object.put("created", item.created);
+                object.put("id", item.id);
+                object.put("remoteId", item.remoteId);
+                object.put("remotePath", item.remotePath);
+                object.put("trashed", item.trashed);
+                object.put("batch", item.batch);
+                object.put("trashRoot", item.trashRoot);
                 object.put("starred", item.starred);
                 object.put("folder", item.folder);
                 object.put("status", item.status);
@@ -995,12 +1343,14 @@ public class ColdStorageActivity extends BaseFragment {
                 array.put(object);
             }
         } catch (Exception ignored) {
+            showNotice("Could not save library changes");
+            return;
         }
-        preferences.edit().putString(ITEMS_KEY, array.toString()).apply();
+        preferences.edit().putStringSet("hidden", new java.util.HashSet<>(hidden)).putString(ITEMS_KEY, array.toString()).apply();
     }
 
     private void showNotice(String message) {
-        if (getParentActivity() == null) return;
+        if (!attached()) return;
         android.widget.Toast.makeText(getParentActivity(), message, android.widget.Toast.LENGTH_SHORT).show();
     }
 
