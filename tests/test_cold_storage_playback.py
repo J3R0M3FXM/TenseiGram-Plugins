@@ -8,6 +8,12 @@ ROOT = Path(__file__).resolve().parents[1]
 # Minimal API surfaces keep the real range reader and RPC adapter under test.
 # No Telegram login, customer files, filesystem cache, or live requests are used.
 STUBS = {
+    'androidx/media3/common/PlaybackException.java': '''package androidx.media3.common;
+public class PlaybackException extends Exception {
+ public PlaybackException(Throwable cause) { super(cause); }
+ public String getErrorCodeName() { return "ERROR_CODE_FAILED_RUNTIME_CHECK"; }
+}
+''',
     'android/net/Uri.java': '''package android.net;
 public class Uri { public static Uri parse(String value) { return new Uri(); } }
 ''',
@@ -100,7 +106,22 @@ public class ColdStorageStreamTest {
    int copies=TLRPC.Buffer.copies; rpc.callback.run(new TLRPC.TL_upload_file(new byte[8]),null);
    check(TLRPC.Buffer.copies==copies); check(source.ends==1 && source.getUri()==null && source.transferred==0);
  }
+ static void diagnostics() {
+   IllegalStateException cause=new IllegalStateException("https://private/media?token=SECRET account=12345");
+   cause.setStackTrace(new StackTraceElement[]{
+     new StackTraceElement("untrusted.SECRET", "secret", "SECRET.java", 7),
+     new StackTraceElement("androidx.media3.exoplayer.audio.DefaultAudioSink", "handleBuffer", "DefaultAudioSink.java", 1026)});
+   String report=ColdStorageFailure.describe(new androidx.media3.common.PlaybackException(cause));
+   check(report.contains("ERROR_CODE_FAILED_RUNTIME_CHECK"));
+   check(report.contains("IllegalStateException"));
+   check(report.contains("DefaultAudioSink.handleBuffer:1026"));
+   check(!report.contains("SECRET") && !report.contains("12345") && !report.contains("https://"));
+   check(ColdStorageFailure.describe(new ColdStorageStream.Failure("FILE_REFERENCE_EXPIRED")).equals("FILE_REFERENCE_EXPIRED"));
+   Exception loop=new Exception(); Exception other=new Exception(loop); loop.initCause(other);
+   check(ColdStorageFailure.describe(loop).length()<2000);
+ }
  public static void main(String[] args) throws Exception {
+   diagnostics();
    ConnectionsManager rpc=new ConnectionsManager(content()); rpc.partial=true; ColdStorageStream source=stream(rpc);
    check(source.open(new DataSpec(0,-1))==rpc.bytes.length); check(rpc.calls==0);
    byte[] result=new byte[8192]; int total=0,n;
@@ -141,7 +162,7 @@ class ColdStoragePlaybackTests(unittest.TestCase):
                     sources.append(path)
                 harness = folder/'ColdStorageStreamTest.java'
                 harness.write_text(HARNESS)
-                sources.extend([harness, ROOT/'TMessagesProj/src/main/java/org/telegram/ui/ColdStorageStream.java'])
+                sources.extend([harness, ROOT/'TMessagesProj/src/main/java/org/telegram/ui/ColdStorageStream.java', ROOT/'TMessagesProj/src/main/java/org/telegram/ui/ColdStorageFailure.java'])
             built = subprocess.run(['javac','-d',tmp,*map(str,sources)], capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stderr)
             tested = subprocess.run(['java','-ea','-cp',tmp,main], capture_output=True, text=True, timeout=15)

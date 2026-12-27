@@ -38,7 +38,8 @@ final class ColdStoragePlayer extends Dialog {
     private final EditText search;
     private final ArrayList<Integer> results = new ArrayList<>();
     private final TextView title, counter, time, speed, scale, repeat, hint, empty;
-    private final ImageButton toggle, previous, next;
+    private final ImageButton toggle, previous, next, errorDetails;
+    private String lastFailure;
     private final ProgressBar seek;
     private final Preview preview;
     private VideoPlayer video;
@@ -75,6 +76,9 @@ final class ColdStoragePlayer extends Dialog {
         names.addView(title, -1, dp(27));
         names.addView(counter, -1, dp(21));
         top.addView(names, weight(1, -2));
+        errorDetails = icon(R.drawable.msg_info, "Playback Error Details", this::showErrorDetails);
+        errorDetails.setVisibility(View.GONE);
+        top.addView(errorDetails, dp(48), dp(52));
         castButton = icon(R.drawable.menu_video_chromecast, "Cast", this::castMenu);
         top.addView(castButton, dp(48), dp(52));
         chrome.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
@@ -732,15 +736,6 @@ final class ColdStoragePlayer extends Dialog {
         if (current(item, expectedGeneration)) advance(expectedGeneration, true, ColdStorageStream.safeCode(code));
     }
 
-    private static String playbackFailure(Exception error) {
-        Throwable cause = error;
-        for (int depth=0; cause != null && depth<10; depth++, cause=cause.getCause()) {
-            if (cause instanceof ColdStorageStream.Failure) return ((ColdStorageStream.Failure) cause).code;
-        }
-        if (error instanceof androidx.media3.common.PlaybackException)
-            return ((androidx.media3.common.PlaybackException) error).getErrorCodeName();
-        return "MEDIA_PLAYBACK_FAILED";
-    }
 
     void stream(StorageItem item, int account, org.telegram.tgnet.TLRPC.Document document) {
         ready(item, Uri.parse("memory://media/" + item.id), () -> new ColdStorageStream(account, document));
@@ -811,7 +806,7 @@ final class ColdStoragePlayer extends Dialog {
             }
 
             @Override public void onError(VideoPlayer source, Exception error) {
-                screen.post(() -> advance(token, true, playbackFailure(error)));
+                screen.post(() -> advance(token, true, ColdStorageFailure.describe(error)));
             }
 
             @Override public void onVideoSizeChanged(int w, int h, int rotation, float pixelRatio) {
@@ -832,7 +827,28 @@ final class ColdStoragePlayer extends Dialog {
             engine.setPlaybackSpeed(SPEEDS[speedIndex]);
             engine.play();
         } catch (RuntimeException error) {
-            advance(token, true, playbackFailure(error));
+            advance(token, true, ColdStorageFailure.describe(error));
+        }
+    }
+
+    private void showErrorDetails() {
+        if (lastFailure == null) return;
+        final String details = "OneGram " + org.telegram.messenger.BuildConfig.BUILD_VERSION_STRING
+                + " · Cold Storage\n" + lastFailure;
+        new android.app.AlertDialog.Builder(getContext())
+                .setTitle("Playback Error Details")
+                .setMessage(details)
+                .setPositiveButton("Copy Details", (dialog, which) -> copyError(details))
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void copyError(String details) {
+        android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
+                getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Cold Storage Error", details));
+            feedback("Error Details Copied");
         }
     }
 
@@ -852,15 +868,20 @@ final class ColdStoragePlayer extends Dialog {
         showControls();
         time.setText(failed ? "Unavailable" : "Finished");
         if (failed) {
+            lastFailure = reason;
+            errorDetails.setVisibility(View.VISIBLE);
             TextView problem = label(16);
             problem.setSingleLine(false);
-            problem.setMaxLines(4);
+            problem.setMaxLines(9);
             problem.setGravity(Gravity.CENTER);
-            problem.setText("Unable to play this file\n" + ColdStorageStream.safeCode(reason));
+            problem.setText("Unable to play this file\n" + reason);
             problem.setPadding(dp(24), dp(16), dp(24), dp(16));
             FrameLayout.LayoutParams message = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
             message.topMargin = dp(112);
             screen.addView(problem, message);
+            problem.setTextIsSelectable(true);
+            problem.setContentDescription("Playback Error Details. Tap to copy.");
+            problem.setOnClickListener(v -> showErrorDetails());
         }
         int following = ColdStoragePlaylist.following(position, queue.size(), repeatMode, failed);
         if (following >= 0) {

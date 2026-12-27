@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch pinned playback engine
+        run: git submodule update --init --depth 1 TMessagesProj_Modules/media
       - name: Remove old embedded assets
         if: ${{ inputs.rebuilt_assets == true }}
         run: rm -rf TMessagesProj/src/main/assets/prime-ui
