@@ -93,6 +93,13 @@ public class ColdStorageLayoutTest {
         assertEquals(entries[0].root.getHeight(),entries[1].root.getHeight());
         assertTrue(bounds(root,entries[0].more).right<=bounds(root,entries[0].root).right);
         assertEquals("1 folder",ColdStorageSurface.count(1,"folder"));
+        assertEquals(0,entries[0].detail.getLayout().getEllipsisCount(0));
+        for (int i=0;i<s.tabs.length;i++) {
+            if (i==3) continue;
+            Rect icon = bounds(root,s.navIcons[i]), label = bounds(root,s.tabs[i]);
+            assertTrue(label.height()>0 && label.top>=icon.bottom && label.bottom<=root.getHeight());
+            assertEquals(0,s.tabs[i].getLayout().getEllipsisCount(0));
+        }
         screenshot(context,root,"cold-"+width+(grid?"-grid":"-list"));
         if (grid && width==412) {
             LinearLayout stats = s.breakdown("908.2 MB","38 files  ·  1 folder",

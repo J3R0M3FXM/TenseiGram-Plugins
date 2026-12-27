@@ -154,7 +154,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         pathView = surface.path;
         for (int i = 0; i < surface.tabs.length; i++) {
             final int position = i;
-            surface.tabs[i].setOnClickListener(v -> navigate(position, ""));
+            surface.tabTarget(i).setOnClickListener(v -> navigate(position, ""));
         }
         ((View) surface.summary.getParent()).setOnClickListener(v -> storageDetails());
         surface.sync.setOnClickListener(v -> sync(0));

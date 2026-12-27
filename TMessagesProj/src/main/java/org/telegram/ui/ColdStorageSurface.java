@@ -9,7 +9,6 @@ import android.view.View;
 import android.widget.*;
 import androidx.core.graphics.PathParser;
 
-import java.text.DecimalFormat;
 
 /** Native presentation shared by the file browser and Android layout checks. */
 final class ColdStorageSurface extends LinearLayout {
@@ -36,7 +35,9 @@ final class ColdStorageSurface extends LinearLayout {
     final Typeface regular, bold, heading;
     final boolean dark;
     final EditText search;
-    final TextView summary, amount, sync, path, sort, filter, viewMode, select, upload, newFolder;
+    final TextView summary, amount, path, upload;
+    final ImageView sync, sort, filter, viewMode, select, newFolder;
+    final ImageView[] navIcons = new ImageView[6];
     final TextView[] tabs = new TextView[6];
     final LinearLayout list, nav, commands;
     final ScrollView browser;
@@ -64,6 +65,8 @@ final class ColdStorageSurface extends LinearLayout {
             public void setAlpha(int v) { pen.setAlpha(v); }
             public void setColorFilter(ColorFilter f) { pen.setColorFilter(f); }
             public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+            public int getIntrinsicWidth() { return dp(size); }
+            public int getIntrinsicHeight() { return dp(size); }
         };
         d.setBounds(0,0,dp(size),dp(size));
         return d;
@@ -105,11 +108,11 @@ final class ColdStorageSurface extends LinearLayout {
         return d;
     }
 
-    private TextView tool(LinearLayout parent, String icon, String name, int color) {
-        TextView v = text("", 13, color, bold);
+    private ImageView tool(LinearLayout parent, String icon, String name, int color) {
+        ImageView v = new ImageView(getContext());
         v.setContentDescription(name);
-        v.setGravity(Gravity.CENTER);
-        v.setCompoundDrawables(null,glyph(icon,color,21),null,null);
+        v.setScaleType(ImageView.ScaleType.CENTER);
+        v.setImageDrawable(glyph(icon,color,21));
         v.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x246499ff),null,panel(0xffffffff,4)));
         parent.addView(v,dp(44),dp(46));
         return v;
@@ -202,12 +205,19 @@ final class ColdStorageSurface extends LinearLayout {
             if (i==3) continue;
             tabs[i] = text(TABS[i],12,muted,bold);
             tabs[i].setGravity(Gravity.CENTER);
-            tabs[i].setCompoundDrawablePadding(dp(4));
-            tabs[i].setMinHeight(dp(58));
-            nav.addView(tabs[i],fill());
+            LinearLayout destination = column();
+            destination.setGravity(Gravity.CENTER);
+            destination.setMinimumHeight(dp(58));
+            navIcons[i] = new ImageView(c);
+            navIcons[i].setScaleType(ImageView.ScaleType.CENTER);
+            destination.addView(navIcons[i],-1,dp(26));
+            destination.addView(tabs[i],-1,-2);
+            nav.addView(destination,fill());
         }
         addView(nav);
     }
+
+    View tabTarget(int index) { return index==3 ? tabs[3] : (View) tabs[index].getParent(); }
 
     void state(int section, boolean grid, String type, String order, int transfers, boolean failure) {
         for (int i=0;i<tabs.length;i++) {
@@ -215,8 +225,9 @@ final class ColdStorageSurface extends LinearLayout {
             if (i==3) continue;
             int tint = i==section ? blue : muted;
             tabs[i].setTextColor(tint);
-            tabs[i].setCompoundDrawables(null,glyph(ICONS[i],tint,21),null,null);
-            tabs[i].setBackgroundColor(i==section ? selected : paper);
+            navIcons[i].setImageDrawable(glyph(ICONS[i],tint,21));
+            tabTarget(i).setSelected(i==section);
+            tabTarget(i).setBackgroundColor(i==section ? selected : paper);
         }
         tabs[3].setText(transfers>0 ? "Transfers ("+transfers+")" : "Transfers");
         tabs[3].setTextColor(failure ? 0xffffb8af : Color.WHITE);
@@ -225,14 +236,14 @@ final class ColdStorageSurface extends LinearLayout {
         sort.setContentDescription("Sort by "+order);
         sort.setEnabled(section!=1);
         sort.setAlpha(section==1 ? .4f : 1);
-        viewMode.setCompoundDrawables(null,glyph(grid ? LIST : GRID,blue,21),null,null);
+        viewMode.setImageDrawable(glyph(grid ? LIST : GRID,blue,21));
         viewMode.setContentDescription(grid ? "List View" : "Grid View");
     }
 
     void syncState(boolean active, boolean retry) {
         sync.setContentDescription(active ? "Syncing" : retry ? "Retry Sync" : "Sync Now");
         sync.setEnabled(!active);
-        sync.setCompoundDrawables(null,glyph(CYCLE,retry ? 0xffffb8af : Color.WHITE,21),null,null);
+        sync.setImageDrawable(glyph(CYCLE,retry ? 0xffffb8af : Color.WHITE,21));
         sync.clearAnimation();
         if (active) {
             android.view.animation.RotateAnimation spin = new android.view.animation.RotateAnimation(0,360,1,.5f,1,.5f);
@@ -258,7 +269,8 @@ final class ColdStorageSurface extends LinearLayout {
     final class Entry {
         final LinearLayout root;
         final FrameLayout tile;
-        final TextView status, more, download;
+        final TextView status, detail;
+        final ImageView more, download;
         Entry(boolean grid, boolean folder, boolean choosing, boolean checked, boolean starred,
                 String name, String meta, String state, int tint, boolean downloadable) {
             root = grid ? column() : row();
@@ -284,8 +296,12 @@ final class ColdStorageSurface extends LinearLayout {
                 title.setCompoundDrawables(glyph(STAR,dark ? 0xffffca58 : 0xffa56700,14),null,null,null);
                 title.setCompoundDrawablePadding(dp(3));
             }
-            TextView detail = text(meta,12,muted,regular);
+            detail = text(meta,grid ? 11 : 12,muted,regular);
             status = text(state,12,tint,bold);
+            if (grid && state.equals("Awaiting confirmation")) {
+                status.setText("Pending");
+                status.setContentDescription(state);
+            }
             status.setVisibility(state.isEmpty() ? GONE : VISIBLE);
             LinearLayout controls;
             if (grid) {
@@ -294,11 +310,13 @@ final class ColdStorageSurface extends LinearLayout {
                 controls = row();
                 controls.setPadding(dp(9),0,0,0);
                 LinearLayout info = column();
+                detail.setMaxLines(2);
+                detail.setHorizontallyScrolling(false);
                 info.addView(detail);
                 if (state.equals("Synced")) {
                     status.setVisibility(GONE);
-                    detail.setCompoundDrawables(glyph(CHECK,tint,14),null,null,null);
-                    detail.setCompoundDrawablePadding(dp(2));
+                    title.setCompoundDrawables(title.getCompoundDrawables()[0], null, glyph(CHECK,tint,14), null);
+                    title.setCompoundDrawablePadding(dp(3));
                     detail.setContentDescription(meta+", synced");
                 }
                 info.addView(status);
