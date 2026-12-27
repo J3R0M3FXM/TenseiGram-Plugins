@@ -230,27 +230,29 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
         this.looper = looper;
     }
 
-    private boolean bufferCloudStream;
+    private androidx.media3.datasource.DataSource.Factory memorySource;
 
     // Opt in before preparation. Keep the default startup policy for other players.
-    public void enableCloudStreamBuffer() {
-        bufferCloudStream = true;
+    public void setMemoryStreamSource(androidx.media3.datasource.DataSource.Factory source) {
+        memorySource = source;
+        progressiveMediaSourceFactory = new ProgressiveMediaSource.Factory(source);
     }
 
     private void ensurePlayerCreated() {
+        boolean bufferCloudStream = memorySource != null;
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
             .setAllocator(new DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE))
             .setBufferDurationsMs(
-                DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
-                DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
+                bufferCloudStream ? 5000 : DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
+                bufferCloudStream ? 12000 : DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
                 bufferCloudStream ? 1500 : isStory ? 1000 : 100,
                 isStory ? 1000
                         : DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS)
-            .setTargetBufferBytes(DefaultLoadControl.DEFAULT_TARGET_BUFFER_BYTES)
+            .setTargetBufferBytes(bufferCloudStream ? 12 * 1024 * 1024 : DefaultLoadControl.DEFAULT_TARGET_BUFFER_BYTES)
             .setPrioritizeTimeOverSizeThresholds(
                 DefaultLoadControl.DEFAULT_PRIORITIZE_TIME_OVER_SIZE_THRESHOLDS)
             .setBackBuffer(
-                DefaultLoadControl.DEFAULT_BACK_BUFFER_DURATION_MS,
+                bufferCloudStream ? 0 : DefaultLoadControl.DEFAULT_BACK_BUFFER_DURATION_MS,
                 DefaultLoadControl.DEFAULT_RETAIN_BACK_BUFFER_FROM_KEYFRAME)
             .build();
 

@@ -154,7 +154,15 @@ final class ColdStoragePlayer extends Dialog {
         return isShowing() && queue.get(position) == item;
     }
 
+    void stream(StorageItem item, int account, org.telegram.tgnet.TLRPC.Document document) {
+        ready(item, Uri.parse("memory://media/" + item.id), () -> new ColdStorageStream(account, document));
+    }
+
     void ready(StorageItem item, Uri uri) {
+        ready(item, uri, null);
+    }
+
+    private void ready(StorageItem item, Uri uri, androidx.media3.datasource.DataSource.Factory source) {
         if (!isShowing() || queue.get(position) != item || video != null) return;
         int token = generation;
         if (uri == null) { advance(token, true); return; }
@@ -164,7 +172,7 @@ final class ColdStoragePlayer extends Dialog {
         screen.addView(texture, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
         engine.setTextureView(texture);
         engine.handleAudioFocus(true);
-        if ("tg".equals(uri.getScheme())) engine.enableCloudStreamBuffer();
+        if (source != null) engine.setMemoryStreamSource(source);
         TextView status = label(17);
         status.setGravity(Gravity.CENTER);
         status.setText("Buffering…");

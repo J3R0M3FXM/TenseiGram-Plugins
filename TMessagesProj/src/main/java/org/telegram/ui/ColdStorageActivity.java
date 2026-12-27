@@ -567,19 +567,19 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         int token = getConnectionsManager().sendRequest(request, (result, error) ->
                 AndroidUtilities.runOnUIThread(() -> {
                     if (!attached() || player != session || !session.current(item)) return;
-                    Uri stream = null;
+                    TLRPC.Document stream = null;
                     if (result instanceof TLRPC.messages_Messages) {
                         for (TLRPC.Message message : ((TLRPC.messages_Messages) result).messages) {
                             TLRPC.Document doc = MessageObject.getDocument(message);
                             if (message.id != item.remoteId || MessageObject.getDialogId(message) != owner
                                     || !(MARKER + item.remotePath).equals(message.message) || doc == null
                                     || doc.size <= 0 || doc.mime_type == null) continue;
-                            stream = org.telegram.messenger.FileStreamLoadOperation.prepareUri(currentAccount,
-                                    doc, new MessageObject(currentAccount, message, false, false));
+                            stream = doc;
                             break;
                         }
                     }
-                    session.ready(item, stream);
+                    if (stream == null) session.ready(item, null);
+                    else session.stream(item, currentAccount, stream);
                 }));
         getConnectionsManager().bindRequestToGuid(token, classGuid);
     }
