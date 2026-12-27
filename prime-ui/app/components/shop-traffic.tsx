@@ -1,8 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { callServerless } from "@/lib/telegram-serverless-client";
 
-const areas=["Metro Manila","Luzon","Visayas","Mindanao","Outside the Philippines"];
 const key="prime-promo-area";
 function area(){
   try { return localStorage.getItem(key)||""; } catch { return ""; }
@@ -36,23 +35,4 @@ export function useShopTraffic(active:boolean,screen:string,product:string|undef
     const timer=setTimeout(()=>trackShop("Search"),700);
     return ()=>clearTimeout(timer);
   },[query,active]);
-}
-export function TrafficPreference(){
-  const [value,setValue]=useState(area);
-  return <details className="my-3 border-y py-2 text-xs text-slate-700">
-    <summary className="cursor-pointer py-2">Promotion Area and Analytics</summary>
-    <p>Staff can see your Telegram name, account ID, actions and visit times for up to 30 days. Language and area are reported separately as totals. We estimate country from your time zone when available. You can choose a broad area or disable these counts. No GPS location or search text is collected for these reports.</p>
-    <label className="serverless-field mt-2">Promotion Area
-      <select value={value} onChange={e=>{
-        const next=e.target.value;
-        setValue(next);
-        try {localStorage.setItem(key,next);}catch{}
-        if(areas.includes(next))trackShop("Area Selected",next);
-      }}>
-        <option value="">Use Time Zone Estimate</option>
-        {areas.map(name=><option key={name}>{name}</option>)}
-        <option value="off">Disable Shop Analytics on This Device</option>
-      </select>
-    </label>
-  </details>
 }

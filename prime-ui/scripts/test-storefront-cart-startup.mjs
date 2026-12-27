@@ -25,6 +25,7 @@ const tick=async(ms=0)=>act(async()=>{await new Promise(resolve=>setTimeout(reso
 const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent.includes(text));
 await act(async()=>root.render(createElement(Component)));await tick(150);await tick();
 assert.ok(document.querySelector('.prime-shopfront-product-card'),'Products render while all photo requests remain pending');
+assert.doesNotMatch(document.body.textContent, /Promotion Area and Analytics|Use Time Zone Estimate/i, 'The customer storefront has no analytics panel');
 await act(async()=>document.querySelector('.prime-shopfront-product-card').click());assert.ok(document.querySelector('[aria-label="Close product"]'),'Product detail opens without waiting for photos');
 await act(async()=>document.querySelector('[role="option"]').click());await act(async()=>button('Add to Cart —').click());assert.match(document.body.textContent,/Added to Cart/);
 await act(async()=>document.querySelector('[aria-label="Close product"]').click());

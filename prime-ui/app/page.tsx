@@ -1,5 +1,5 @@
 "use client";
-import {TrafficPreference,useShopTraffic} from "./components/shop-traffic";
+import {useShopTraffic} from "./components/shop-traffic";
 import {watchCatalogUpdates} from "@/lib/catalog-revision";
 
 import { storeStatusLabel, useStoreStatus } from '@/lib/store-status';
@@ -490,7 +490,6 @@ export default function Shopfront() {
             })}
           </div>
         )}
-        <TrafficPreference/>
       </main>
 
       {activeTab === "support" && <SupportTickets onBack={() => setActiveTab("shop")} />}
