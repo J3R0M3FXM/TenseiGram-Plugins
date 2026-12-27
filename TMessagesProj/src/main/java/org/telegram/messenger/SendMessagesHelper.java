@@ -7501,6 +7501,16 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         return 0;
     }
 
+    // UI thread only. Reconnect a reopened transfer view to active uploads for this dialog.
+    public ArrayList<TLRPC.Message> getActiveUploadsForDialog(long dialogId) {
+        ArrayList<TLRPC.Message> result = new ArrayList<>();
+        for (int i = 0; i < uploadMessages.size(); i++) {
+            TLRPC.Message message = uploadMessages.valueAt(i);
+            if (MessageObject.getDialogId(message) == dialogId) result.add(message);
+        }
+        return result;
+    }
+
     protected void putToUploadingMessages(MessageObject obj) {
         if (obj == null || obj.getId() > 0 || obj.scheduled) {
             return;
