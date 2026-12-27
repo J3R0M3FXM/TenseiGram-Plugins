@@ -617,19 +617,26 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                             TLRPC.Document doc = MessageObject.getDocument(m);
                             if (m.id != item.remoteId || MessageObject.getDialogId(m) != owner || doc == null
                                     || !(MARKER + item.remotePath).equals(m.message)) continue;
+                            Runnable verify = hashReady.remove(item.id);
+                            if (verify != null) {
+                                active.remove(item.id);
+                                render();
+                                int account = currentAccount;
+                                hashInput(item, () -> new androidx.media3.datasource.DataSourceInputStream(
+                                        new ColdStorageStream(account, doc),
+                                        new androidx.media3.datasource.DataSpec(Uri.parse("memory://verify/" + item.id))), verify);
+                                return;
+                            }
                             File file = getFileLoader().getPathToAttach(doc);
                             Runnable ready = () -> {
-                                if (file.isFile() && file.length() == doc.size) {
-                                    Runnable next = hashReady.remove(item.id);
-                                    if (next == null) copy(item, Uri.fromFile(file), action);
-                                    else {
-                                        active.remove(item.id);
-                                        downloadNames.remove(item.id);
-                                        render();
-                                        hashFile(item, Uri.fromFile(file), next);
-                                    }
-                                }
-                                else transferFailed(item);
+                                if (!file.isFile() || file.length() != doc.size) {
+                                    transferFailed(item);
+                                } else if (action.equals("Download")) {
+                                    active.remove(item.id);
+                                    downloadNames.remove(item.id);
+                                    render();
+                                    checkDownload(item, destinations.get(item.id), Uri.fromFile(file));
+                                } else copy(item, Uri.fromFile(file), action);
                             };
                             if (file.isFile() && file.length() == doc.size) ready.run();
                             else {
@@ -715,7 +722,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             Uri uri = source(item);
             String type = TextUtils.isEmpty(item.mime) ? "application/octet-stream" : item.mime;
             if (action.equals("Download")) {
-                checkDownload(item, destinations.get(item.id));
+                checkDownload(item, destinations.get(item.id), uri);
                 return;
             }
             Intent intent = new Intent(action.equals("Share") ? Intent.ACTION_SEND : Intent.ACTION_VIEW);
@@ -832,11 +839,16 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         }, "ColdStorageSHA256").start();
     }
 
+    private interface HashInput { java.io.InputStream open() throws java.io.IOException; }
+
     private void hashFile(StorageItem file, Uri uri, Runnable done) {
+        hashInput(file, () -> ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri), done);
+    }
+
+    private void hashInput(StorageItem file, HashInput input, Runnable done) {
         StorageItem result = new StorageItem();
         background(() -> {
-            result.sha256 = ColdStorageHashes.read(ApplicationLoader.applicationContext
-                    .getContentResolver().openInputStream(uri), null, result);
+            result.sha256 = ColdStorageHashes.read(input.open(), null, result);
             if (file.remoteId > 0 && result.size != file.size) throw new java.io.IOException();
         }, () -> {
             file.sha256 = result.sha256;
@@ -949,11 +961,10 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         }
     }
 
-    private void checkDownload(StorageItem item, DownloadBatch destination) {
+    private void checkDownload(StorageItem item, DownloadBatch destination, Uri input) {
         enqueueCheck(() -> {
             checkingDownload = item;
             showNotice("Checking the destination folder");
-            Uri input = source(item);
             StorageItem result = new StorageItem();
             ColdStorageDestination[] folder = new ColdStorageDestination[1];
             StorageItem[] match = new StorageItem[1];

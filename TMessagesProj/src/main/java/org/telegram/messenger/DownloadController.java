@@ -685,7 +685,14 @@ public class DownloadController extends BaseController implements NotificationCe
         return canDownloadMediaInternal(messageObject, overrideSize);
     }
 
+    private boolean isColdStorageFile(TLRPC.Message message) {
+        return message != null && message.message != null && message.message.startsWith("[Cold Storage] ")
+                && MessageObject.getDialogId(message) == UserConfig.getInstance(currentAccount).getClientUserId()
+                && MessageObject.getDocument(message) != null;
+    }
+
     private int canDownloadMediaInternal(MessageObject message) {
+        if (message != null && isColdStorageFile(message.messageOwner)) return 0;
         if (message == null || message.messageOwner == null) return 0;
         if (message.messageOwner.media instanceof TLRPC.TL_messageMediaStory) {
             return canPreloadStories() ? 2 : 0;
@@ -776,6 +783,7 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     private int canDownloadMediaInternal(MessageObject message, long overrideSize) {
+        if (message != null && isColdStorageFile(message.messageOwner)) return 0;
         if (message == null || message.messageOwner == null) return 0;
         if (message.messageOwner.media instanceof TLRPC.TL_messageMediaStory) {
             return canPreloadStories() ? 2 : 0;
@@ -859,6 +867,7 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public int canDownloadMedia(TLRPC.Message message) {
+        if (isColdStorageFile(message)) return 0;
         if (message == null || message.media instanceof TLRPC.TL_messageMediaStory) {
             return canPreloadStories() ? 2 : 0;
         }
@@ -940,6 +949,7 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public int canDownloadMedia(TLRPC.Message message, TLRPC.MessageMedia media) {
+        if (isColdStorageFile(message)) return 0;
         if (message == null || media instanceof TLRPC.TL_messageMediaStory) {
             return canPreloadStories() ? 2 : 0;
         }
