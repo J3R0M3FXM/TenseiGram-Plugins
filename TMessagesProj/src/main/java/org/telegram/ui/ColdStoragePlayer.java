@@ -8,6 +8,9 @@ import android.net.Uri;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
+import android.view.MotionEvent;
+import com.google.android.gms.cast.framework.CastSession;
+import com.google.android.gms.cast.framework.CastContext;
 import android.view.TextureView;
 import androidx.media3.common.Player;
 import org.telegram.ui.Components.VideoPlayer;
@@ -36,7 +39,7 @@ final class ColdStoragePlayer extends Dialog {
     private final ArrayList<Integer> results = new ArrayList<>();
     private final TextView title, counter, time, speed, scale, repeat, hint, empty;
     private final ImageButton toggle, previous, next;
-    private final SeekBar seek;
+    private final ProgressBar seek;
     private final Preview preview;
     private VideoPlayer video;
     private TextureView picture;
@@ -72,7 +75,8 @@ final class ColdStoragePlayer extends Dialog {
         names.addView(title, -1, dp(27));
         names.addView(counter, -1, dp(21));
         top.addView(names, weight(1, -2));
-        top.addView(icon(R.drawable.msg_speed, "Playback speed", this::chooseSpeed), dp(48), dp(52));
+        castButton = icon(R.drawable.menu_video_chromecast, "Cast", this::castMenu);
+        top.addView(castButton, dp(48), dp(52));
         chrome.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
         LinearLayout transport = row();
@@ -87,12 +91,10 @@ final class ColdStoragePlayer extends Dialog {
         toggle.setPadding(dp(7), dp(7), dp(7), dp(7));
         toggle.setScaleType(ImageView.ScaleType.FIT_CENTER);
         transport.addView(previous, weight(1, dp(56)));
-        transport.addView(jump(-10), weight(1, dp(56)));
         transport.addView(toggle, dp(62), dp(62));
-        transport.addView(jump(10), weight(1, dp(56)));
         transport.addView(next, weight(1, dp(56)));
         chrome.addView(transport, new FrameLayout.LayoutParams(
-                Math.min(dp(390), context.getResources().getDisplayMetrics().widthPixels), dp(72), Gravity.CENTER));
+                Math.min(dp(252), context.getResources().getDisplayMetrics().widthPixels), dp(72), Gravity.CENTER));
 
         LinearLayout bottom = column();
         bottom.setBackground(fade(false));
@@ -104,28 +106,19 @@ final class ColdStoragePlayer extends Dialog {
         hint.setTextColor(BLUE);
         info.addView(hint, -2, dp(30));
         bottom.addView(info);
-        seek = new SeekBar(context);
+        seek = new ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal);
         seek.setMax(1000);
         seek.setPadding(dp(9), 0, dp(9), 0);
         seek.setProgressTintList(android.content.res.ColorStateList.valueOf(BLUE));
-        seek.setThumbTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+        seek.setIndeterminate(false);
         seek.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x66ffffff));
         seek.setSecondaryProgressTintList(android.content.res.ColorStateList.valueOf(0xb0ffffff));
-        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onStartTrackingTouch(SeekBar bar) { dragging = true; cancelHide(); }
-            public void onStopTrackingTouch(SeekBar bar) {
-                dragging = false;
-                if (prepared) video.seekTo(video.getDuration() * bar.getProgress() / 1000);
-                showControls();
-            }
-            public void onProgressChanged(SeekBar bar, int value, boolean user) {
-                if (user && prepared) time.setText(clock(video.getDuration() * value / 1000) + " / " + clock(video.getDuration()));
-            }
-        });
-        bottom.addView(seek, -1, dp(34));
+        bottom.addView(seek, -1, dp(12));
         LinearLayout tools = row();
         speed = action("1×", this::chooseSpeed);
         scale = action("Fill", () -> {
+            zoom = 1;
+            panX = panY = 0;
             crop = !crop;
             this.scaleLabel();
             fit();
@@ -211,7 +204,15 @@ final class ColdStoragePlayer extends Dialog {
                 return true;
             }
         });
-        screen.setOnTouchListener((v, e) -> { taps.onTouchEvent(e); return true; });
+        feedback = label(17);
+        feedback.setBackgroundColor(0xcc0c1521);
+        feedback.setGravity(Gravity.CENTER);
+        feedback.setPadding(dp(16), dp(8), dp(16), dp(8));
+        feedback.setVisibility(View.GONE);
+        FrameLayout.LayoutParams notification = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+        notification.topMargin = dp(86);
+        root.addView(feedback, notification);
+        screen.setOnTouchListener(new Touch(taps));
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         setContentView(root);
     }
@@ -270,36 +271,268 @@ final class ColdStoragePlayer extends Dialog {
         return view;
     }
 
-    private View jump(int seconds) {
-        TextView view = new TextView(getContext()) {
-            final android.graphics.Paint ink = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-            @Override protected void onDraw(android.graphics.Canvas canvas) {
-                canvas.save();
-                canvas.translate(getWidth() / 2f, getHeight() / 2f);
-                if (seconds < 0) canvas.scale(-1, 1);
-                ink.setColor(Color.WHITE);
-                ink.setStrokeWidth(dp(2));
-                ink.setStyle(android.graphics.Paint.Style.STROKE);
-                canvas.drawArc(-dp(14), -dp(13), dp(14), dp(15), -45, 315, false, ink);
-                canvas.drawLine(0, -dp(17), dp(5), -dp(13), ink);
-                canvas.drawLine(dp(5), -dp(13), 0, -dp(9), ink);
-                canvas.restore();
-                super.onDraw(canvas);
+    private void immersive() {
+        Window window = getWindow();
+        if (window == null || !isShowing() || sheet.getVisibility() == View.VISIBLE) return;
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController bars = window.getInsetsController();
+            if (bars != null) {
+                bars.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                bars.hide(android.view.WindowInsets.Type.systemBars());
             }
-        };
-        view.setText("10");
-        view.setGravity(Gravity.CENTER);
-        view.setTextSize(12);
-        view.setTypeface(style.bold);
-        view.setTextColor(Color.WHITE);
-        view.setContentDescription(seconds < 0 ? "Back 10 seconds" : "Forward 10 seconds");
-        view.setOnClickListener(v -> skip(seconds));
-        return view;
+        } else {
+            window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        }
+    }
+
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus && sheet != null) immersive();
+    }
+
+    private float zoom = 1, panX, panY, gain = 1;
+    private TextView feedback;
+    private final Runnable clearFeedback = () -> feedback.setVisibility(View.GONE);
+
+    private void feedback(String text) {
+        feedback.removeCallbacks(clearFeedback);
+        feedback.setText(text);
+        feedback.setVisibility(View.VISIBLE);
+        feedback.postDelayed(clearFeedback, 950);
+    }
+
+    private void transform() {
+        if (picture == null) return;
+        panX = ColdStorageControls.pan(panX, picture.getWidth(), screen.getWidth(), zoom);
+        panY = ColdStorageControls.pan(panY, picture.getHeight(), screen.getHeight(), zoom);
+        picture.setScaleX(zoom);
+        picture.setScaleY(zoom);
+        picture.setTranslationX(panX);
+        picture.setTranslationY(panY);
+    }
+
+    private float brightness() {
+        float value = getWindow().getAttributes().screenBrightness;
+        if (value >= 0) return value;
+        return android.provider.Settings.System.getInt(getContext().getContentResolver(),
+                android.provider.Settings.System.SCREEN_BRIGHTNESS, 128) / 255f;
+    }
+
+    private enum Gesture { NONE, SEEK, PAN, LIGHT, SOUND, MULTI, ZOOM, IGNORE }
+
+    private final class Touch implements View.OnTouchListener {
+        final android.view.GestureDetector taps;
+        final int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+        Gesture mode = Gesture.NONE;
+        float x, y, base, startPanX, startPanY, span, initialZoom;
+        long origin, target;
+        int track;
+
+        Touch(android.view.GestureDetector taps) { this.taps = taps; }
+
+        private float distance(MotionEvent event) {
+            return (float) Math.hypot(event.getX(0) - event.getX(1), event.getY(0) - event.getY(1));
+        }
+
+        private void preview(float dx, float width) {
+            if (duration() <= 0) return;
+            dragging = true;
+            target = ColdStorageControls.seek(origin, duration(), dx, width);
+            seek.setProgress((int) (target * 1000 / duration()));
+            time.setText(clock(target) + " / " + clock(duration()));
+            feedback(clock(target) + "   /   " + clock(duration()));
+        }
+
+        @Override public boolean onTouch(View view, MotionEvent e) {
+            int action = e.getActionMasked();
+            float width = view.getWidth(), height = view.getHeight();
+            if (action == MotionEvent.ACTION_DOWN) {
+                track = generation;
+                mode = Gesture.NONE;
+                x = e.getX();
+                y = e.getY();
+                startPanX = panX;
+                startPanY = panY;
+                origin = target = prepared ? elapsed() : 0;
+            }
+            if (track != generation) return true;
+            taps.onTouchEvent(e);
+            if (sheet.getVisibility() == View.VISIBLE || !prepared) return true;
+            if (action == MotionEvent.ACTION_POINTER_DOWN && e.getPointerCount() == 2) {
+                dragging = false;
+                mode = Gesture.MULTI;
+                x = (e.getX(0) + e.getX(1)) / 2;
+                y = (e.getY(0) + e.getY(1)) / 2;
+                initialZoom = zoom;
+                span = Math.max(1, distance(e));
+                startPanX = panX;
+                startPanY = panY;
+            } else if (action == MotionEvent.ACTION_MOVE && mode != Gesture.IGNORE) {
+                float dx = e.getX() - x, dy = e.getY() - y;
+                if (e.getPointerCount() >= 2) {
+                    float current = distance(e);
+                    dx = (e.getX(0) + e.getX(1)) / 2 - x;
+                    dy = (e.getY(0) + e.getY(1)) / 2 - y;
+                    if (mode == Gesture.MULTI) {
+                        if (!audio && Math.abs(current - span) > slop) mode = Gesture.ZOOM;
+                        else if (Math.abs(dx) > slop * 2 && Math.abs(dx) > Math.abs(dy)) mode = Gesture.SEEK;
+                    }
+                    if (mode == Gesture.ZOOM) {
+                        zoom = ColdStorageControls.clamp(initialZoom * current / span, 1, 5);
+                        float ratio = zoom / initialZoom;
+                        panX = startPanX * ratio + (x - width / 2) * (1 - ratio) + dx;
+                        panY = startPanY * ratio + (y - height / 2) * (1 - ratio) + dy;
+                        transform();
+                        feedback(String.format(Locale.ROOT, "%.1f×", zoom));
+                    } else if (mode == Gesture.SEEK) preview(dx, width);
+                    return true;
+                }
+                if (mode == Gesture.NONE && Math.max(Math.abs(dx), Math.abs(dy)) > slop) {
+                    cancelHide();
+                    if (zoom > 1.01f && !audio) mode = Gesture.PAN;
+                    else if (Math.abs(dx) > Math.abs(dy)) mode = Gesture.SEEK;
+                    else {
+                        mode = x < width / 2 ? Gesture.LIGHT : Gesture.SOUND;
+                        base = mode == Gesture.LIGHT ? brightness() : volume();
+                    }
+                }
+                if (mode == Gesture.PAN) {
+                    panX = startPanX + dx;
+                    panY = startPanY + dy;
+                    transform();
+                } else if (mode == Gesture.SEEK) preview(dx, width);
+                else if (mode == Gesture.LIGHT) {
+                    android.view.WindowManager.LayoutParams attrs = getWindow().getAttributes();
+                    attrs.screenBrightness = ColdStorageControls.clamp(base - dy * 1.5f / height, .02f, 1);
+                    getWindow().setAttributes(attrs);
+                    feedback("Brightness   " + Math.round(attrs.screenBrightness * 100) + "%");
+                } else if (mode == Gesture.SOUND) {
+                    adjustVolume(base - dy * 2 / height);
+                }
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
+                    || action == MotionEvent.ACTION_POINTER_UP) {
+                if (mode == Gesture.SEEK && dragging && action != MotionEvent.ACTION_CANCEL) seekTo(target);
+                dragging = false;
+                if (mode != Gesture.NONE && chrome.getVisibility() == View.VISIBLE) showControls();
+                mode = Gesture.IGNORE;
+            }
+            return true;
+        }
+    }
+
+    private ColdStorageCast cast;
+    private CastSession selectedSession;
+    private Uri currentUri;
+    private androidx.media3.datasource.DataSource.Factory currentSource;
+    private ImageButton castButton;
+    private long waitUntil;
+    private long lastCastTime;
+    private boolean lastPlaying;
+    private androidx.mediarouter.app.MediaRouteChooserDialog chooser;
+
+    private void castMenu() {
+        cancelHide();
+        if (cast != null) {
+            stopCasting(true);
+            feedback("Playing on this device");
+            return;
+        }
+        if (!prepared) { feedback("Wait for playback to start"); return; }
+        try {
+            CastContext context = CastContext.getSharedInstance(getContext());
+            CastSession connected = context.getSessionManager().getCurrentCastSession();
+            if (connected != null && connected.isConnected()) {
+                castTo(connected);
+                return;
+            }
+            chooser = new androidx.mediarouter.app.MediaRouteChooserDialog(getContext());
+            chooser.setRouteSelector(context.getMergedSelector());
+            chooser.setOnDismissListener(dialog -> {
+                chooser = null;
+                if (!isShowing()) return;
+                waitUntil = android.os.SystemClock.elapsedRealtime() + 15000;
+                screen.post(connectCast);
+                showControls();
+            });
+            chooser.show();
+        } catch (Exception unavailable) {
+            feedback("Google Cast is unavailable");
+        }
+    }
+
+    private final Runnable connectCast = new Runnable() {
+        @Override public void run() {
+            if (!isShowing() || android.os.SystemClock.elapsedRealtime() >= waitUntil) return;
+            try {
+                CastSession session = CastContext.getSharedInstance(getContext())
+                        .getSessionManager().getCurrentCastSession();
+                if (session != null && session.isConnected() && prepared) castTo(session);
+                else screen.postDelayed(this, 400);
+            } catch (Exception unavailable) { feedback("Cast connection failed"); }
+        }
+    };
+
+    private void castTo(CastSession session) {
+        if (cast != null || !prepared) return;
+        try {
+            if (!session.isConnected()) throw new java.io.IOException();
+            lastCastTime = video.getCurrentPosition();
+            lastPlaying = video.isPlaying();
+            cast = new ColdStorageCast(session, currentUri, currentSource, queue.get(position),
+                    lastCastTime, lastPlaying, SPEEDS[speedIndex]);
+            selectedSession = session;
+            video.pause();
+            castButton.setColorFilter(BLUE);
+            castButton.setContentDescription("Stop casting");
+            hint.setText("Casting");
+            showControls();
+        } catch (Exception error) {
+            selectedSession = null;
+            feedback("Cannot cast this file");
+        }
+    }
+
+    private void stopCasting(boolean resume) {
+        selectedSession = null;
+        if (cast == null) return;
+        ColdStorageCast old = cast;
+        cast = null;
+        old.release();
+        castButton.setColorFilter(Color.WHITE);
+        castButton.setContentDescription("Cast");
+        hint.setText("");
+        if (resume && prepared) {
+            video.seekTo(lastCastTime);
+            if (lastPlaying) video.play();
+            showControls();
+        }
+    }
+
+    private long duration() { return video == null ? 0 : video.getDuration(); }
+    private long elapsed() { return cast == null ? video.getCurrentPosition() : cast.position(); }
+    private boolean playing() { return cast == null ? video != null && video.isPlaying() : cast.playing(); }
+    private void seekTo(long target) {
+        if (cast != null) cast.seek(target);
+        else if (video != null) video.seekTo(target);
+    }
+
+    private float volume() { return cast == null ? gain : cast.volume(); }
+
+    private void adjustVolume(float value) {
+        float level = ColdStorageControls.clamp(value, 0f, cast == null ? 2f : 1f);
+        if (cast == null) {
+            gain = level;
+            video.setPlaybackGain(gain);
+        } else cast.volume(level);
+        feedback((level > 1 ? "Boost   " : "Volume   ") + Math.round(level * 100) + "%");
     }
 
     private void skip(int seconds) {
         if (!prepared || video.getDuration() <= 0) return;
-        video.seekTo(Math.max(0L, Math.min(video.getDuration(), video.getCurrentPosition() + seconds * 1000L)));
+        seekTo(Math.max(0L, Math.min(duration(), elapsed() + seconds * 1000L)));
         showControls();
     }
 
@@ -308,7 +541,8 @@ final class ColdStoragePlayer extends Dialog {
             if (video == null && toggle.isEnabled()) play(position);
             return;
         }
-        if (video.isPlaying()) video.pause();
+        if (cast != null) cast.toggle();
+        else if (video.isPlaying()) video.pause();
         else video.play();
         update();
         showControls();
@@ -323,6 +557,7 @@ final class ColdStoragePlayer extends Dialog {
         menu.setOnMenuItemClickListener(item -> {
             speedIndex = item.getItemId();
             speed.setText(speedLabel(speedIndex));
+            if (cast != null) cast.speed(SPEEDS[speedIndex]);
             if (video != null) video.setPlaybackSpeed(SPEEDS[speedIndex]);
             return true;
         });
@@ -346,6 +581,7 @@ final class ColdStoragePlayer extends Dialog {
         if (picture == null || aspect <= 0 || screen.getWidth() == 0 || screen.getHeight() == 0) return;
         int scaled = Math.round(screen.getHeight() * aspect);
         int width = crop ? Math.max(screen.getWidth(), scaled) : Math.min(screen.getWidth(), scaled);
+        picture.post(this::transform);
         picture.setLayoutParams(new FrameLayout.LayoutParams(width, Math.round(width / aspect), Gravity.CENTER));
     }
 
@@ -364,7 +600,8 @@ final class ColdStoragePlayer extends Dialog {
 
     private void hideControls() {
         cancelHide();
-        if (prepared && !audio) chrome.setVisibility(View.GONE);
+        immersive();
+        if (prepared && !audio && cast == null) chrome.setVisibility(View.GONE);
     }
 
     @Override public void onBackPressed() {
@@ -382,6 +619,7 @@ final class ColdStoragePlayer extends Dialog {
         } else {
             org.telegram.messenger.AndroidUtilities.hideKeyboard(search);
             search.clearFocus();
+            screen.postDelayed(this::immersive, 250);
             showControls();
         }
     }
@@ -432,6 +670,15 @@ final class ColdStoragePlayer extends Dialog {
 
     private void reset() {
         generation++;
+        if (cast != null) {
+            cast.release();
+            cast = null;
+        }
+        currentSource = null;
+        currentUri = null;
+        zoom = 1f;
+        panX = panY = 0;
+        feedback.setVisibility(View.GONE);
         cancelHide();
         picture = null;
         aspect = 0;
@@ -440,7 +687,7 @@ final class ColdStoragePlayer extends Dialog {
         if (video != null) video.releasePlayer(false);
         video = null;
         screen.removeAllViews();
-        seek.setEnabled(false);
+
         seek.setProgress(0);
         seek.setSecondaryProgress(0);
         screen.setKeepScreenOn(false);
@@ -487,7 +734,10 @@ final class ColdStoragePlayer extends Dialog {
         if (!isShowing() || queue.get(position) != item || video != null) return;
         int token = generation;
         if (uri == null) { advance(token, true); return; }
+        currentUri = uri;
+        currentSource = source != null ? source : () -> new androidx.media3.datasource.ContentDataSource(getContext());
         VideoPlayer engine = new VideoPlayer();
+        engine.setPlaybackGain(gain);
         video = engine;
         TextureView texture = new TextureView(getContext());
         picture = texture;
@@ -525,12 +775,17 @@ final class ColdStoragePlayer extends Dialog {
                 } else if (state == Player.STATE_READY) {
                     prepared = true;
                     toggle.setAlpha(1f);
-                    hint.setText("");
+                    hint.setText(cast == null ? "" : "Casting");
                     showControls();
                     toggle.setEnabled(true);
-                    seek.setEnabled(engine.getDuration() > 0);
+
                     status.setText(audio ? "♫   " + item.name : "");
                     status.setVisibility(hasPicture ? View.GONE : View.VISIBLE);
+                    if (selectedSession != null && cast == null) {
+                        screen.post(() -> {
+                            if (token == generation && selectedSession != null && cast == null) castTo(selectedSession);
+                        });
+                    }
                     update();
                 }
             }
@@ -591,17 +846,34 @@ final class ColdStoragePlayer extends Dialog {
 
     private void update() {
         if (!prepared) return;
-        long duration = video.getDuration(), current = video.getCurrentPosition();
-        seek.setSecondaryProgress(video.getBufferedPercentage() * 10);
+        if (cast != null) {
+            if (cast.finished()) { advance(generation, false); return; }
+            if (cast.lost()) {
+                stopCasting(true);
+                feedback("Cast disconnected");
+            } else {
+                lastCastTime = cast.position();
+                lastPlaying = cast.playing();
+            }
+        }
+        long duration = duration(), current = elapsed();
+        seek.setSecondaryProgress(cast == null ? video.getBufferedPercentage() * 10 : 0);
         if (!dragging) time.setText(clock(current) + " / " + clock(duration));
         if (!dragging && duration > 0) seek.setProgress((int) (current * 1000L / duration));
-        toggle.setImageResource(video.isPlaying() ? R.drawable.ic_action_pause : R.drawable.ic_action_play);
-        toggle.setContentDescription(video.isPlaying() ? "Pause" : "Play");
+        toggle.setImageResource(playing() ? R.drawable.ic_action_pause : R.drawable.ic_action_play);
+        toggle.setContentDescription(playing() ? "Pause" : "Play");
         screen.removeCallbacks(tick);
         screen.postDelayed(tick, 500);
     }
 
     @Override protected void onStop() {
+        if (chooser != null) {
+            chooser.setOnDismissListener(null);
+            chooser.dismiss();
+            chooser = null;
+        }
+        screen.removeCallbacks(connectCast);
+        selectedSession = null;
         reset();
         super.onStop();
     }

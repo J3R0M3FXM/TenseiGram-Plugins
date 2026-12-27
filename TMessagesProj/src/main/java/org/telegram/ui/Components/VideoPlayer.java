@@ -230,6 +230,13 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
         this.looper = looper;
     }
 
+    private PlaybackGain playbackGain;
+
+    public void setPlaybackGain(float gain) {
+        if (playbackGain == null) playbackGain = new PlaybackGain();
+        playbackGain.gain = Math.max(0f, Math.min(2f, gain));
+    }
+
     private androidx.media3.datasource.DataSource.Factory memorySource;
 
     // Opt in before preparation. Keep the default startup policy for other players.
@@ -258,7 +265,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
 
         if (player == null) {
             DefaultRenderersFactory factory;
-            if (audioVisualizerDelegate != null) {
+            if (audioVisualizerDelegate != null || playbackGain != null) {
                 factory = new AudioVisualizerRenderersFactory(ApplicationLoader.applicationContext);
             } else {
                 factory = new DefaultRenderersFactory(ApplicationLoader.applicationContext);
@@ -1810,9 +1817,9 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
                 boolean enableFloatOutput,
                 boolean enableAudioTrackPlaybackParams) {
             return new DefaultAudioSink.Builder(context)
-                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableFloatOutput(enableFloatOutput && playbackGain == null)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                    .setAudioProcessors(new AudioProcessor[]{
+                    .setAudioProcessors(playbackGain != null ? new AudioProcessor[]{playbackGain} : new AudioProcessor[]{
                             new TeeAudioProcessor(new VisualizerBufferSink())
                     })
                     .build();
