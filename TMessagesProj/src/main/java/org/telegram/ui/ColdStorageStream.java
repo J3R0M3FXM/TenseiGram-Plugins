@@ -53,13 +53,15 @@ final class ColdStorageStream extends BaseDataSource {
         return length;
     }
 
-    @Override public Uri getUri() { return uri; }
+    @Override public Uri getUri() { synchronized (lock) { return uri; } }
 
     @Override public int read(byte[] buffer, int offset, int length) throws IOException {
         if (closed) throw new InterruptedIOException("Media stream closed");
         int n = ranges.read(buffer, offset, length);
-        if (closed) throw new InterruptedIOException("Media stream closed");
-        if (n > 0) bytesTransferred(n);
+        synchronized (lock) {
+            if (closed) throw new InterruptedIOException("Media stream closed");
+            if (n > 0) bytesTransferred(n);
+        }
         return n;
     }
 
@@ -80,9 +82,11 @@ final class ColdStorageStream extends BaseDataSource {
             cancel(request);
         }
         ranges.close();
-        if (uri != null) {
-            uri = null;
-            transferEnded();
+        synchronized (lock) {
+            if (uri != null) {
+                uri = null;
+                transferEnded();
+            }
         }
     }
 
