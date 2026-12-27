@@ -315,6 +315,8 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
     @Override public void onFragmentDestroy() {
         closed = true;
+        if (player != null) player.dismiss();
+        player = null;
         for (int event : events) getNotificationCenter().removeObserver(this, event);
         downloads.clear();
         previews.close();
@@ -530,13 +532,49 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         return TextUtils.isEmpty(item.uri) ? null : Uri.parse(item.uri);
     }
 
+    private ColdStoragePlayer player;
+    private final java.util.HashSet<String> loadingMedia = new java.util.HashSet<>();
+
+    private void openPlayer(StorageItem first) {
+        ArrayList<StorageItem> queue = ColdStoragePlaylist.build(items, first, section == 1 ? 1 : sort);
+        if (queue.isEmpty()) return;
+        ColdStoragePlayer session = new ColdStoragePlayer(getParentActivity(), surface, queue, this::loadTrack);
+        if (showDialog(session, dialog -> {
+            if (player == session) player = null;
+        }) != null) {
+            player = session;
+            session.play(0);
+        }
+    }
+
+    private void loadTrack(StorageItem item) {
+        if (!attached() || player == null || loadingMedia.contains(item.id)) return;
+        if (item.trashed != 0 || !items.contains(item)) {
+            player.ready(item, null);
+        } else if (offline(item).isFile() || item.remoteId <= 0 && hasLocalSource(item)) {
+            player.ready(item, source(item));
+        } else if (active.contains(item.id)) {
+            ColdStoragePlayer session = player;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (player == session && session.current(item)) loadTrack(item);
+            }, 400);
+        } else if (item.remoteId > 0) {
+            loadingMedia.add(item.id);
+            access(item, "Play");
+        } else player.ready(item, null);
+    }
+
     private void access(StorageItem item, String action) {
+        if (action.equals("Open") && ColdStoragePlaylist.playable(item)) {
+            openPlayer(item);
+            return;
+        }
         if (action.equals("Download") && !destinations.containsKey(item.id)) {
             chooseDestination(new ArrayList<>(java.util.Collections.singletonList(item)));
             return;
         }
         if (active.contains(item.id)) { showNotice("Transfer in progress"); return; }
-        if (!action.equals("Verify") && (!action.equals("Download") || item.remoteId <= 0 || offline(item).isFile()) && hasLocalSource(item)) {
+        if (!action.equals("Play") && !action.equals("Verify") && (!action.equals("Download") || item.remoteId <= 0 || offline(item).isFile()) && hasLocalSource(item)) {
             if (action.equals("Keep Offline")) copy(item, source(item), "");
             else deliver(item, action);
             return;
@@ -562,6 +600,13 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                             File file = getFileLoader().getPathToAttach(doc);
                             Runnable ready = () -> {
                                 if (file.isFile() && file.length() == doc.size) {
+                                    if (loadingMedia.remove(item.id)) {
+                                        active.remove(item.id);
+                                        downloadNames.remove(item.id);
+                                        render();
+                                        if (player != null) player.ready(item, Uri.fromFile(file));
+                                        return;
+                                    }
                                     Runnable next = hashReady.remove(item.id);
                                     if (next == null) copy(item, Uri.fromFile(file), action);
                                     else {
@@ -592,6 +637,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private void transferFailed(StorageItem item) {
+        if (loadingMedia.remove(item.id) && player != null) player.ready(item, null);
         finishDownload(item);
         if (hashReady.remove(item.id) != null) finishCheck();
         active.remove(item.id);
@@ -739,7 +785,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
     private void runCheck() {
         if (!attached() || checks.isEmpty()) return;
-        if (syncing || isPaused()) {
+        if (syncing || isPaused() || player != null) {
             AndroidUtilities.runOnUIThread(this::runCheck, 250);
             return;
         }
@@ -1061,13 +1107,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         if (!filtered && currentPath.isEmpty()) pathView.setOnClickListener(v -> storageDetails());
         else pathView.setOnClickListener(v -> { if (filtered) navigate(section,currentPath); else up(); });
         pathView.setTextColor(filtered || !currentPath.isEmpty() ? accent : titleColor);
-        Collections.sort(results, (a, b) -> {
-            if (gridMode && a.folder != b.folder) return a.folder ? -1 : 1;
-            if (order == 1 && a.created != b.created) return Long.compare(b.created, a.created);
-            if (order == 2 && a.size != b.size) return Long.compare(b.size, a.size);
-            if (a.folder != b.folder) return a.folder ? -1 : 1;
-            return a.name.compareToIgnoreCase(b.name);
-        });
+        Collections.sort(results, (a, b) -> ColdStoragePlaylist.compare(a, b, order, gridMode));
         visible.clear();
         visible.addAll(results.subList(0, Math.min(limit, results.size())));
         selectedItems.retainAll(visible);
