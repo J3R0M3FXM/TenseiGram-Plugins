@@ -100,6 +100,20 @@ public class ColdStorageLayoutTest {
             assertTrue(label.height()>0 && label.top>=icon.bottom && label.bottom<=root.getHeight());
             assertEquals(0,s.tabs[i].getLayout().getEllipsisCount(0));
         }
+        Bitmap pixels = Bitmap.createBitmap(root.getWidth(),root.getHeight(),Bitmap.Config.ARGB_8888);
+        root.draw(new Canvas(pixels));
+        for (int i=0;i<s.tabs.length;i++) {
+            if (i==3) continue;
+            Rect label = bounds(root,s.tabs[i]);
+            int ink=0;
+            for (int y=label.top;y<label.bottom;y++) {
+                for (int x=label.left;x<label.right;x++) {
+                    if (pixels.getPixel(x,y)==s.tabs[i].getCurrentTextColor()) ink++;
+                }
+            }
+            assertTrue("Missing tab text: "+s.tabs[i].getText(),ink>0);
+        }
+        pixels.recycle();
         screenshot(context,root,"cold-"+width+(grid?"-grid":"-list"));
         if (grid && width==412) {
             LinearLayout stats = s.breakdown("908.2 MB","38 files  ·  1 folder",

@@ -204,14 +204,14 @@ final class ColdStorageSurface extends LinearLayout {
         for (int i=0;i<tabs.length;i++) {
             if (i==3) continue;
             tabs[i] = text(TABS[i],12,muted,bold);
-            tabs[i].setGravity(Gravity.CENTER);
+            tabs[i].setHorizontallyScrolling(false);
             LinearLayout destination = column();
             destination.setGravity(Gravity.CENTER);
             destination.setMinimumHeight(dp(58));
             navIcons[i] = new ImageView(c);
             navIcons[i].setScaleType(ImageView.ScaleType.CENTER);
             destination.addView(navIcons[i],-1,dp(26));
-            destination.addView(tabs[i],-1,-2);
+            destination.addView(tabs[i],-2,-2);
             nav.addView(destination,fill());
         }
         addView(nav);
