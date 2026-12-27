@@ -14,7 +14,8 @@ public class ColdStorageRangesTest {
         ArrayList<Long> offsets = new ArrayList<>();
         byte[][] last = new byte[1][];
         ColdStorageRanges ranges = new ColdStorageRanges((offset, len) -> {
-            assert len == block && offset % block == 0;
+            assert offset % ColdStorageRanges.ALIGNMENT == 0;
+            assert len == block - offset % block;
             if (last[0] != null) cleared(last[0]);
             offsets.add(offset);
             byte[] data = new byte[(int) Math.min(size - offset, len)];
@@ -44,6 +45,27 @@ public class ColdStorageRangesTest {
         cleared(last[0]);
         try { ranges.open(size, size + 1, -1); throw new AssertionError(); }
         catch (EOFException expected) {}
+        // Short responses before EOF must continue, not request the same prefix.
+        final int shortSize = block / 2;
+        final long total = block * 3L + 51;
+        ArrayList<Long> shortOffsets = new ArrayList<>();
+        ColdStorageRanges partial = new ColdStorageRanges((offset, len) -> {
+            assert offset % ColdStorageRanges.ALIGNMENT == 0;
+            shortOffsets.add(offset);
+            byte[] data = new byte[(int) Math.min(shortSize, Math.min(len, total - offset))];
+            for (int i=0;i<data.length;i++) data[i]=(byte)(offset+i);
+            return data;
+        });
+        partial.open(total, 0, -1);
+        long read = 0;
+        int n;
+        while ((n=partial.read(result, 0, result.length)) != -1) {
+            for (int i=0;i<n;i++) assert result[i]==(byte)(read+i);
+            read+=n;
+        }
+        assert read==total;
+        assert shortOffsets.get(1)==shortSize;
+        partial.close();
         System.out.println("PASS demand-only reads, seeks beyond 4 GiB, block boundaries, EOF and memory clearing");
     }
 }

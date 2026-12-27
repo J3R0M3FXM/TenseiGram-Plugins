@@ -562,11 +562,12 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             return;
         }
         // Resolve metadata only. The player requests byte ranges as it reads and seeks.
+        int requestGeneration = session.requestGeneration();
         TLRPC.TL_messages_getMessages request = new TLRPC.TL_messages_getMessages();
         request.id.add(item.remoteId);
         int token = getConnectionsManager().sendRequest(request, (result, error) ->
                 AndroidUtilities.runOnUIThread(() -> {
-                    if (!attached() || player != session || !session.current(item)) return;
+                    if (!attached() || player != session || !session.current(item, requestGeneration)) return;
                     TLRPC.Document stream = null;
                     if (result instanceof TLRPC.messages_Messages) {
                         for (TLRPC.Message message : ((TLRPC.messages_Messages) result).messages) {
@@ -578,7 +579,8 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                             break;
                         }
                     }
-                    if (stream == null) session.ready(item, null);
+                    if (stream == null) session.unavailable(item, requestGeneration,
+                            error == null ? "CLOUD_FILE_UNAVAILABLE" : error.text);
                     else session.stream(item, currentAccount, stream);
                 }));
         getConnectionsManager().bindRequestToGuid(token, classGuid);

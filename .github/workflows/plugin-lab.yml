@@ -1,5 +1,12 @@
 name: Plugin Lab ARM64
 on:
+  pull_request:
+    branches: [main-plugins]
+    paths:
+      - 'TMessagesProj/src/main/java/org/telegram/ui/ColdStorage*.java'
+      - 'scripts/ColdStorageRangesTest.java'
+      - 'tests/test_cold_storage_playback.py'
+      - '.github/workflows/plugin-lab.yml'
   push:
     branches:
       - main-plugins

@@ -8,6 +8,7 @@ import java.util.Arrays;
 final class ColdStorageRanges {
     interface Fetch { byte[] read(long offset, int length) throws IOException; }
     static final int BLOCK = 256 * 1024;
+    static final int ALIGNMENT = 4096;
     private final Fetch fetch;
     private long position, remaining, start;
     private byte[] block;
@@ -16,7 +17,7 @@ final class ColdStorageRanges {
         this.fetch = fetch;
     }
 
-    long open(long size, long offset, long length) throws IOException {
+    synchronized long open(long size, long offset, long length) throws IOException {
         close();
         if (offset < 0 || offset > size || length < -1) throw new EOFException();
         position = offset;
@@ -24,13 +25,18 @@ final class ColdStorageRanges {
         return remaining;
     }
 
-    int read(byte[] target, int offset, int length) throws IOException {
+    synchronized int read(byte[] target, int offset, int length) throws IOException {
+        if (offset < 0 || length < 0 || offset > target.length - length) throw new IndexOutOfBoundsException();
         if (length == 0) return 0;
         if (remaining == 0) return -1;
         if (block == null || position >= start + block.length) {
             clear();
-            start = position - position % BLOCK;
-            block = fetch.read(start, BLOCK);
+            // A short Telegram response is not necessarily EOF. Continue from the
+            // current aligned position instead of requesting the same prefix again.
+            start = position - position % ALIGNMENT;
+            int limit = BLOCK - (int) (start % BLOCK);
+            block = fetch.read(start, limit);
+            if (block != null && block.length > limit) { clear(); throw new IOException("Invalid media range"); }
             if (block == null || block.length <= position - start) throw new EOFException();
         }
         int index = (int) (position - start);
@@ -47,7 +53,7 @@ final class ColdStorageRanges {
         block = null;
     }
 
-    void close() {
+    synchronized void close() {
         remaining = 0;
         clear();
     }
