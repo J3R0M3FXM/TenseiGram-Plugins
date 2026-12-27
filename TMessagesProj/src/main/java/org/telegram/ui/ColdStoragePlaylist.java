@@ -14,6 +14,13 @@ final class ColdStoragePlaylist {
         return item.name.toLowerCase(Locale.ROOT).matches(".*\\.(mp4|m4v|mkv|webm|mov|3gp|avi|mp3|aac|m4a|ogg|opus|wav|flac|oga|amr)");
     }
 
+    static int following(int current, int count, int repeat, boolean failed) {
+        if (count == 0 || current < 0 || current >= count) return -1;
+        if (!failed && repeat == 2) return current;
+        if (current + 1 < count) return current + 1;
+        return !failed && repeat == 1 ? 0 : -1;
+    }
+
     static int compare(StorageItem a, StorageItem b, int order, boolean grid) {
         if (grid && a.folder != b.folder) return a.folder ? -1 : 1;
         if (order == 1 && a.created != b.created) return Long.compare(b.created, a.created);

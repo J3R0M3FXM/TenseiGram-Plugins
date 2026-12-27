@@ -16,6 +16,12 @@ public class ColdStoragePlaylistTest {
     }
 
     public static void main(String[] args) {
+        assert ColdStoragePlaylist.following(0, 2, 0, false) == 1;
+        assert ColdStoragePlaylist.following(1, 2, 0, false) == -1;
+        assert ColdStoragePlaylist.following(1, 2, 1, false) == 0;
+        assert ColdStoragePlaylist.following(1, 2, 2, false) == 1;
+        assert ColdStoragePlaylist.following(1, 2, 1, true) == -1;
+        assert ColdStoragePlaylist.following(0, 2, 2, true) == 1;
         StorageItem a = file("Music", "A.mp3", "audio/mpeg", 2, 3);
         StorageItem b = file("Music", "B.MP4", "application/octet-stream", 1, 5);
         StorageItem c = file("Music", "C", "video/webm", 3, 4);

@@ -537,7 +537,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     private void openPlayer(StorageItem first) {
         ArrayList<StorageItem> queue = ColdStoragePlaylist.build(items, first, section == 1 ? 1 : sort);
         if (queue.isEmpty()) return;
-        ColdStoragePlayer session = new ColdStoragePlayer(getParentActivity(), surface, queue, this::loadTrack);
+        ColdStoragePlayer session = new ColdStoragePlayer(getParentActivity(), surface, queue, this::loadTrack, this::bindPreview);
         if (showDialog(session, dialog -> {
             if (player == session) player = null;
         }) != null) {
