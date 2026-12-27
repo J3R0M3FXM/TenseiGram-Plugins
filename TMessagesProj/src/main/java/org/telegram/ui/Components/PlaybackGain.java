@@ -14,6 +14,10 @@ final class PlaybackGain extends BaseAudioProcessor {
     }
 
     @Override public void queueInput(ByteBuffer input) {
+        // Media3 can drain the pipeline with its shared EMPTY_BUFFER. Before the
+        // first allocation our output is that same buffer, so put(input) would
+        // throw IllegalArgumentException (source buffer is the destination).
+        if (!input.hasRemaining()) return;
         ByteBuffer output = replaceOutputBuffer(input.remaining()).order(ByteOrder.LITTLE_ENDIAN);
         process(input, output, gain);
     }
