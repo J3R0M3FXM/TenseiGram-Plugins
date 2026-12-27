@@ -6,6 +6,9 @@ on:
       - 'TMessagesProj/src/main/java/org/telegram/ui/ColdStorage*.java'
       - 'scripts/ColdStorageRangesTest.java'
       - 'tests/test_cold_storage_playback.py'
+      - 'scripts/generate_playback_checks.py'
+      - 'ui-tests/android/**'
+      - '.github/workflows/prime-webview-check.yml'
       - '.github/workflows/plugin-lab.yml'
   push:
     branches:
