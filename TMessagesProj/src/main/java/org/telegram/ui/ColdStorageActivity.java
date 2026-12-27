@@ -272,7 +272,30 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     private final java.util.Set<String> hidden = new java.util.HashSet<>();
     private final java.util.Set<String> active = new java.util.HashSet<>();
     private final java.util.Map<String, ArrayList<Runnable>> downloads = new java.util.HashMap<>();
-    private StorageItem exportItem;
+    private ArrayList<StorageItem> exportItems;
+    private final java.util.HashMap<String, Uri> destinations = new java.util.HashMap<>();
+    private final java.util.ArrayDeque<Runnable> pendingDownloads = new java.util.ArrayDeque<>();
+
+    private void chooseDestination(ArrayList<StorageItem> selection) {
+        exportItems = selection;
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), EXPORT);
+        } catch (Exception error) {
+            exportItems = null;
+            showNotice("Unable to open folder picker");
+        }
+    }
+
+    private void drainDownloads() {
+        while (attached() && destinations.size() < 10 && !pendingDownloads.isEmpty())
+            pendingDownloads.removeFirst().run();
+    }
+
+    private void finishDownload(StorageItem item) {
+        if (destinations.remove(item.id) != null)
+            AndroidUtilities.runOnUIThread(this::drainDownloads, 0);
+    }
+
     private long owner;
     private boolean syncing, closed;
 
@@ -482,6 +505,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                 if (document.mime_type != null) item.mime = document.mime_type;
             }
         }
+        ColdStorageHashes.confirmed(index, match);
         return true;
     }
 
@@ -498,13 +522,18 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private void access(StorageItem item, String action) {
+        if (action.equals("Download") && !destinations.containsKey(item.id)) {
+            chooseDestination(new ArrayList<>(java.util.Collections.singletonList(item)));
+            return;
+        }
         if (active.contains(item.id)) { showNotice("Transfer in progress"); return; }
-        if (hasLocalSource(item)) {
-            if (action.equals("Keep Offline")) copy(item, source(item), null, "");
+        if (!action.equals("Verify") && (!action.equals("Download") || item.remoteId <= 0 || offline(item).isFile()) && hasLocalSource(item)) {
+            if (action.equals("Keep Offline")) copy(item, source(item), "");
             else deliver(item, action);
             return;
         }
         if (item.remoteId <= 0) {
+            finishDownload(item);
             showNotice("No readable copy yet. Sync and try again.");
             sync(0);
             return;
@@ -523,8 +552,16 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                                     || !(MARKER + item.remotePath).equals(m.message)) continue;
                             File file = getFileLoader().getPathToAttach(doc);
                             Runnable ready = () -> {
-                                if (file.isFile() && file.length() == doc.size)
-                                    copy(item, Uri.fromFile(file), null, action);
+                                if (file.isFile() && file.length() == doc.size) {
+                                    Runnable next = hashReady.remove(item.id);
+                                    if (next == null) copy(item, Uri.fromFile(file), action);
+                                    else {
+                                        active.remove(item.id);
+                                        downloadNames.remove(item.id);
+                                        render();
+                                        hashFile(item, Uri.fromFile(file), next);
+                                    }
+                                }
                                 else transferFailed(item);
                             };
                             if (file.isFile() && file.length() == doc.size) ready.run();
@@ -546,13 +583,15 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private void transferFailed(StorageItem item) {
+        finishDownload(item);
+        if (hashReady.remove(item.id) != null) finishCheck();
         active.remove(item.id);
         downloadNames.remove(item.id);
         showNotice("File unavailable. Check the connection and available space, then retry.");
         render();
     }
 
-    private void copy(StorageItem item, Uri input, Uri output, String next) {
+    private void copy(StorageItem item, Uri input, String next) {
         active.add(item.id);
         render();
         File dest = offline(item);
@@ -560,14 +599,15 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         new Thread(() -> {
             File temp = new File(dest.getParentFile(), item.id + ".part");
             try {
-                if (output == null) dest.getParentFile().mkdirs();
+                dest.getParentFile().mkdirs();
+                java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
                 long total = 0, lastUpdate = 0;
                 try (java.io.InputStream in = resolver.openInputStream(input);
-                     java.io.OutputStream out = output == null ? new java.io.FileOutputStream(temp)
-                             : resolver.openOutputStream(output, "wt")) {
+                     java.io.OutputStream out = new java.io.FileOutputStream(temp)) {
                     byte[] buffer = new byte[65536];
                     int read;
                     while ((read = in.read(buffer)) != -1) {
+                        digest.update(buffer, 0, read);
                         out.write(buffer, 0, read);
                         total += read;
                         long now = android.os.SystemClock.elapsedRealtime();
@@ -581,16 +621,20 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                     }
                 }
                 if (item.size > 0 && total != item.size) throw new java.io.IOException();
-                if (output == null && !temp.renameTo(dest)) throw new java.io.IOException();
+                String hash = ColdStorageHashes.hex(digest.digest());
+                if (!item.sha256.isEmpty() && !hash.equals(item.sha256)) throw new java.io.IOException();
+                if (!temp.renameTo(dest)) throw new java.io.IOException();
                 AndroidUtilities.runOnUIThread(() -> {
                     if (!attached()) return;
                     active.remove(item.id);
                     downloadNames.remove(item.id);
-                    if (!items.contains(item)) { dest.delete(); return; }
+                    if (!items.contains(item)) { finishDownload(item); dest.delete(); return; }
+                    item.sha256 = hash;
+                    saveItems();
                     render();
-                    if (output != null) showNotice("Download saved");
-                    else if (next.isEmpty() || next.equals("Keep Offline")) showNotice("Available offline");
-                    else if (item.trashed == 0 && !isPaused()) deliver(item, next);
+                    if (next.isEmpty() || next.equals("Keep Offline")) showNotice("Available offline");
+                    else if (item.trashed == 0 && (!isPaused() || next.equals("Download"))) deliver(item, next);
+                    else finishDownload(item);
                 });
             } catch (Exception error) {
                 temp.delete();
@@ -604,9 +648,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             Uri uri = source(item);
             String type = TextUtils.isEmpty(item.mime) ? "application/octet-stream" : item.mime;
             if (action.equals("Download")) {
-                exportItem = item;
-                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType(type).putExtra(Intent.EXTRA_TITLE, item.name), EXPORT);
+                checkDownload(item, destinations.get(item.id));
                 return;
             }
             Intent intent = new Intent(action.equals("Share") ? Intent.ACTION_SEND : Intent.ACTION_VIEW);
@@ -639,11 +681,16 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
         super.onActivityResultFragment(requestCode, resultCode, data);
         if (requestCode == EXPORT) {
-            StorageItem item = exportItem;
-            exportItem = null;
-            if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null && item != null && attached()) {
-                if (data.getData().equals(source(item))) showNotice("Choose a different file");
-                else copy(item, source(item), data.getData(), "");
+            ArrayList<StorageItem> batch = exportItems;
+            exportItems = null;
+            if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null && batch != null && attached()) {
+                Uri tree = data.getData();
+                for (StorageItem file : batch) pendingDownloads.add(() -> {
+                    if (file.folder || file.trashed != 0 || active.contains(file.id) || destinations.containsKey(file.id)) return;
+                    destinations.put(file.id, tree);
+                    access(file, "Download");
+                });
+                drainDownloads();
             }
             return;
         }
@@ -659,8 +706,6 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             selected.add(data.getData());
         }
         if (selected.isEmpty()) return;
-        ArrayList<Uri> uploadUris = new ArrayList<>();
-        ArrayList<StorageItem> uploadItems = new ArrayList<>();
         for (Uri uri : selected) {
             if (uri == null || !"content".equals(uri.getScheme())) continue;
             try {
@@ -670,20 +715,207 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             }
             StorageItem item = itemFromUri(uri);
             if (item == null) continue;
-            if (index.find(currentPath, item.name, false) != null) {
-                item.name = index.unique(currentPath, item.name, false);
+            checkUpload(item);
+        }
+    }
+
+    private final java.util.ArrayDeque<Runnable> checks = new java.util.ArrayDeque<>();
+    private final java.util.HashMap<String, Runnable> hashReady = new java.util.HashMap<>();
+
+    private void enqueueCheck(Runnable job) {
+        checks.add(job);
+        if (checks.size() == 1) runCheck();
+    }
+
+    private void runCheck() {
+        if (!attached() || checks.isEmpty()) return;
+        if (syncing || isPaused()) {
+            AndroidUtilities.runOnUIThread(this::runCheck, 250);
+            return;
+        }
+        checks.getFirst().run();
+    }
+
+    private StorageItem checkingDownload;
+
+    private void finishCheck() {
+        if (checkingDownload != null) {
+            finishDownload(checkingDownload);
+            checkingDownload = null;
+        }
+        checks.removeFirst();
+        if (!checks.isEmpty()) AndroidUtilities.runOnUIThread(this::runCheck, 180);
+    }
+
+    private interface Work { void run() throws Exception; }
+
+    private void background(Work work, Runnable done, String failure) {
+        new Thread(() -> {
+            try {
+                work.run();
+                AndroidUtilities.runOnUIThread(() -> { if (attached()) done.run(); });
+            } catch (Exception e) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!attached()) return;
+                    showNotice(failure);
+                    finishCheck();
+                });
             }
-            items.add(item);
-            item.remotePath = item.fullPath() + "\n#" + item.id;
-            uploadUris.add(uri);
-            uploadItems.add(item);
+        }, "ColdStorageSHA256").start();
+    }
+
+    private void hashFile(StorageItem file, Uri uri, Runnable done) {
+        StorageItem result = new StorageItem();
+        background(() -> {
+            result.sha256 = ColdStorageHashes.read(ApplicationLoader.applicationContext
+                    .getContentResolver().openInputStream(uri), null, result);
+            if (file.remoteId > 0 && result.size != file.size) throw new java.io.IOException();
+        }, () -> {
+            file.sha256 = result.sha256;
+            file.size = result.size;
+            if (file.remoteId > 0) {
+                for (StorageItem other : items)
+                    if (other.remoteId == file.remoteId) other.sha256 = file.sha256;
+            }
+            if (items.contains(file)) saveItems();
+            done.run();
+        }, "Could not verify " + file.name + ". Transfer skipped.");
+    }
+
+    private void fillHashes(StorageItem incoming) {
+        for (StorageItem file : items) {
+            if (file == incoming || file.folder || file.trashed != 0 || !file.sha256.isEmpty()
+                    || file.status == STATUS_FAILED && file.remoteId == 0
+                    || incoming != null && file.size > 0 && file.size != incoming.size) continue;
+            if (active.contains(file.id)) {
+                showNotice("Wait for the current transfer and retry.");
+                finishCheck();
+                return;
+            }
+            Runnable next = () -> fillHashes(incoming);
+            if (file.remoteId > 0 && !offline(file).isFile()) {
+                hashReady.put(file.id, next);
+                access(file, "Verify");
+            } else hashFile(file, source(file), next);
+            return;
         }
+        if (incoming == null) {
+            showNotice("SHA-256 checks complete");
+            finishCheck();
+            return;
+        }
+        StorageItem existing = ColdStorageHashes.conflict(index, incoming);
+        if (existing == null) queueUpload(incoming, incoming.name, null);
+        else resolveConflict(incoming, existing, index, incoming.path,
+                (name, replace) -> queueUpload(incoming, name, replace));
+    }
+
+    private void checkUpload(StorageItem item) {
+        enqueueCheck(() -> {
+            showNotice("Checking " + item.name);
+            hashFile(item, Uri.parse(item.uri), () -> fillHashes(item));
+        });
+    }
+
+    private void queueUpload(StorageItem item, String name, StorageItem replace) {
+        if (item.remoteId != 0 || item.trashed != 0 || replace != null &&
+                (!items.contains(replace) || replace.trashed != 0 || !name.equals(replace.name))) {
+            showNotice("File changed. Try again.");
+            finishCheck();
+            return;
+        }
+        item.replaceId = replace == null ? "" : replace.id;
+        if (replace != null) item.path = replace.path;
+        item.name = replace == null ? name : index.unique(item.path, name, false);
+        item.remotePath = (replace == null ? item.fullPath() : replace.fullPath()) + "\n#" + item.id;
+        item.status = STATUS_UPLOADING;
+        item.error = "";
+        if (!items.contains(item)) items.add(item);
         saveItems();
-        navigate(0, currentPath);
-        if (!uploadUris.isEmpty()) {
-            // Let the user see the explicit Uploading state before the send queue runs.
-            list.postDelayed(() -> uploadToCloud(uploadUris, uploadItems), 180);
-        }
+        render();
+        ArrayList<Uri> uris = new ArrayList<>();
+        uris.add(Uri.parse(item.uri));
+        ArrayList<StorageItem> batch = new ArrayList<>();
+        batch.add(item);
+        uploadToCloud(uris, batch);
+        finishCheck();
+    }
+
+    private interface Decision { void save(String name, StorageItem replace); }
+
+    private void resolveConflict(StorageItem incoming, StorageItem existing, ColdStorageIndex target,
+                                 String path, Decision decision) {
+        boolean same = incoming.sha256.equals(existing.sha256);
+        String name = existing.name;
+        AlertDialog.Builder prompt = new AlertDialog.Builder(getParentActivity())
+                .setTitle(same ? "Duplicate File" : "File Name in Use")
+                .setMessage(incoming.name + (same ? " has the same SHA-256 as " : " has different contents from ")
+                        + existing.fullPath() + ".");
+        prompt.setItems(new CharSequence[]{"Overwrite Existing", "Rename New File", "Skip"}, (d, i) -> {
+            if (i == 0) decision.save(name, existing);
+            else if (i == 1) AndroidUtilities.runOnUIThread(() -> {
+                if (attached()) renameIncoming(incoming, target, path, decision);
+            }, 180);
+            else finishCheck();
+        }).setOnCancelListener(d -> finishCheck());
+        if (showDialog(prompt.create()) == null) finishCheck();
+    }
+
+    private void renameIncoming(StorageItem incoming, ColdStorageIndex target, String path, Decision decision) {
+        EditText input = new EditText(getParentActivity());
+        input.setSingleLine(true);
+        input.setTextColor(titleColor);
+        input.setText(target.unique(path, incoming.name, false));
+        input.selectAll();
+        LinearLayout box = new LinearLayout(getParentActivity());
+        box.setPadding(AndroidUtilities.dp(20), 0, AndroidUtilities.dp(20), 0);
+        box.addView(input, new LinearLayout.LayoutParams(-1, -2));
+        AlertDialog.Builder prompt = new AlertDialog.Builder(getParentActivity())
+                .setTitle("Rename New File").setView(box)
+                .setPositiveButton("Save", (d, i) -> {
+                    String name = input.getText().toString().trim();
+                    if (name.isEmpty() || name.equals(".") || name.equals("..") || name.contains("/")
+                            || name.contains("\\") || name.contains("\n") || target.find(path, name, false) != null
+                            || target.find(path, name, true) != null) {
+                        showNotice("Choose an unused file name.");
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (attached()) renameIncoming(incoming, target, path, decision);
+                        }, 180);
+                    } else decision.save(name, null);
+                }).setNegativeButton("Skip", null)
+                .setOnCancelListener(d -> finishCheck());
+        if (showDialog(prompt.create()) == null) finishCheck();
+    }
+
+    private void checkDownload(StorageItem item, Uri tree) {
+        enqueueCheck(() -> {
+            checkingDownload = item;
+            showNotice("Checking the destination folder");
+            Uri input = source(item);
+            StorageItem result = new StorageItem();
+            ColdStorageDestination[] folder = new ColdStorageDestination[1];
+            StorageItem[] match = new StorageItem[1];
+            background(() -> {
+                android.content.ContentResolver resolver = ApplicationLoader.applicationContext.getContentResolver();
+                result.name = item.name;
+                result.sha256 = ColdStorageHashes.read(resolver.openInputStream(input), null, result);
+                if (!item.sha256.isEmpty() && !item.sha256.equals(result.sha256)) throw new java.io.IOException();
+                folder[0] = new ColdStorageDestination(resolver, tree);
+                match[0] = folder[0].scan(result);
+            }, () -> {
+                item.sha256 = result.sha256;
+                saveItems();
+                Decision save = (name, replace) -> {
+                    showNotice("Saving " + name);
+                    background(() -> folder[0].save(item, input, name, replace), () -> {
+                        showNotice("Download saved");
+                        finishCheck();
+                    }, "Unable to verify or save the download. Check the folder.");
+                };
+                if (match[0] == null) save.save(item.name, null);
+                else resolveConflict(item, match[0], folder[0].files, "", save);
+            }, "Could not verify the file or folder. Download skipped.");
+        });
     }
 
     private StorageItem itemFromUri(Uri uri) {
@@ -721,7 +953,6 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             long self = UserConfig.getInstance(currentAccount).getClientUserId();
             for (int i = 0; i < uris.size(); i++) {
                 StorageItem item = uploadItems.get(i);
-                item.remotePath = item.fullPath() + "\n#" + item.id;
                 String marker = MARKER + item.remotePath;
                 if (marker.length() > 1024 || item.remotePath.split("/").length > 64) {
                     item.status = STATUS_FAILED;
@@ -1004,6 +1235,11 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             labels.add("Restore");
             labels.add("Remove from Library");
         } else {
+            if (!single) {
+                boolean filesOnly = true;
+                for (StorageItem file : selection) if (file.folder) filesOnly = false;
+                if (filesOnly) labels.add("Download");
+            }
             if (single && !first.folder) {
                 labels.add("Open");
                 labels.add("Share");
@@ -1039,6 +1275,10 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                     return;
                 case "Details": details(first); return;
                 case "Rename": rename(first); return;
+                case "Download":
+                    exitSelection();
+                    chooseDestination(selection);
+                    return;
                 case "Retry Upload": retryUpload(first); return;
                 case "Remove Offline Copy":
                     if (first.remoteId == 0 && TextUtils.isEmpty(first.uri)) {
@@ -1097,7 +1337,8 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         String detail = (item.folder ? folderCount(item) + " items" : fileType(item) + "  ·  " + formatSize(item.size))
                 + "\nMy Files / " + item.fullPath()
                 + "\nAdded " + android.text.format.DateFormat.format("MMM d, yyyy · h:mm a", item.created);
-        if (!item.folder) detail += "\n" + statusLabel(item);
+        if (!item.folder) detail += "\n" + statusLabel(item) + "\n\nSHA-256\n"
+                + (item.sha256.isEmpty() ? "Pending verification" : item.sha256);
         if (item.trashed > 0) detail += "\nTrashed " + android.text.format.DateFormat.format("MMM d, yyyy", item.trashed);
         showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(item.name)
                 .setMessage(detail).setPositiveButton("Done", null).create());
@@ -1135,7 +1376,14 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                 new String[]{"Videos", "Images", "Audio", "Documents", "Other"}, sizes, values,
                 offlineBytes == 0 ? "0 B" : formatSize(offlineBytes), last, synced, pendingCount, failed);
         showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Storage Details")
-                .setView(report).setPositiveButton("Done", null).create());
+                .setView(report).setNeutralButton("Generate Hashes", (dialog, which) ->
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (attached()) showDialog(new AlertDialog.Builder(getParentActivity())
+                                    .setTitle("Generate SHA-256 Hashes")
+                                    .setMessage("Checking older files may require downloading them. Continue?")
+                                    .setPositiveButton("Continue", (d, i) -> enqueueCheck(() -> fillHashes(null)))
+                                    .setNegativeButton("Cancel", null).create());
+                        }, 180)).setPositiveButton("Done", null).create());
     }
 
     private void retryUpload(StorageItem item) {
@@ -1156,15 +1404,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             showNotice("Upload Failed: File Source Unavailable");
             return;
         }
-        item.status = STATUS_UPLOADING;
-        item.error = "";
-        saveItems();
-        render();
-        ArrayList<Uri> uris = new ArrayList<>();
-        uris.add(uri);
-        ArrayList<StorageItem> retry = new ArrayList<>();
-        retry.add(item);
-        list.postDelayed(() -> uploadToCloud(uris, retry), 180);
+        checkUpload(item);
     }
 
     private void rename(StorageItem item) {
@@ -1220,6 +1460,8 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                 item.id = object.optString("id", item.id);
                 if (!item.id.matches("[0-9a-f-]{36}")) item.id = java.util.UUID.randomUUID().toString();
                 item.remoteId = object.optInt("remoteId", 0);
+                item.sha256 = object.optString("sha256", "");
+                item.replaceId = object.optString("replaceId", "");
                 item.remotePath = object.optString("remotePath", item.fullPath());
                 item.trashed = object.optLong("trashed", 0);
                 item.trashRoot = object.optBoolean("trashRoot", false);
@@ -1252,6 +1494,8 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                 object.put("created", item.created);
                 object.put("id", item.id);
                 object.put("remoteId", item.remoteId);
+                object.put("sha256", item.sha256);
+                object.put("replaceId", item.replaceId);
                 object.put("remotePath", item.remotePath);
                 object.put("trashed", item.trashed);
                 object.put("batch", item.batch);

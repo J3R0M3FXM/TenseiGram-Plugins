@@ -243,9 +243,36 @@ public class FileLoader extends BaseController {
         return localInstance;
     }
 
+    private final ColdStorageTransfers storageTransfers = new ColdStorageTransfers();
+    private final FileLoaderPriorityQueue storageDownloads;
+
+    boolean isStorageDocument(Object parent) {
+        if (!(parent instanceof MessageObject)) return false;
+        MessageObject object = (MessageObject) parent;
+        return object.getDialogId() == UserConfig.getInstance(currentAccount).getClientUserId()
+                && object.messageOwner.message != null && object.messageOwner.message.startsWith("[Cold Storage] ");
+    }
+
     public FileLoader(int instance) {
         super(instance);
         filePathDatabase = new FilePathDatabase(instance);
+        storageDownloads = new FileLoaderPriorityQueue(instance, "Cold Storage", FileLoaderPriorityQueue.TYPE_LARGE, fileLoaderQueue) {
+            @Override public void checkLoadingOperations(boolean immediate) {
+                for (FileLoadOperation op : new java.util.ArrayList<>(allOperations))
+                    storageTransfers.submit(op, op::start);
+            }
+
+            @Override public boolean remove(FileLoadOperation op) {
+                boolean removed = super.remove(op);
+                if (removed) storageTransfers.release(op);
+                return removed;
+            }
+
+            @Override public void cancel(FileLoadOperation op) {
+                super.cancel(op);
+                storageTransfers.release(op);
+            }
+        };
         for (int i = 0; i < smallFilesQueue.length; i++)  {
             smallFilesQueue[i] = new FileLoaderPriorityQueue(instance, "smallFilesQueue dc" + (i + 1), FileLoaderPriorityQueue.TYPE_SMALL, fileLoaderQueue);
             largeFilesQueue[i] = new FileLoaderPriorityQueue(instance, "largeFilesQueue dc" + (i + 1), FileLoaderPriorityQueue.TYPE_LARGE, fileLoaderQueue);
@@ -401,6 +428,10 @@ public class FileLoader extends BaseController {
     }
 
     public void uploadFile(final String location, final boolean encrypted, final boolean small, final long estimatedSize, final int type, boolean forceSmallFile) {
+        uploadFile(location, encrypted, small, estimatedSize, type, forceSmallFile, false);
+    }
+
+    void uploadFile(final String location, final boolean encrypted, final boolean small, final long estimatedSize, final int type, boolean forceSmallFile, boolean storage) {
         if (location == null) {
             return;
         }
@@ -443,7 +474,9 @@ public class FileLoader extends BaseController {
                         } else {
                             uploadOperationPaths.remove(location);
                         }
-                        if (small) {
+                        if (storage) {
+                            storageTransfers.release(operation);
+                        } else if (small) {
                             currentUploadSmallOperationsCount--;
                             if (currentUploadSmallOperationsCount < 1) {
                                 FileUploadOperation operation12 = uploadSmallOperationQueue.poll();
@@ -479,7 +512,9 @@ public class FileLoader extends BaseController {
                         if (delegate != null) {
                             delegate.fileDidFailedUpload(location, encrypted);
                         }
-                        if (small) {
+                        if (storage) {
+                            storageTransfers.release(operation);
+                        } else if (small) {
                             currentUploadSmallOperationsCount--;
                             if (currentUploadSmallOperationsCount < 1) {
                                 FileUploadOperation operation1 = uploadSmallOperationQueue.poll();
@@ -508,7 +543,9 @@ public class FileLoader extends BaseController {
                     }
                 }
             });
-            if (small) {
+            if (storage) {
+                storageTransfers.submit(operation, operation::start);
+            } else if (small) {
                 if (currentUploadSmallOperationsCount < 1) {
                     currentUploadSmallOperationsCount++;
                     operation.start();
@@ -930,7 +967,9 @@ public class FileLoader extends BaseController {
         FileLoaderPriorityQueue loaderQueue;
         int index = Utilities.clamp(operation.getDatacenterId() - 1, 4, 0);
         boolean isStory = parentObject instanceof TL_stories.StoryItem;
-        if (operation.totalBytesCount > 20 * 1024 * 1024 || isStory) {
+        if (document != null && stream == null && isStorageDocument(parentObject)) {
+            loaderQueue = storageDownloads;
+        } else if (operation.totalBytesCount > 20 * 1024 * 1024 || isStory) {
             loaderQueue = largeFilesQueue[index];
         } else {
             loaderQueue = smallFilesQueue[index];

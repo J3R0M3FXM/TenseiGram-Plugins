@@ -8,6 +8,7 @@ import java.util.UUID;
 final class ColdStorageIndex {
     static final class StorageItem {
         String name = "", path = "", uri = "", mime = "", error = "";
+        String sha256 = "", replaceId = "";
         String id = UUID.randomUUID().toString(), batch = "", remotePath = "";
         boolean folder, starred, trashRoot;
         long size, created, trashed;
@@ -33,6 +34,7 @@ final class ColdStorageIndex {
             copy.status = status;
             copy.remoteId = remoteId;
             copy.remotePath = remotePath;
+            copy.sha256 = sha256;
             copy.error = error;
             return copy;
         }
