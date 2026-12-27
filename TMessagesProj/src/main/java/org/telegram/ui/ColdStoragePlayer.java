@@ -722,6 +722,26 @@ final class ColdStoragePlayer extends Dialog {
         return isShowing() && queue.get(position) == item;
     }
 
+    int requestGeneration() { return generation; }
+
+    boolean current(StorageItem item, int expectedGeneration) {
+        return generation == expectedGeneration && current(item);
+    }
+
+    void unavailable(StorageItem item, int expectedGeneration, String code) {
+        if (current(item, expectedGeneration)) advance(expectedGeneration, true, ColdStorageStream.safeCode(code));
+    }
+
+    private static String playbackFailure(Exception error) {
+        Throwable cause = error;
+        for (int depth=0; cause != null && depth<10; depth++, cause=cause.getCause()) {
+            if (cause instanceof ColdStorageStream.Failure) return ((ColdStorageStream.Failure) cause).code;
+        }
+        if (error instanceof androidx.media3.common.PlaybackException)
+            return ((androidx.media3.common.PlaybackException) error).getErrorCodeName();
+        return "MEDIA_PLAYBACK_FAILED";
+    }
+
     void stream(StorageItem item, int account, org.telegram.tgnet.TLRPC.Document document) {
         ready(item, Uri.parse("memory://media/" + item.id), () -> new ColdStorageStream(account, document));
     }
@@ -791,7 +811,7 @@ final class ColdStoragePlayer extends Dialog {
             }
 
             @Override public void onError(VideoPlayer source, Exception error) {
-                screen.post(() -> advance(token, true));
+                screen.post(() -> advance(token, true, playbackFailure(error)));
             }
 
             @Override public void onVideoSizeChanged(int w, int h, int rotation, float pixelRatio) {
@@ -812,11 +832,15 @@ final class ColdStoragePlayer extends Dialog {
             engine.setPlaybackSpeed(SPEEDS[speedIndex]);
             engine.play();
         } catch (RuntimeException error) {
-            advance(token, true);
+            advance(token, true, playbackFailure(error));
         }
     }
 
     private void advance(int token, boolean failed) {
+        advance(token, failed, "MEDIA_PLAYBACK_FAILED");
+    }
+
+    private void advance(int token, boolean failed, String reason) {
         if (token != generation || !isShowing()) return;
         reset();
         toggle.setEnabled(true);
@@ -827,6 +851,17 @@ final class ColdStoragePlayer extends Dialog {
         hint.setText(failed ? "Tap Play to retry" : "Replay");
         showControls();
         time.setText(failed ? "Unavailable" : "Finished");
+        if (failed) {
+            TextView problem = label(16);
+            problem.setSingleLine(false);
+            problem.setMaxLines(4);
+            problem.setGravity(Gravity.CENTER);
+            problem.setText("Unable to play this file\n" + ColdStorageStream.safeCode(reason));
+            problem.setPadding(dp(24), dp(16), dp(24), dp(16));
+            FrameLayout.LayoutParams message = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
+            message.topMargin = dp(112);
+            screen.addView(problem, message);
+        }
         int following = ColdStoragePlaylist.following(position, queue.size(), repeatMode, failed);
         if (following >= 0) {
             int expected = generation;
