@@ -533,7 +533,6 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private ColdStoragePlayer player;
-    private final java.util.HashSet<String> loadingMedia = new java.util.HashSet<>();
 
     private void openPlayer(StorageItem first) {
         ArrayList<StorageItem> queue = ColdStoragePlaylist.build(items, first, section == 1 ? 1 : sort);
@@ -548,20 +547,41 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private void loadTrack(StorageItem item) {
-        if (!attached() || player == null || loadingMedia.contains(item.id)) return;
+        ColdStoragePlayer session = player;
+        if (!attached() || session == null) return;
         if (item.trashed != 0 || !items.contains(item)) {
-            player.ready(item, null);
-        } else if (offline(item).isFile() || item.remoteId <= 0 && hasLocalSource(item)) {
-            player.ready(item, source(item));
-        } else if (active.contains(item.id)) {
-            ColdStoragePlayer session = player;
-            AndroidUtilities.runOnUIThread(() -> {
-                if (player == session && session.current(item)) loadTrack(item);
-            }, 400);
-        } else if (item.remoteId > 0) {
-            loadingMedia.add(item.id);
-            access(item, "Play");
-        } else player.ready(item, null);
+            session.ready(item, null);
+            return;
+        }
+        if (offline(item).isFile() || item.remoteId <= 0 && hasLocalSource(item)) {
+            session.ready(item, source(item));
+            return;
+        }
+        if (item.remoteId <= 0) {
+            session.ready(item, null);
+            return;
+        }
+        // Resolve metadata only. The player requests byte ranges as it reads and seeks.
+        TLRPC.TL_messages_getMessages request = new TLRPC.TL_messages_getMessages();
+        request.id.add(item.remoteId);
+        int token = getConnectionsManager().sendRequest(request, (result, error) ->
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!attached() || player != session || !session.current(item)) return;
+                    Uri stream = null;
+                    if (result instanceof TLRPC.messages_Messages) {
+                        for (TLRPC.Message message : ((TLRPC.messages_Messages) result).messages) {
+                            TLRPC.Document doc = MessageObject.getDocument(message);
+                            if (message.id != item.remoteId || MessageObject.getDialogId(message) != owner
+                                    || !(MARKER + item.remotePath).equals(message.message) || doc == null
+                                    || doc.size <= 0 || doc.mime_type == null) continue;
+                            stream = org.telegram.messenger.FileStreamLoadOperation.prepareUri(currentAccount,
+                                    doc, new MessageObject(currentAccount, message, false, false));
+                            break;
+                        }
+                    }
+                    session.ready(item, stream);
+                }));
+        getConnectionsManager().bindRequestToGuid(token, classGuid);
     }
 
     private void access(StorageItem item, String action) {
@@ -574,7 +594,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             return;
         }
         if (active.contains(item.id)) { showNotice("Transfer in progress"); return; }
-        if (!action.equals("Play") && !action.equals("Verify") && (!action.equals("Download") || item.remoteId <= 0 || offline(item).isFile()) && hasLocalSource(item)) {
+        if (!action.equals("Verify") && (!action.equals("Download") || item.remoteId <= 0 || offline(item).isFile()) && hasLocalSource(item)) {
             if (action.equals("Keep Offline")) copy(item, source(item), "");
             else deliver(item, action);
             return;
@@ -600,13 +620,6 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                             File file = getFileLoader().getPathToAttach(doc);
                             Runnable ready = () -> {
                                 if (file.isFile() && file.length() == doc.size) {
-                                    if (loadingMedia.remove(item.id)) {
-                                        active.remove(item.id);
-                                        downloadNames.remove(item.id);
-                                        render();
-                                        if (player != null) player.ready(item, Uri.fromFile(file));
-                                        return;
-                                    }
                                     Runnable next = hashReady.remove(item.id);
                                     if (next == null) copy(item, Uri.fromFile(file), action);
                                     else {
@@ -637,7 +650,6 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private void transferFailed(StorageItem item) {
-        if (loadingMedia.remove(item.id) && player != null) player.ready(item, null);
         finishDownload(item);
         if (hashReady.remove(item.id) != null) finishCheck();
         active.remove(item.id);

@@ -230,13 +230,20 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
         this.looper = looper;
     }
 
+    private boolean bufferCloudStream;
+
+    // Opt in before preparation. Keep the default startup policy for other players.
+    public void enableCloudStreamBuffer() {
+        bufferCloudStream = true;
+    }
+
     private void ensurePlayerCreated() {
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
             .setAllocator(new DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE))
             .setBufferDurationsMs(
                 DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
                 DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
-                isStory ? 1000 : 100,
+                bufferCloudStream ? 1500 : isStory ? 1000 : 100,
                 isStory ? 1000
                         : DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS)
             .setTargetBufferBytes(DefaultLoadControl.DEFAULT_TARGET_BUFFER_BYTES)

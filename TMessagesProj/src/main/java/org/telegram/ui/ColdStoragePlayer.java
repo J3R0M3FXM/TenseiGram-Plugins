@@ -7,6 +7,9 @@ import android.net.Uri;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
+import android.view.TextureView;
+import androidx.media3.common.Player;
+import org.telegram.ui.Components.VideoPlayer;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.*;
@@ -25,7 +28,7 @@ final class ColdStoragePlayer extends Dialog {
     private final ListView list;
     private final TextView title, counter, toggle, time, previous, next;
     private final SeekBar seek;
-    private VideoView video;
+    private VideoPlayer video;
     private int position, generation;
     private boolean prepared, dragging;
 
@@ -56,7 +59,7 @@ final class ColdStoragePlayer extends Dialog {
             public void onStartTrackingTouch(SeekBar bar) { dragging = true; }
             public void onStopTrackingTouch(SeekBar bar) {
                 dragging = false;
-                if (prepared) video.seekTo((int) (video.getDuration() * (long) bar.getProgress() / 1000));
+                if (prepared) video.seekTo(video.getDuration() * bar.getProgress() / 1000);
             }
             public void onProgressChanged(SeekBar bar, int value, boolean user) {}
         });
@@ -70,7 +73,7 @@ final class ColdStoragePlayer extends Dialog {
         toggle = button("Play", () -> {
             if (!prepared) { play(position); return; }
             if (video.isPlaying()) video.pause();
-            else video.start();
+            else video.play();
             update();
         });
         for (View control : new View[]{previous, toggle, next})
@@ -120,11 +123,13 @@ final class ColdStoragePlayer extends Dialog {
         generation++;
         screen.removeCallbacks(tick);
         prepared = dragging = false;
-        if (video != null) video.stopPlayback();
+        if (video != null) video.releasePlayer(false);
         video = null;
         screen.removeAllViews();
         seek.setEnabled(false);
         seek.setProgress(0);
+        seek.setSecondaryProgress(0);
+        screen.setKeepScreenOn(false);
         time.setText("");
     }
 
@@ -153,27 +158,71 @@ final class ColdStoragePlayer extends Dialog {
         if (!isShowing() || queue.get(position) != item || video != null) return;
         int token = generation;
         if (uri == null) { advance(token, true); return; }
-        VideoView player = new VideoView(getContext());
-        video = player;
-        screen.addView(player, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
-        player.setOnPreparedListener(mp -> {
-            if (generation != token) return;
-            if (mp.getVideoWidth() == 0 && mp.getVideoHeight() == 0) {
-                TextView audio = label(22);
-                audio.setGravity(Gravity.CENTER);
-                audio.setText("♫   " + item.name);
-                screen.addView(audio, -1, -1);
+        VideoPlayer engine = new VideoPlayer();
+        video = engine;
+        TextureView texture = new TextureView(getContext());
+        screen.addView(texture, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+        engine.setTextureView(texture);
+        engine.handleAudioFocus(true);
+        if ("tg".equals(uri.getScheme())) engine.enableCloudStreamBuffer();
+        TextView status = label(17);
+        status.setGravity(Gravity.CENTER);
+        status.setText("Buffering…");
+        status.setBackgroundColor(0x80000000);
+        screen.addView(status, -1, -1);
+        engine.setDelegate(new VideoPlayer.VideoPlayerDelegate() {
+            private boolean hasPicture;
+            private float ratio;
+
+            @Override public void onStateChanged(boolean playing, int state) {
+                if (token != generation) return;
+                if (state == Player.STATE_ENDED) {
+                    screen.post(() -> advance(token, false));
+                    return;
+                }
+                screen.setKeepScreenOn(playing);
+                if (state == Player.STATE_BUFFERING) {
+                    status.setVisibility(View.VISIBLE);
+                    status.setText("Buffering…");
+                } else if (state == Player.STATE_READY) {
+                    prepared = true;
+                    toggle.setEnabled(true);
+                    seek.setEnabled(engine.getDuration() > 0);
+                    status.setText("♫   " + item.name);
+                    status.setVisibility(hasPicture ? View.GONE : View.VISIBLE);
+                    update();
+                }
             }
-            prepared = true;
-            toggle.setEnabled(true);
-            seek.setEnabled(player.getDuration() > 0);
-            player.start();
-            update();
+
+            @Override public void onError(VideoPlayer source, Exception error) {
+                screen.post(() -> advance(token, true));
+            }
+
+            private void fit() {
+                if (generation != token || ratio <= 0 || screen.getWidth() == 0 || screen.getHeight() == 0) return;
+                int width = Math.min(screen.getWidth(), Math.round(screen.getHeight() * ratio));
+                texture.setLayoutParams(new FrameLayout.LayoutParams(width, Math.round(width / ratio), Gravity.CENTER));
+            }
+
+            @Override public void onVideoSizeChanged(int w, int h, int rotation, float pixelRatio) {
+                if (token != generation || w <= 0 || h <= 0) return;
+                ratio = w * pixelRatio / h;
+                if (rotation == 90 || rotation == 270) ratio = 1f / ratio;
+                texture.post(this::fit);
+            }
+
+            @Override public void onRenderedFirstFrame() {
+                if (generation != token) return;
+                hasPicture = true;
+                status.setVisibility(View.GONE);
+            }
         });
-        player.setOnCompletionListener(mp -> advance(token, false));
-        player.setOnErrorListener((mp, what, extra) -> { advance(token, true); return true; });
-        try { player.setVideoURI(uri); }
-        catch (RuntimeException error) { advance(token, true); }
+        try {
+            engine.preparePlayer(uri, "other");
+            engine.play();
+        } catch (RuntimeException error) {
+            advance(token, true);
+        }
     }
 
     private void advance(int token, boolean failed) {
@@ -190,8 +239,8 @@ final class ColdStoragePlayer extends Dialog {
         }
     }
 
-    private static String clock(int millis) {
-        int seconds = Math.max(0, millis / 1000);
+    private static String clock(long millis) {
+        long seconds = Math.max(0L, millis / 1000);
         return String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
     }
 
@@ -199,7 +248,8 @@ final class ColdStoragePlayer extends Dialog {
 
     private void update() {
         if (!prepared) return;
-        int duration = video.getDuration(), current = video.getCurrentPosition();
+        long duration = video.getDuration(), current = video.getCurrentPosition();
+        seek.setSecondaryProgress(video.getBufferedPercentage() * 10);
         time.setText(clock(current) + " / " + clock(duration));
         if (!dragging && duration > 0) seek.setProgress((int) (current * 1000L / duration));
         toggle.setText(video.isPlaying() ? "Pause" : "Play");
