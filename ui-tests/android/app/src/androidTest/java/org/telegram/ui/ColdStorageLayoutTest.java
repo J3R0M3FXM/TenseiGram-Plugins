@@ -1,0 +1,142 @@
+package org.telegram.ui;
+
+import static org.junit.Assert.*;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.view.View;
+import android.view.Gravity;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import java.io.*;
+
+@RunWith(AndroidJUnit4.class)
+public class ColdStorageLayoutTest {
+    @Test public void storageAtPhoneWidths() {
+        android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
+        runner.runOnMainSync(() -> {
+            Context c = new android.view.ContextThemeWrapper(runner.getTargetContext(), android.R.style.Theme_Material_Light_NoActionBar);
+            for (int width : new int[]{320, 412, 430}) {
+                render(c,width,width==430,true);
+                render(c,width,width==430,false);
+            }
+        });
+    }
+
+    private Rect bounds(LinearLayout root, View child) {
+        Rect r = new Rect(0,0,child.getWidth(),child.getHeight());
+        root.offsetDescendantRectToMyCoords(child,r);
+        return r;
+    }
+
+    private void render(Context context, int width, boolean night, boolean grid) {
+        float scale = context.getResources().getDisplayMetrics().density;
+        ColdStorageSurface s = new ColdStorageSurface(context,night);
+        s.totals("908.2 MB",38,1);
+        s.state(0,grid,"All Types","Name",0,false);
+        s.syncState(false,false);
+        s.path.setText("My Files");
+        ColdStorageSurface.Entry folder = s.new Entry(false,true,false,false,false,"Projects","0 items","",s.muted,false);
+        s.folderIcon(folder.tile);
+        s.addRow(folder.root);
+        ColdStorageSurface.Entry[] entries = new ColdStorageSurface.Entry[6];
+        for (int i=0;i<6;i++) {
+            int index = i;
+            String[] names={"Launch_Film_1907460654602362993.mp4","Coast.jpg","Planning.pdf","Blueprint.png","Dusk.jpg","Winter.mp4"};
+            ColdStorageSurface.Entry e = s.new Entry(grid,false,false,false,i==1,names[i],grid?"3.2 MB":"3.2 MB  ·  Dec 26, 2026","Synced",s.green,true);
+            entries[i]=e;
+            // Synthetic artwork only. No access to the phone library.
+            e.tile.addView(new View(context) {
+                @Override protected void onDraw(Canvas c) {
+                    int[] palette={0xff244364,0xff217780,0xffc89c4d,0xff335893,0xffba6251,0xff486766};
+                    Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    float w=getWidth(), h=getHeight();
+                    c.drawColor(palette[index]);
+                    p.setColor(0xffffcf8d);
+                    c.drawCircle(.72f*w,.38f*h,.21f*h,p);
+                    p.setColor(0x8853c6bd);
+                    c.drawOval(-w,h*.38f,w*.81f,2*h,p);
+                    p.setColor(0xcc173248);
+                    c.drawOval(.20f*w,h*.60f,w*1.8f,h*2,p);
+                }
+            },-1,-1);
+            if (!grid) s.addRow(e.root);
+            else if (i%2==1) s.addPair(entries[i-1].root,e.root);
+        }
+        LinearLayout root = new LinearLayout(context);
+        root.setOrientation(LinearLayout.VERTICAL);
+        TextView title = new TextView(context);
+        title.setText("‹     Cold Storage");
+        title.setTextSize(21);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        title.setTextColor(Color.WHITE);
+        title.setTypeface(s.heading);
+        title.setBackgroundColor(ColdStorageSurface.NAVY);
+        title.setPadding((int)(16*scale),0,0,0);
+        root.addView(title,-1,(int)(54*scale));
+        root.addView(s,new LinearLayout.LayoutParams(-1,0,1));
+        measure(root,width,826,scale);
+        Rect first = bounds(root,entries[0].tile);
+        assertTrue(first.width()>0 && first.height()>0);
+        assertTrue(bounds(root,folder.root).bottom<=first.top);
+        assertFalse(Rect.intersects(first,bounds(root,entries[0].more)));
+        assertFalse(Rect.intersects(first,bounds(root,entries[0].download)));
+        assertTrue(bounds(root,s.search).width()>100*scale);
+        assertEquals(entries[0].root.getHeight(),entries[1].root.getHeight());
+        assertTrue(bounds(root,entries[0].more).right<=bounds(root,entries[0].root).right);
+        assertEquals("1 folder",ColdStorageSurface.count(1,"folder"));
+        screenshot(context,root,"cold-"+width+(grid?"-grid":"-list"));
+        if (grid && width==412) {
+            LinearLayout stats = s.breakdown("908.2 MB","38 files  ·  1 folder",
+                    new String[]{"Videos","Images","Audio","Documents","Other"},
+                    new long[]{645,170,25,68,0},new String[]{"645 MB","170 MB","25 MB","68.2 MB",""},
+                    "7 MB","Dec 27, 2:45 PM",38,0,0);
+            measure(stats,320,465,scale);
+            screenshot(context,stats,"cold-breakdown");
+        }
+    }
+
+    private void measure(View v,int w,int h,float scale) {
+        int width=Math.round(w*scale),height=Math.round(h*scale);
+        v.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));
+        v.layout(0,0,width,height);
+    }
+
+    private void screenshot(Context activity, View decor, String name) {
+        try {
+      Bitmap image =
+          Bitmap.createBitmap(decor.getWidth(), decor.getHeight(), Bitmap.Config.ARGB_8888);
+      decor.draw(new android.graphics.Canvas(image));
+      android.content.ContentValues values = new android.content.ContentValues();
+      values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name + ".png");
+      values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/png");
+      values.put(
+          android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/OneGramUiChecks");
+      values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+      android.net.Uri uri =
+          activity
+              .getContentResolver()
+              .insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+      assertNotNull(uri);
+      try (OutputStream out = activity.getContentResolver().openOutputStream(uri)) {
+        assertNotNull(out);
+        assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, out));
+      }
+      values.clear();
+      values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+      activity.getContentResolver().update(uri, values, null, null);
+      image.recycle();
+    } catch (IOException e) {
+      throw new AssertionError(e);
+    }
+  }
+}

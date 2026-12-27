@@ -8,6 +8,7 @@ android {
 }
 tasks.register('copyPrimeLoader', Copy) {
  from '../../../TMessagesProj/src/main/java/org/telegram/ui/PrimeAppAssets.java'
+ from '../../../TMessagesProj/src/main/java/org/telegram/ui/ColdStorageSurface.java'
  from '../../../TMessagesProj/src/main/java/org/telegram/ui/ProprietaryFooterView.java'
  from('../../../TMessagesProj/src/main/java/org/telegram/ui/Components') { include 'ComposerDraftStore.java', 'AccountTilesView.java', 'LocalAccountTiles.java', 'XWebPolicy.java', 'XPostMediaBridge.java', 'RetainedServiceSessions.java'; into 'Components' }
  from('../../../TMessagesProj/src/main/java/org/telegram/ui/Components/composer') { include 'MessagingUi.java', 'ComposerSurface.java', 'ComposerLinks.java', 'ContactListSurface.java', 'ComposerScheduleView.java', 'ComposerTextTools.java', 'PublicationHistorySurface.java'; into 'Components/composer' }
@@ -15,6 +16,7 @@ tasks.register('copyPrimeLoader', Copy) {
 }
 preBuild.dependsOn copyPrimeLoader
 dependencies {
+ implementation 'androidx.core:core:1.13.1'
  androidTestImplementation 'androidx.test:runner:1.6.2'
  androidTestImplementation 'androidx.test:rules:1.6.1'
  androidTestImplementation 'androidx.test.ext:junit:1.2.1'

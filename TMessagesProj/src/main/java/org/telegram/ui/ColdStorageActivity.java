@@ -66,15 +66,13 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     private SharedPreferences preferences;
     private LinearLayout list;
     private TextView pathView;
-    private TextView summaryView;
+    private ColdStorageSurface surface;
     private EditText searchView;
     private TextView selectionInfo;
-    private TextView viewModeButton;
     private LinearLayout selectionBar;
     private String currentPath = "";
     private String query = "";
     private String categoryFilter = "";
-    private int background;
     private int card;
     private int titleColor;
     private int subtitleColor;
@@ -86,10 +84,8 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     private static final String[] SORTS = {"Name", "Newest", "Largest"};
     private static final String[] TYPES = {"All Types", "Folders", "Video", "Audio", "Images", "Documents", "APKs", "Archives", "Other"};
     private static final String[] KEYS = {"", "folder", "video", "audio", "image", "document", "apk", "archive", "other"};
-    private final TextView[] tabs = new TextView[TABS.length];
     private final ArrayList<StorageItem> visible = new ArrayList<>();
     private int section, sort, limit = 60;
-    private TextView filterButton, sortButton;
     private LinearLayout actions;
     private ScrollView browser;
     private Typeface regular, strong, heading;
@@ -107,23 +103,23 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
     @Override
     public boolean isLightStatusBar() {
-        return !TenseiTheme.isDark(getParentActivity());
+        return false;
     }
 
     @Override
     public View createView(Context context) {
         dark = TenseiTheme.isDark(context);
-        background = TenseiTheme.getBgColor(context);
-        card = TenseiTheme.getCardColor(context);
-        titleColor = TenseiTheme.getTitleColor(context);
-        subtitleColor = TenseiTheme.getSubtitleColor(context);
-        accent = TenseiTheme.getSwitchTrackChecked(context);
+        surface = new ColdStorageSurface(context, dark);
+        card = surface.paper;
+        titleColor = surface.ink;
+        subtitleColor = surface.muted;
+        accent = surface.blue;
         preferences = context.getSharedPreferences(PREFS + "_" + owner, Context.MODE_PRIVATE);
         hidden.addAll(preferences.getStringSet("hidden", Collections.emptySet()));
         gridMode = preferences.getBoolean(VIEW_MODE_KEY, false);
-        regular = Typeface.createFromAsset(context.getAssets(), "fonts/Lato-Regular.ttf");
-        strong = Typeface.createFromAsset(context.getAssets(), "fonts/Lato-Bold.ttf");
-        heading = Typeface.createFromAsset(context.getAssets(), "fonts/RobotoCondensed-Variable.ttf");
+        regular = surface.regular;
+        strong = surface.bold;
+        heading = surface.heading;
         sort = preferences.getInt("storage_sort", 0);
         if (sort < 0 || sort >= SORTS.length) sort = 0;
         selectionMode = false;
@@ -141,8 +137,10 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setTitle("Cold Storage");
-        actionBar.setBackgroundColor(background);
-        actionBar.setItemsColor(titleColor, false);
+        actionBar.setBackgroundColor(ColdStorageSurface.NAVY);
+        actionBar.setItemsColor(Color.WHITE, false);
+        actionBar.setTitleColor(Color.WHITE);
+        if (actionBar.getTitleTextView() != null) actionBar.getTitleTextView().setTypeface(heading);
         actionBar.setItemsBackgroundColor(Theme.getColor(Theme.key_actionBarDefaultSelector), false);
 
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
@@ -150,58 +148,20 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                 if (id == -1 && ColdStorageActivity.this.onBackPressed(true)) finishFragment();
             }
         });
-        LinearLayout root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(background);
-        LinearLayout nav = new LinearLayout(context);
-        nav.setBackgroundColor(card);
-        int[] icons = {R.drawable.msg_folders, R.drawable.msg_recent, R.drawable.msg_fave,
-                R.drawable.msg_retry, R.drawable.msg_download, R.drawable.msg_delete};
-        for (int i = 0; i < tabs.length; i++) {
-            int position = i;
-            tabs[i] = text(context, TABS[i], i == 3 ? 13 : 12, titleColor, true);
-            tabs[i].setGravity(Gravity.CENTER);
-            tabs[i].setOnClickListener(v -> navigate(position, ""));
-            if (i == 3) continue;
-            android.graphics.drawable.Drawable glyph = context.getResources().getDrawable(icons[i]).mutate();
-            glyph.setBounds(0, 0, AndroidUtilities.dp(21), AndroidUtilities.dp(21));
-            tabs[i].setCompoundDrawables(null, glyph, null, null);
-            tabs[i].setCompoundDrawablePadding(AndroidUtilities.dp(3));
-            tabs[i].setMinHeight(AndroidUtilities.dp(58));
-            nav.addView(tabs[i], lp(0, -2, 0, 0, 0, 0, 1));
+        browser = surface.browser;
+        list = surface.list;
+        actions = surface.nav;
+        pathView = surface.path;
+        for (int i = 0; i < surface.tabs.length; i++) {
+            final int position = i;
+            surface.tabs[i].setOnClickListener(v -> navigate(position, ""));
         }
-        root.addView(nav);
-        browser = new ScrollView(context);
-        root.addView(browser, lp(-1, 0, 0, 0, 0, 0, 1));
-        LinearLayout content = new LinearLayout(context);
-        content.setOrientation(LinearLayout.VERTICAL);
-        browser.addView(content);
-        LinearLayout totals = new LinearLayout(context);
-        totals.setGravity(Gravity.CENTER_VERTICAL);
-        summaryView = text(context, "", 13, subtitleColor, false);
-        totals.addView(summaryView, lp(0, -2, 14, 0, 0, 0, 1));
-        summaryView.setOnClickListener(v -> storageDetails());
-        summaryView.setGravity(Gravity.CENTER_VERTICAL);
-        summaryView.setMinHeight(AndroidUtilities.dp(48));
-        syncButton = text(context, syncing ? "Syncing…" : "Sync Now", 14, accent, true);
-        syncButton.setGravity(Gravity.CENTER);
-        syncButton.setOnClickListener(v -> sync(0));
-        tabs[3].setPadding(AndroidUtilities.dp(6), 0, AndroidUtilities.dp(6), 0);
-        totals.addView(tabs[3], lp(-2, 48, 0, 0, 6, 0));
-        totals.addView(syncButton, lp(-2, 48, 6, 0, 14, 0));
-        root.addView(totals, 1);
-        searchView = new EditText(context);
-        searchView.setSingleLine(true);
-        searchView.setTextSize(14);
-        searchView.setTextColor(titleColor);
-        searchView.setHintTextColor(subtitleColor);
-        searchView.setHint("Search all folders");
-        searchView.setCompoundDrawablesWithIntrinsicBounds(R.drawable.msg_search, 0, 0, 0);
-        searchView.getCompoundDrawables()[0].mutate().setColorFilter(subtitleColor, PorterDuff.Mode.SRC_IN);
-        searchView.setCompoundDrawablePadding(AndroidUtilities.dp(10));
-        searchView.setPadding(AndroidUtilities.dp(14), 0, AndroidUtilities.dp(14), 0);
-        searchView.setBackgroundColor(card);
-        searchView.setTypeface(regular);
+        ((View) surface.summary.getParent()).setOnClickListener(v -> storageDetails());
+        surface.sync.setOnClickListener(v -> sync(0));
+        surface.syncState(syncing, false);
+        surface.upload.setOnClickListener(v -> pickFiles());
+        surface.newFolder.setOnClickListener(v -> createFolder());
+        searchView = surface.search;
         searchView.setText(query);
         searchView.addTextChangedListener(new TextWatcher() {
             @Override
@@ -215,54 +175,30 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             }
             @Override public void afterTextChanged(Editable s) {}
         });
-        content.addView(searchView, lp(-1, 48, 12, 0, 12, 0));
-        LinearLayout tools = new LinearLayout(context);
-        filterButton = button(tools, "", this::chooseType);
-        sortButton = button(tools, "", () -> showDialog(new AlertDialog.Builder(getParentActivity())
+        surface.filter.setOnClickListener(v -> chooseType());
+        surface.sort.setOnClickListener(v -> showDialog(new AlertDialog.Builder(getParentActivity())
                 .setTitle("Sort by").setItems(SORTS, (d, which) -> {
                     sort = which;
                     preferences.edit().putInt("storage_sort", sort).apply();
                     refresh();
                 }).create()));
-        viewModeButton = button(tools, "", () -> {
+        surface.viewMode.setOnClickListener(v -> {
             gridMode = !gridMode;
             preferences.edit().putBoolean(VIEW_MODE_KEY, gridMode).apply();
             render();
         });
-        button(tools, "Select", () -> { selectionMode = true; render(); });
-        content.addView(tools);
-        pathView = text(context, "", 17, titleColor, false);
-        pathView.setTypeface(heading);
-        pathView.setGravity(Gravity.CENTER_VERTICAL);
-        pathView.setSingleLine(true);
-        pathView.setEllipsize(TextUtils.TruncateAt.START);
-        pathView.setOnClickListener(v -> {
-            if (!query.isEmpty() || !categoryFilter.isEmpty()) navigate(section, currentPath);
-            else if (!currentPath.isEmpty()) up();
-        });
-        content.addView(pathView, lp(-1, 48, 14, 0, 14, 0));
-        list = new LinearLayout(context);
-        list.setOrientation(LinearLayout.VERTICAL);
-        content.addView(list);
-        actions = new LinearLayout(context);
-        actions.setBackgroundColor(card);
-        button(actions, "Storage", this::storageDetails);
-        button(actions, "New Folder", this::createFolder);
-        TextView upload = button(actions, "Upload Files", this::pickFiles);
-        upload.setBackgroundColor(accent);
-        upload.setTextColor(Color.WHITE);
-        root.addView(actions);
+        surface.select.setOnClickListener(v -> { selectionMode = true; render(); });
         selectionBar = new LinearLayout(context);
         selectionBar.setBackgroundColor(card);
         selectionInfo = button(selectionBar, "", this::exitSelection);
         selectionInfo.setContentDescription("Cancel Selection");
         button(selectionBar, "Select All", this::selectAllVisible);
         button(selectionBar, "Actions", () -> options(new ArrayList<>(selectedItems))).setTextColor(accent);
-        root.addView(selectionBar);
-        fragmentView = root;
+        surface.addView(selectionBar);
+        fragmentView = surface;
         render();
         sync(0);
-        return root;
+        return surface;
     }
 
     private TextView button(LinearLayout parent, String label, Runnable click) {
@@ -311,26 +247,12 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             int count = 0;
             long bytes = 0;
             for (StorageItem item : items) {
-                if (matches(item, KEYS[i])) { count++; bytes += item.size; }
+                if (matches(item, KEYS[i])) { count++; bytes += Math.max(0, item.size); }
             }
             labels[i] += "  ·  " + count + (bytes > 0 ? "  ·  " + formatSize(bytes) : "");
         }
         showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Filter by Type")
                 .setItems(labels, (d, which) -> { categoryFilter = KEYS[which]; refresh(); }).create());
-    }
-
-    private int categoryTint(String key) {
-        if (dark) return 0xff243448;
-        switch (key) {
-            case "image": return 0xffe4f0ff;
-            case "video": return 0xffeee6ff;
-            case "document": return 0xffe0f5ed;
-            case "audio": return 0xffffe9e4;
-            case "folder": return 0xffe8f1fb;
-            case "apk": return 0xffe5efff;
-            case "archive": return 0xfffff0dc;
-            default: return 0xffeef1f5;
-        }
     }
 
     private String categoryKey(StorageItem item) {
@@ -350,7 +272,6 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     private final java.util.Set<String> hidden = new java.util.HashSet<>();
     private final java.util.Set<String> active = new java.util.HashSet<>();
     private final java.util.Map<String, ArrayList<Runnable>> downloads = new java.util.HashMap<>();
-    private TextView syncButton;
     private StorageItem exportItem;
     private long owner;
     private boolean syncing, closed;
@@ -410,7 +331,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         TextView label = statusViews.get(item);
         if (label == null) return;
         int percent = (int) Math.min(100, (done * 100.0) / total);
-        label.setText((active.contains(item.id) ? "Downloading " : "Uploading ") + percent + "%  ·  "
+        label.setText(gridMode ? percent + "%" : (active.contains(item.id) ? "Downloading " : "Uploading ") + percent + "%  ·  "
                 + (done == 0 ? "0 B" : formatSize(done)) + " / " + formatSize(total));
         android.widget.ProgressBar bar = bars.get(item);
         if (bar != null) {
@@ -428,15 +349,6 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         bar.setVisibility(View.GONE);
         parent.addView(bar, lp(-1, 6, 0, 2, 0, 0));
         bars.put(item, bar);
-    }
-
-    private View downloadButton(StorageItem item) {
-        ImageView download = icon(getParentActivity(), R.drawable.msg_download, accent, 24);
-        download.setContentDescription("Download " + item.name);
-        download.setOnClickListener(v -> access(item, "Download"));
-        download.setEnabled(!active.contains(item.id));
-        download.setAlpha(active.contains(item.id) ? 0.45f : 1f);
-        return download;
     }
 
     private final java.util.Map<Integer, String> pending = new java.util.HashMap<>();
@@ -500,7 +412,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     private void sync(int offset) {
         if (!attached() || (offset == 0 && syncing)) return;
         syncing = true;
-        syncButton.setText("Syncing…");
+        surface.syncState(true, false);
         TLRPC.TL_messages_search search = new TLRPC.TL_messages_search();
         search.peer = getMessagesController().getInputPeer(owner);
         search.q = "Cold Storage";
@@ -525,8 +437,8 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                             return;
                         }
                         preferences.edit().putLong("checked", System.currentTimeMillis()).apply();
-                        syncButton.setText("Sync Now");
-                    } else syncButton.setText("Retry Sync");
+                        surface.syncState(false, false);
+                    } else surface.syncState(false, true);
                     syncing = false;
                 }));
         getConnectionsManager().bindRequestToGuid(request, classGuid);
@@ -890,39 +802,32 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
     private void render() {
         if (list == null || !attached()) return;
-        int files = 0, failed = 0, transfers = 0;
+        int files = 0, folders = 0, failed = 0, transfers = 0;
         long bytes = 0;
         ArrayList<StorageItem> results = new ArrayList<>();
         for (StorageItem item : items) {
             if (!item.folder && item.trashed == 0) {
                 files++;
-                bytes += item.size;
+                bytes += Math.max(0, item.size);
                 if (item.status == STATUS_FAILED) failed++;
                 if (item.remoteId == 0 || active.contains(item.id)) transfers++;
             }
+            if (item.folder && item.trashed == 0) folders++;
             if (matches(item, categoryFilter)) results.add(item);
         }
-        summaryView.setText((files == 0 ? "0 B" : formatSize(bytes)) + "  ·  " + files + (files == 1 ? " file" : " files"));
-        for (int i = 0; i < tabs.length; i++) {
-            tabs[i].setSelected(i == section);
-            tabs[i].setTextColor(i == section ? accent : titleColor);
-            if (i != 3) tabs[i].getCompoundDrawables()[1].setColorFilter(
-                    i == section ? accent : subtitleColor, PorterDuff.Mode.SRC_IN);
-            tabs[i].setBackgroundColor(i == section ? selectedColor() : Color.TRANSPARENT);
-        }
-        tabs[3].setText(transfers == 0 ? "Transfers" : "Transfers (" + transfers + ")");
-        tabs[3].setTextColor(failed > 0 ? (dark ? 0xffff9090 : 0xffb3261e) : accent);
-        for (int i = 0; i < KEYS.length; i++) if (KEYS[i].equals(categoryFilter)) filterButton.setText(TYPES[i]);
+        surface.totals(bytes > 0 ? formatSize(bytes) : "0 B", files, folders);
         int order = section == 1 ? 1 : sort;
-        sortButton.setText(SORTS[order]);
-        sortButton.setEnabled(section != 1);
-        sortButton.setAlpha(section == 1 ? 0.65f : 1f);
-        viewModeButton.setText(gridMode ? "List View" : "Grid View");
+        String type = TYPES[0];
+        for (int i = 1; i < KEYS.length; i++) if (KEYS[i].equals(categoryFilter)) type = TYPES[i];
+        surface.state(section, gridMode, type, SORTS[order], transfers, failed > 0);
         boolean filtered = !categoryFilter.isEmpty() || !query.isEmpty();
-        String location = filtered ? "Clear Filters" : currentPath.isEmpty() ? TABS[section] : "‹  " + currentPath.replace("/", "  /  ");
-        pathView.setText(location + "   ·   " + results.size());
+        String location = filtered ? "Clear Filters" : currentPath.isEmpty() ? (section == 0 ? "My Files" : TABS[section]) : "‹  " + currentPath.replace("/", "  /  ");
+        pathView.setText(location);
+        if (!filtered && currentPath.isEmpty()) pathView.setOnClickListener(v -> storageDetails());
+        else pathView.setOnClickListener(v -> { if (filtered) navigate(section,currentPath); else up(); });
         pathView.setTextColor(filtered || !currentPath.isEmpty() ? accent : titleColor);
         Collections.sort(results, (a, b) -> {
+            if (gridMode && a.folder != b.folder) return a.folder ? -1 : 1;
             if (order == 1 && a.created != b.created) return Long.compare(b.created, a.created);
             if (order == 2 && a.size != b.size) return Long.compare(b.size, a.size);
             if (a.folder != b.folder) return a.folder ? -1 : 1;
@@ -937,7 +842,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         bars.clear();
         list.removeAllViews();
         if (visible.isEmpty()) {
-            String[] empty = {"This folder is empty. Upload files or create a folder below.",
+            String[] empty = {"This folder is empty. Use Upload or New Folder to add files.",
                     "Recent files will appear here.", "Open a file or folder menu and choose Star.",
                     "No pending transfers.", "Choose Keep Offline from a file menu to use it without a connection.",
                     "Trash is empty. Removed items stay here until you restore or remove them."};
@@ -946,24 +851,16 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             list.addView(message, lp(-1, -2, 28, 48, 28, 24));
             return;
         }
-        if (gridMode) {
-            for (int i = 0; i < visible.size(); i += 2) {
-                LinearLayout row = new LinearLayout(getParentActivity());
-                row.setGravity(Gravity.TOP);
-                row.addView(gridItem(visible.get(i)), lp(0, -2, 0, 0, 4, 6, 1));
-                if (i + 1 < visible.size()) {
-                    row.addView(gridItem(visible.get(i + 1)), lp(0, -2, 4, 0, 0, 6, 1));
-                } else {
-                    row.addView(new View(getParentActivity()), lp(0, 1, 4, 0, 0, 0, 1));
-                }
-                list.addView(row, lp(-1, -2, 0, 0, 0, 0));
-            }
-        } else {
-            for (int i = 0; i < visible.size(); i++) {
-                StorageItem item = visible.get(i);
-                list.addView(itemRow(item), lp(-1, -2, 0, 0, 0, i == visible.size() - 1 ? 0 : 1));
+        View left = null;
+        for (StorageItem item : visible) {
+            if (item.folder || !gridMode) surface.addRow(entry(item, false));
+            else if (left == null) left = entry(item, true);
+            else {
+                surface.addPair(left, entry(item, true));
+                left = null;
             }
         }
+        if (left != null) surface.addPair(left, null);
         trackTransfers();
         if (results.size() > visible.size()) {
             TextView next = text(getParentActivity(), "Show More  ·  " + visible.size() + " of " + results.size(), 14, accent, true);
@@ -973,153 +870,36 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         }
     }
 
-    private View itemRow(StorageItem item) {
-        LinearLayout row = new LinearLayout(getParentActivity());
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(9), AndroidUtilities.dp(6), AndroidUtilities.dp(9));
-        row.setBackgroundColor(isSelected(item) ? selectedColor() : card);
-        if (isSelected(item)) row.setElevation(AndroidUtilities.dp(1));
-        FrameLayout tile = new FrameLayout(getParentActivity());
-        tile.setBackgroundColor(categoryTint(item.folder ? "folder" : categoryKey(item)));
-        int iconRes = item.folder ? R.drawable.msg_folders : fileIcon(item);
-        tile.addView(icon(getParentActivity(), iconRes, item.folder ? accent : titleColor, 24),
-                new FrameLayout.LayoutParams(AndroidUtilities.dp(24), AndroidUtilities.dp(24), Gravity.CENTER));
-        bindPreview(item, tile);
-        row.addView(tile, lp(48, 48, 0, 0, 10, 0));
-        LinearLayout names = new LinearLayout(getParentActivity());
-        names.setOrientation(LinearLayout.VERTICAL);
-        TextView title = text(getParentActivity(), (item.starred ? "★  " : "") + item.name, 15, titleColor, true);
-        title.setSingleLine(true);
-        title.setEllipsize(TextUtils.TruncateAt.END);
-        names.addView(title);
-        int children = item.folder ? folderCount(item) : 0;
-        String sub = item.folder ? children + (children == 1 ? " Item" : " Items")
-                : fileType(item) + "  ·  " + formatSize(item.size);
-        if (item.created > 0) sub += "  ·  " + android.text.format.DateFormat.format("MMM d, yyyy", item.created);
-        if (!item.path.isEmpty() && (section != 0 || !query.isEmpty())) sub += "  ·  " + item.path;
-
-        names.addView(text(getParentActivity(), sub, 12, subtitleColor, false), lp(-1, -2, 0, 3, 0, 0));
-        if (!item.folder) {
-            TextView status = text(getParentActivity(), statusLabel(item), 12, statusColor(item), true);
-            status.setSingleLine(true);
-            status.setEllipsize(TextUtils.TruncateAt.END);
-            names.addView(status, lp(-1, -2, 0, 3, 0, 0));
-            bindProgress(item, status, names);
+    private View entry(StorageItem item, boolean grid) {
+        String meta = item.folder ? ColdStorageSurface.count(folderCount(item), "item") : formatSize(item.size);
+        if (!grid && item.created > 0) meta += "  ·  " + android.text.format.DateFormat.format("MMM d, yyyy", item.created);
+        if (!grid && !item.path.isEmpty() && (section != 0 || !query.isEmpty())) meta += "  ·  " + item.path;
+        String state = item.folder ? "" : statusLabel(item);
+        if (grid && item.status == STATUS_FAILED) state = "Failed";
+        if (grid && item.remoteId > 0 && !active.contains(item.id) && item.trashed == 0 && offline(item).isFile()) state = "Offline";
+        ColdStorageSurface.Entry view = surface.new Entry(grid, item.folder, selectionMode,
+                selectedItems.contains(item), item.starred, item.name, meta, state, statusColor(item), section != 5);
+        if (item.folder) surface.folderIcon(view.tile);
+        else {
+            view.tile.addView(icon(getParentActivity(), fileIcon(item), accent, 26),
+                    new FrameLayout.LayoutParams(AndroidUtilities.dp(26), AndroidUtilities.dp(26), Gravity.CENTER));
+            bindPreview(item, view.tile);
+            bindProgress(item, view.status, (LinearLayout) view.status.getParent());
+            view.download.setEnabled(!active.contains(item.id));
+            view.download.setAlpha(active.contains(item.id) ? 0.45f : 1f);
+            view.download.setOnClickListener(v -> access(item, "Download"));
         }
-        row.addView(names, lp(0, -2, 0, 0, 6, 0, 1));
-        if (selectionMode) {
-            TextView mark = text(getParentActivity(), isSelected(item) ? "✓" : "○", 22,
-                    isSelected(item) ? accent : subtitleColor, true);
-            mark.setGravity(Gravity.CENTER);
-            row.addView(mark, lp(48, 48, 0, 0, 0, 0));
-        } else {
-            if (!item.folder && section != 5) row.addView(downloadButton(item), lp(44, 48, 0, 0, 0, 0));
-            TextView more = text(getParentActivity(), "⋮", 22, subtitleColor, true);
-            more.setGravity(Gravity.CENTER);
-            more.setContentDescription("Actions for " + item.name);
-            more.setOnClickListener(v -> showItemMenu(item));
-            row.addView(more, lp(48, 48, 0, 0, 0, 0));
-        }
-        row.setOnClickListener(v -> {
-            if (selectionMode) {
-                toggleSelection(item);
-                return;
-            }
-            if (section == 5) {
-                showItemMenu(item);
-            } else if (item.folder) {
-                navigate(0, item.fullPath());
-            } else {
-                access(item, "Open");
-            }
+        view.more.setOnClickListener(v -> {
+            if (selectionMode) toggleSelection(item); else showItemMenu(item);
         });
-        row.setOnLongClickListener(v -> {
-            enterSelection(item);
-            return true;
+        view.root.setOnClickListener(v -> {
+            if (selectionMode) toggleSelection(item);
+            else if (section == 5 || item.status == STATUS_FAILED) showItemMenu(item);
+            else if (item.folder) navigate(0, item.fullPath());
+            else access(item, "Open");
         });
-        return row;
-    }
-
-    private View gridItem(StorageItem item) {
-        LinearLayout box = new LinearLayout(getParentActivity());
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10));
-        box.setBackgroundColor(isSelected(item) ? selectedColor() : card);
-
-        FrameLayout tile = new FrameLayout(getParentActivity());
-        tile.setBackgroundColor(categoryTint(item.folder ? "folder" : categoryKey(item)));
-        int iconRes = item.folder ? R.drawable.msg_folders : fileIcon(item);
-        tile.addView(icon(getParentActivity(), iconRes, item.folder ? accent : titleColor, 30),
-                new FrameLayout.LayoutParams(AndroidUtilities.dp(30), AndroidUtilities.dp(30), Gravity.CENTER));
-        bindPreview(item, tile);
-        if (selectionMode) {
-            TextView mark = text(getParentActivity(), isSelected(item) ? "✓" : "○", 18,
-                    isSelected(item) ? accent : subtitleColor, true);
-            mark.setGravity(Gravity.CENTER);
-            mark.setBackgroundColor(card);
-            tile.addView(mark, new FrameLayout.LayoutParams(AndroidUtilities.dp(44), AndroidUtilities.dp(44), Gravity.TOP | Gravity.END));
-        } else {
-            TextView more = text(getParentActivity(), "⋮", 20, subtitleColor, true);
-            more.setGravity(Gravity.CENTER);
-            more.setContentDescription("Actions for " + item.name);
-            more.setOnClickListener(v -> showItemMenu(item));
-            more.setBackgroundColor(card);
-            tile.addView(more, new FrameLayout.LayoutParams(AndroidUtilities.dp(44), AndroidUtilities.dp(44), Gravity.TOP | Gravity.END));
-        }
-        box.addView(tile, lp(-1, item.folder ? 70 : 104, 0, 0, 0, 8));
-
-        TextView title = text(getParentActivity(), (item.starred ? "★  " : "") + item.name, 14, titleColor, true);
-        title.setMaxLines(2);
-        title.setEllipsize(TextUtils.TruncateAt.END);
-        box.addView(title, lp(-1, -2, 0, 0, 0, 3));
-        int children = item.folder ? folderCount(item) : 0;
-        String sub = item.folder ? children + (children == 1 ? " Item" : " Items")
-                : fileType(item) + "  ·  " + formatSize(item.size);
-        if (item.created > 0) sub += "  ·  " + android.text.format.DateFormat.format("MMM d, yyyy", item.created);
-        if (!item.path.isEmpty() && (section != 0 || !query.isEmpty())) sub += "  ·  " + item.path;
-        TextView detail = text(getParentActivity(), sub, 11, subtitleColor, false);
-        detail.setSingleLine(true);
-        detail.setEllipsize(TextUtils.TruncateAt.END);
-        box.addView(detail, lp(-1, -2, 0, 0, 0, item.folder ? 0 : 3));
-        if (!item.folder) {
-            TextView status = text(getParentActivity(), statusLabel(item), 11, statusColor(item), true);
-            status.setSingleLine(true);
-            status.setEllipsize(TextUtils.TruncateAt.END);
-            box.addView(status, lp(-1, -2, 0, 0, 0, 0));
-            bindProgress(item, status, box);
-            if (!selectionMode && section != 5) {
-                TextView download = text(getParentActivity(), "Download", 14, accent, true);
-                download.setGravity(Gravity.CENTER);
-                download.setOnClickListener(v -> access(item, "Download"));
-                box.addView(download, lp(-1, 44, 0, 0, 0, 0));
-            }
-        }
-        box.setOnClickListener(v -> {
-            if (selectionMode) {
-                toggleSelection(item);
-                return;
-            }
-            if (section == 5) {
-                showItemMenu(item);
-            } else if (item.folder) {
-                navigate(0, item.fullPath());
-            } else {
-                access(item, "Open");
-            }
-        });
-        box.setOnLongClickListener(v -> {
-            enterSelection(item);
-            return true;
-        });
-        return box;
-    }
-
-    private boolean isSelected(StorageItem item) {
-        return selectedItems.contains(item);
-    }
-
-    private int selectedColor() {
-        return dark ? 0xff233b4a : 0xffe8f4ff;
+        view.root.setOnLongClickListener(v -> { enterSelection(item); return true; });
+        return view.root;
     }
 
     private int statusColor(StorageItem item) {
@@ -1162,6 +942,8 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     private void updateSelectionBar() {
         if (selectionBar == null) return;
         actions.setVisibility(selectionMode ? View.GONE : View.VISIBLE);
+        surface.commands.setVisibility(selectionMode ? View.GONE : View.VISIBLE);
+        surface.select.setVisibility(selectionMode ? View.GONE : View.VISIBLE);
         selectionBar.setVisibility(selectionMode ? View.VISIBLE : View.GONE);
         if (selectionInfo != null) selectionInfo.setText("Cancel (" + selectedItems.size() + ")");
     }
@@ -1322,22 +1104,38 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private void storageDetails() {
-        long offlineBytes = 0;
-        int pending = 0, folders = 0, synced = 0;
+        long offlineBytes = 0, bytes = 0;
+        long[] sizes = new long[5];
+        int pendingCount = 0, folders = 0, synced = 0, failed = 0, files = 0;
         for (StorageItem item : items) {
             if (item.folder) { if (item.trashed == 0) folders++; continue; }
             offlineBytes += offline(item).length();
             if (item.trashed > 0) continue;
+            files++;
             if (item.remoteId > 0) synced++;
-            else if (item.status != STATUS_FAILED) pending++;
+            else if (item.status == STATUS_FAILED) failed++;
+            else pendingCount++;
+            int bucket;
+            switch (categoryKey(item)) {
+                case "video": bucket = 0; break;
+                case "image": bucket = 1; break;
+                case "audio": bucket = 2; break;
+                case "document": bucket = 3; break;
+                default: bucket = 4;
+            }
+            sizes[bucket] += Math.max(0, item.size);
+            bytes += Math.max(0, item.size);
         }
+        String[] values = new String[sizes.length];
+        for (int i = 0; i < sizes.length; i++) values[i] = formatSize(sizes[i]);
         long checked = preferences.getLong("checked", 0);
-        String report = summaryView.getText() + "\n" + folders + " folders · " + synced + " synced · " + pending + " pending"
-                + "\nOffline storage: " + (offlineBytes == 0 ? "0 B" : formatSize(offlineBytes))
-                + "\nLast check: " + (checked == 0 ? "Pending" : android.text.format.DateFormat.format("MMM d, h:mm a", checked))
-                + "\n\nSync finds uploaded files. Folder changes, stars, copies and Trash stay on this device. Copies share the original cloud file.";
+        String last = checked == 0 ? "Pending" : android.text.format.DateFormat.format("MMM d, h:mm a", checked).toString();
+        String counts = ColdStorageSurface.count(files, "file") + "  ·  " + ColdStorageSurface.count(folders, "folder");
+        View report = surface.breakdown(bytes == 0 ? "0 B" : formatSize(bytes), counts,
+                new String[]{"Videos", "Images", "Audio", "Documents", "Other"}, sizes, values,
+                offlineBytes == 0 ? "0 B" : formatSize(offlineBytes), last, synced, pendingCount, failed);
         showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Storage Details")
-                .setMessage(report).setPositiveButton("Done", null).create());
+                .setView(report).setPositiveButton("Done", null).create());
     }
 
     private void retryUpload(StorageItem item) {
