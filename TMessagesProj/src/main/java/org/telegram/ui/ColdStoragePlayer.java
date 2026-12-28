@@ -217,6 +217,7 @@ final class ColdStoragePlayer extends Dialog {
         notification.topMargin = dp(86);
         root.addView(feedback, notification);
         screen.setOnTouchListener(new Touch(taps));
+        screen.setContentDescription("Swipe left or right to seek. Use two fingers to pan or pinch to zoom.");
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         setContentView(root);
     }
@@ -325,7 +326,7 @@ final class ColdStoragePlayer extends Dialog {
                 android.provider.Settings.System.SCREEN_BRIGHTNESS, 128) / 255f;
     }
 
-    private enum Gesture { NONE, SEEK, PAN, LIGHT, SOUND, MULTI, ZOOM, IGNORE }
+    private enum Gesture { NONE, SEEK, LIGHT, SOUND, MULTI, ZOOM, IGNORE }
 
     private final class Touch implements View.OnTouchListener {
         final android.view.GestureDetector taps;
@@ -367,6 +368,8 @@ final class ColdStoragePlayer extends Dialog {
             if (sheet.getVisibility() == View.VISIBLE || !prepared) return true;
             if (action == MotionEvent.ACTION_POINTER_DOWN && e.getPointerCount() == 2) {
                 dragging = false;
+                cancelHide();
+                update();
                 mode = Gesture.MULTI;
                 x = (e.getX(0) + e.getX(1)) / 2;
                 y = (e.getY(0) + e.getY(1)) / 2;
@@ -381,8 +384,10 @@ final class ColdStoragePlayer extends Dialog {
                     dx = (e.getX(0) + e.getX(1)) / 2 - x;
                     dy = (e.getY(0) + e.getY(1)) / 2 - y;
                     if (mode == Gesture.MULTI) {
-                        if (!audio && Math.abs(current - span) > slop) mode = Gesture.ZOOM;
-                        else if (Math.abs(dx) > slop * 2 && Math.abs(dx) > Math.abs(dy)) mode = Gesture.SEEK;
+                        // Two fingers always transform the image. Keep seeking
+                        // on one finger at every zoom level, without moving it.
+                        if (!audio && (Math.abs(current - span) > slop
+                                || Math.max(Math.abs(dx), Math.abs(dy)) > slop)) mode = Gesture.ZOOM;
                     }
                     if (mode == Gesture.ZOOM) {
                         zoom = ColdStorageControls.clamp(initialZoom * current / span, 1, 5);
@@ -391,23 +396,18 @@ final class ColdStoragePlayer extends Dialog {
                         panY = startPanY * ratio + (y - height / 2) * (1 - ratio) + dy;
                         transform();
                         feedback(String.format(Locale.ROOT, "%.1f×", zoom));
-                    } else if (mode == Gesture.SEEK) preview(dx, width);
+                    }
                     return true;
                 }
                 if (mode == Gesture.NONE && Math.max(Math.abs(dx), Math.abs(dy)) > slop) {
                     cancelHide();
-                    if (zoom > 1.01f && !audio) mode = Gesture.PAN;
-                    else if (Math.abs(dx) > Math.abs(dy)) mode = Gesture.SEEK;
+                    if (Math.abs(dx) > Math.abs(dy)) mode = Gesture.SEEK;
                     else {
                         mode = x < width / 2 ? Gesture.LIGHT : Gesture.SOUND;
                         base = mode == Gesture.LIGHT ? brightness() : volume();
                     }
                 }
-                if (mode == Gesture.PAN) {
-                    panX = startPanX + dx;
-                    panY = startPanY + dy;
-                    transform();
-                } else if (mode == Gesture.SEEK) preview(dx, width);
+                if (mode == Gesture.SEEK) preview(dx, width);
                 else if (mode == Gesture.LIGHT) {
                     android.view.WindowManager.LayoutParams attrs = getWindow().getAttributes();
                     attrs.screenBrightness = ColdStorageControls.clamp(base - dy * 1.5f / height, .02f, 1);

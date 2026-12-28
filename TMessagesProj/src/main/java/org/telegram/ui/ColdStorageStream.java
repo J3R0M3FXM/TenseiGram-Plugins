@@ -8,6 +8,8 @@ import org.telegram.tgnet.TLRPC;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -34,7 +36,12 @@ final class ColdStorageStream extends BaseDataSource {
     private final TLRPC.Document document;
     private final ColdStorageRanges ranges = new ColdStorageRanges(this::fetch);
     private final Object lock = new Object();
-    private Pending pending;
+    // At most 1 MiB ahead in RAM. Native Telegram requests use both download
+    // connections; the decoder no longer pays one round trip per 256 KiB.
+    static final int REQUEST_WINDOW = 4;
+    private final LinkedHashMap<Long, Pending> pending = new LinkedHashMap<>();
+    private long readEnd;
+    private int connection;
     private volatile boolean closed = true;
     private Uri uri;
 
@@ -47,8 +54,11 @@ final class ColdStorageStream extends BaseDataSource {
     @Override public long open(DataSpec spec) throws IOException {
         transferInitializing(spec);
         long length = ranges.open(document.size, spec.position, spec.length);
-        closed = false;
-        uri = spec.uri;
+        synchronized (lock) {
+            readEnd = spec.position + length;
+            closed = false;
+            uri = spec.uri;
+        }
         transferStarted(spec);
         return length;
     }
@@ -66,18 +76,15 @@ final class ColdStorageStream extends BaseDataSource {
     }
 
     @Override public void close() {
-        Pending request;
+        ArrayList<Pending> requests;
         synchronized (lock) {
             closed = true;
-            request = pending;
-            pending = null;
-            if (request != null && request.data != null) {
-                Arrays.fill(request.data, (byte) 0);
-                request.data = null;
-            }
+            requests = new ArrayList<>(pending.values());
+            pending.clear();
+            for (Pending request : requests) wipe(request);
         }
         // Unblock the loader BEFORE acquiring the range-reader monitor.
-        if (request != null) {
+        for (Pending request : requests) {
             request.done.countDown();
             cancel(request);
         }
@@ -100,60 +107,57 @@ final class ColdStorageStream extends BaseDataSource {
         network.cancelRequest(token, true);
     }
 
+    private static void wipe(Pending request) {
+        if (request.data != null) Arrays.fill(request.data, (byte) 0);
+        request.data = null;
+    }
+
     private byte[] fetch(long offset, int limit) throws IOException {
-        Pending current = new Pending();
+        ArrayList<Pending> obsolete = new ArrayList<>();
+        ArrayList<Long> offsets = new ArrayList<>();
+        ArrayList<Pending> starts = new ArrayList<>();
+        Pending current;
         synchronized (lock) {
             if (closed) throw new InterruptedIOException("Media stream closed");
-            if (pending != null) throw new IOException("Concurrent media read");
-            pending = current;
-        }
-        TLRPC.TL_inputDocumentFileLocation location = new TLRPC.TL_inputDocumentFileLocation();
-        location.id = document.id;
-        location.access_hash = document.access_hash;
-        location.file_reference = document.file_reference == null ? new byte[0] : document.file_reference;
-        location.thumb_size = "";
-        TLRPC.TL_upload_getFile request = new TLRPC.TL_upload_getFile();
-        request.location = location;
-        request.offset = offset;
-        request.limit = limit;
-        request.precise = true;
-        request.cdn_supported = false;
-        try {
-            int token = network.sendRequest(request, (response, error) -> {
-                try {
-                    synchronized (lock) {
-                        if (closed || pending != current) return;
-                        if (error != null) current.error = safeCode(error.text);
-                        else if (response instanceof TLRPC.TL_upload_file) {
-                            TLRPC.TL_upload_file file = (TLRPC.TL_upload_file) response;
-                            int length = file.bytes == null ? 0 : file.bytes.remaining();
-                            if (length > 0 && length <= limit) {
-                                byte[] data = new byte[length];
-                                file.bytes.readBytes(data, true);
-                                current.data = data;
-                            } else current.error = "MEDIA_RANGE_EMPTY";
-                        } else current.error = "MEDIA_RESPONSE_UNEXPECTED";
-                    }
-                } catch (Exception invalid) {
-                    synchronized (lock) {
-                        if (!closed && pending == current) current.error = "MEDIA_RESPONSE_INVALID";
-                    }
-                } finally {
-                    current.done.countDown();
+            // A partial response may need a second request inside the same block.
+            // Retain its already requested following blocks, discard stale seeks.
+            long next = offset + limit;
+            var iterator = pending.entrySet().iterator();
+            while (iterator.hasNext()) {
+                var entry = iterator.next();
+                if (entry.getKey() != offset && (entry.getKey() < next
+                        || entry.getKey() >= next + (REQUEST_WINDOW - 1L) * ColdStorageRanges.BLOCK)) {
+                    obsolete.add(entry.getValue());
+                    wipe(entry.getValue());
+                    iterator.remove();
                 }
-            }, null, null, 0, document.dc_id, ConnectionsManager.ConnectionTypeDownload, true);
-            boolean cancelled;
-            synchronized (lock) {
-                current.token = token;
-                cancelled = closed || pending != current;
             }
-            if (cancelled) cancel(current);
+            for (int i = 0; i < REQUEST_WINDOW; i++) {
+                long start = i == 0 ? offset : next + (i - 1L) * ColdStorageRanges.BLOCK;
+                if (start >= readEnd) break;
+                if (!pending.containsKey(start)) {
+                    Pending request = new Pending();
+                    pending.put(start, request);
+                    starts.add(request);
+                    offsets.add(start);
+                }
+            }
+            current = pending.get(offset);
+            if (current == null) throw new Failure("MEDIA_RANGE_UNAVAILABLE");
+        }
+        for (Pending request : obsolete) { request.done.countDown(); cancel(request); }
+        try {
+            for (int i = 0; i < starts.size(); i++) {
+                long start = offsets.get(i);
+                begin(start, i == 0 && start == offset ? limit
+                        : ColdStorageRanges.BLOCK - (int) (start % ColdStorageRanges.BLOCK), starts.get(i));
+            }
             if (!current.done.await(25, TimeUnit.SECONDS)) {
                 cancel(current);
                 throw new Failure("MEDIA_REQUEST_TIMEOUT");
             }
             synchronized (lock) {
-                if (closed || pending != current) throw new InterruptedIOException("Media stream closed");
+                if (closed || pending.get(offset) != current) throw new InterruptedIOException("Media stream closed");
                 if (current.error != null) throw new Failure(current.error);
                 if (current.data == null) throw new Failure("MEDIA_RANGE_UNAVAILABLE");
                 byte[] result = current.data;
@@ -166,12 +170,58 @@ final class ColdStorageStream extends BaseDataSource {
             throw new InterruptedIOException("Media read interrupted");
         } finally {
             synchronized (lock) {
-                if (pending == current) pending = null;
-                if (current.data != null) {
-                    Arrays.fill(current.data, (byte) 0);
-                    current.data = null;
-                }
+                if (pending.get(offset) == current) pending.remove(offset);
+                wipe(current);
             }
         }
+    }
+
+    private void begin(long offset, int limit, Pending current) {
+        int type;
+        synchronized (lock) {
+            if (closed || pending.get(offset) != current) return;
+            type = (connection++ & 1) == 0 ? ConnectionsManager.ConnectionTypeDownload
+                    : ConnectionsManager.ConnectionTypeDownload2;
+        }
+        TLRPC.TL_inputDocumentFileLocation location = new TLRPC.TL_inputDocumentFileLocation();
+        location.id = document.id;
+        location.access_hash = document.access_hash;
+        location.file_reference = document.file_reference == null ? new byte[0] : document.file_reference;
+        location.thumb_size = "";
+        TLRPC.TL_upload_getFile request = new TLRPC.TL_upload_getFile();
+        request.location = location;
+        request.offset = offset;
+        request.limit = limit;
+        request.precise = true;
+        request.cdn_supported = false;
+        int token = network.sendRequest(request, (response, error) -> {
+            try {
+                synchronized (lock) {
+                    if (closed || pending.get(offset) != current) return;
+                    if (error != null) current.error = safeCode(error.text);
+                    else if (response instanceof TLRPC.TL_upload_file) {
+                        TLRPC.TL_upload_file file = (TLRPC.TL_upload_file) response;
+                        int length = file.bytes == null ? 0 : file.bytes.remaining();
+                        if (length > 0 && length <= limit) {
+                            byte[] data = new byte[length];
+                            file.bytes.readBytes(data, true);
+                            current.data = data;
+                        } else current.error = "MEDIA_RANGE_EMPTY";
+                    } else current.error = "MEDIA_RESPONSE_UNEXPECTED";
+                }
+            } catch (Exception invalid) {
+                synchronized (lock) {
+                    if (!closed && pending.get(offset) == current) current.error = "MEDIA_RESPONSE_INVALID";
+                }
+            } finally {
+                current.done.countDown();
+            }
+        }, null, null, 0, document.dc_id, type, true);
+        boolean cancelled;
+        synchronized (lock) {
+            current.token = token;
+            cancelled = closed || pending.get(offset) != current;
+        }
+        if (cancelled) cancel(current);
     }
 }

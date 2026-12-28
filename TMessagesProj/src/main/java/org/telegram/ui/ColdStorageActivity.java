@@ -340,7 +340,8 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         else if (lower.matches(".*[.](mp4|mov|mkv|webm)")) kind = "video";
         TLRPC.Message message = previewMessages.get(item.remoteId);
         boolean local = kind.equals("image") || kind.equals("video") || kind.equals("pdf");
-        previews.bind(tile, item.id, kind, local ? source(item) : null, message, currentAccount);
+        previews.bind(tile, item.id + ":" + item.size + ":" + item.created, kind,
+                local ? source(item) : null, message, currentAccount, owner);
     }
 
     private void watchUpload(TLRPC.Message message) {
@@ -488,7 +489,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         String path = key.replaceFirst("\\n#[0-9a-f-]{36}$", "");
         if (path.isEmpty() || path.length() > 1024 || path.endsWith("/") || path.contains("//")
                 || path.startsWith("/") || path.split("/").length > 64) return false;
-        boolean previewAdded = !document.thumbs.isEmpty() && previewMessages.put(message.id, message) == null;
+        boolean previewAdded = previewMessages.put(message.id, message) == null;
         StorageItem match = null;
         for (StorageItem item : items) {
             if (item.remoteId == message.id) return previewAdded;
@@ -895,7 +896,15 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     private void checkUpload(StorageItem item, ColdStorageBatch choices) {
         enqueueCheck(() -> {
             showNotice("Checking " + item.name);
-            hashFile(item, Uri.parse(item.uri), () -> fillHashes(item, choices));
+            // Uploads use known hashes only. Backfilling missing hashes can read
+            // every same-size cloud file in full before sending a single byte.
+            // Keep that work in the explicit Generate Hashes action.
+            hashFile(item, Uri.parse(item.uri), () -> {
+                StorageItem existing = ColdStorageHashes.conflict(index, item);
+                if (existing == null) queueUpload(item, item.name, null);
+                else resolveConflict(item, existing, index, item.path, choices,
+                        (name, replace) -> queueUpload(item, name, replace));
+            });
         });
     }
 
@@ -927,7 +936,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
     private void resolveConflict(StorageItem incoming, StorageItem existing, ColdStorageIndex target,
                                  String path, ColdStorageBatch choices, Decision decision) {
-        boolean same = incoming.sha256.equals(existing.sha256);
+        boolean same = !incoming.sha256.isEmpty() && incoming.sha256.equals(existing.sha256);
         ColdStorageBatch.Action remembered = choices.remembered(same);
         if (remembered != null) {
             applyConflict(remembered, incoming, existing, target, path, decision);
@@ -944,8 +953,8 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         row.addView(all, new LinearLayout.LayoutParams(-1, -2));
         AlertDialog.Builder prompt = new AlertDialog.Builder(getParentActivity())
                 .setTitle(same ? "Duplicate File" : "File Name in Use")
-                .setMessage(incoming.name + (same ? " has the same SHA-256 as " : " has different contents from ")
-                        + existing.fullPath() + ".").setView(row);
+                .setMessage(incoming.name + (same ? " has the same SHA-256 as " : existing.sha256.isEmpty() ? " has the same name as " : " has different contents from ")
+                        + existing.fullPath() + (existing.sha256.isEmpty() ? " (contents not yet verified)." : ".")).setView(row);
         prompt.setItems(new CharSequence[]{"Overwrite Existing", "Rename New File", "Skip"}, (d, i) -> {
             ColdStorageBatch.Action action = ColdStorageBatch.Action.values()[i];
             if (all.isChecked()) choices.remember(action, same);

@@ -58,30 +58,38 @@ public class TLRPC {
 import java.util.*; import java.util.concurrent.*;
 public class ConnectionsManager {
  public interface Delegate { void run(Object response,TLRPC.TL_error error); }
- public static final int ConnectionTypeDownload=2;
+ public static final int ConnectionTypeDownload=2, ConnectionTypeDownload2=65538;
  public static ConnectionsManager instance;
  public static int selectedAccount;
  public static ConnectionsManager getInstance(int account) { selectedAccount=account; return instance; }
  public byte[] bytes; public String error; public boolean partial,delayed,blockReturn;
+ public boolean batchResponses; public int latencyMs;
+ private final List<Runnable> batch=new ArrayList<>();
+ private final ScheduledExecutorService delivery=Executors.newScheduledThreadPool(4, r->{Thread t=new Thread(r);t.setDaemon(true);return t;});
  public Delegate callback; public int calls,cancels; public final List<Long> offsets=new ArrayList<>();
  public final CountDownLatch sent=new CountDownLatch(1), returnToken=new CountDownLatch(1);
  public ConnectionsManager(byte[] bytes) { this.bytes=bytes; }
  public int sendRequest(TLRPC.TL_upload_getFile request,Delegate callback,Object ack,Object write,int flags,int dc,int type,boolean now) {
-   this.callback=callback; calls++; offsets.add(request.offset); sent.countDown();
-   if(dc!=4 || type!=ConnectionTypeDownload || !request.precise || request.cdn_supported || request.offset%4096!=0 || request.limit>262144) throw new AssertionError("Invalid range request");
+   this.callback=callback; calls++; int token=calls; offsets.add(request.offset); sent.countDown();
+   if(dc!=4 || (type!=ConnectionTypeDownload && type!=ConnectionTypeDownload2) || !request.precise || request.cdn_supported || request.offset%4096!=0 || request.limit>262144) throw new AssertionError("Invalid range request");
    if(request.location.id!=12 || request.location.access_hash!=34 || !Arrays.equals(request.location.file_reference,new byte[]{5,6})) throw new AssertionError("Document identity changed");
    if(blockReturn) try { if(!returnToken.await(2,TimeUnit.SECONDS)) throw new AssertionError("Token not released"); } catch(InterruptedException e) { throw new AssertionError(e); }
-   if(!delayed) {
+   Runnable respond=()-> {
      if(error!=null) callback.run(null,new TLRPC.TL_error(error));
      else {
        int length=(int)Math.min(request.limit,bytes.length-request.offset);
        if(partial) length=Math.min(length,131072);
        callback.run(new TLRPC.TL_upload_file(Arrays.copyOfRange(bytes,(int)request.offset,(int)request.offset+length)),null);
      }
+   };
+   if(!delayed) {
+     if(batchResponses) { batch.add(respond); if(batch.size()==4) { java.util.Collections.reverse(batch);for(Runnable r:batch)r.run();batch.clear(); } }
+     else if(latencyMs>0) delivery.schedule(respond,latencyMs,TimeUnit.MILLISECONDS);
+     else respond.run();
    }
-   return 7;
+   return token;
  }
- public void cancelRequest(int token,boolean notify) { if(token!=7) throw new AssertionError(); cancels++; }
+ public void cancelRequest(int token,boolean notify) { if(token<=0 || token>calls) throw new AssertionError(); cancels++; }
 }
 ''',
 }
@@ -102,7 +110,7 @@ public class ColdStorageStreamTest {
    Thread reader=new Thread(()->{ try { source.read(new byte[512],0,512); error.set(new AssertionError("Closed read succeeded")); } catch(Throwable e) { error.set(e); } });
    reader.start(); check(rpc.sent.await(1,TimeUnit.SECONDS)); Thread closer=new Thread(source::close); closer.start();
    rpc.returnToken.countDown(); closer.join(2000); reader.join(2000);
-   check(!closer.isAlive() && !reader.isAlive()); check(error.get() instanceof InterruptedIOException); check(rpc.cancels==1);
+   check(!closer.isAlive() && !reader.isAlive()); check(error.get() instanceof InterruptedIOException); check(rpc.cancels==rpc.calls);
    int copies=TLRPC.Buffer.copies; rpc.callback.run(new TLRPC.TL_upload_file(new byte[8]),null);
    check(TLRPC.Buffer.copies==copies); check(source.ends==1 && source.getUri()==null && source.transferred==0);
  }
@@ -120,13 +128,45 @@ public class ColdStorageStreamTest {
    Exception loop=new Exception(); Exception other=new Exception(loop); loop.initCause(other);
    check(ColdStorageFailure.describe(loop).length()<2000);
  }
+ static void pipeline() throws Exception {
+   // A single-request implementation deadlocks this server: responses are only
+   // released when a complete window has been submitted, in reverse order.
+   ConnectionsManager rpc=new ConnectionsManager(new byte[16*262144]); rpc.batchResponses=true;
+   ColdStorageStream source=stream(rpc); source.open(new DataSpec(0,-1));
+   byte[] result=new byte[8192]; int count=source.read(result,0,result.length);
+   check(count==result.length && rpc.calls==4);
+   // Completed speculative ranges must be zeroed on close, not retained in RAM.
+   var mapField=ColdStorageStream.class.getDeclaredField("pending");mapField.setAccessible(true);
+   var map=(java.util.Map<?,?>)mapField.get(source);
+   check(map.size()==3);
+   java.util.List<byte[]> retained=new java.util.ArrayList<>();
+   for(Object pending:map.values()) {
+     var field=pending.getClass().getDeclaredField("data");field.setAccessible(true);
+     byte[] b=(byte[])field.get(pending);java.util.Arrays.fill(b,(byte)5);retained.add(b);
+   }
+   source.close();check(map.isEmpty());
+   for(byte[] b:retained)for(byte v:b)check(v==0);
+   // Bounded reads must not prefetch the rest of a large file.
+   rpc=new ConnectionsManager(new byte[16*262144]);source=stream(rpc);
+   source.open(new DataSpec(0,8));check(source.read(result,0,8)==8 && rpc.calls==1);source.close();
+   // With 50 ms simulated RTT, sixteen blocks require sixteen round trips in
+   // the old adapter. The pipelined source must overlap requests (not bandwidth).
+   rpc=new ConnectionsManager(new byte[16*262144]);rpc.latencyMs=50;source=stream(rpc);
+   source.open(new DataSpec(0,-1));long started=System.nanoTime();long total=0;
+   while((count=source.read(result,0,result.length))!=-1)total+=count;
+   long elapsed=TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started);
+   check(total==rpc.bytes.length && rpc.calls==16);
+   check(elapsed<650);source.close();
+   System.out.println("Pipelined 4 MiB at 50 ms RTT in "+elapsed+" ms (serial floor 800 ms)");
+ }
  public static void main(String[] args) throws Exception {
    diagnostics();
+   pipeline();
    ConnectionsManager rpc=new ConnectionsManager(content()); rpc.partial=true; ColdStorageStream source=stream(rpc);
    check(source.open(new DataSpec(0,-1))==rpc.bytes.length); check(rpc.calls==0);
    byte[] result=new byte[8192]; int total=0,n;
    while((n=source.read(result,0,result.length))!=-1) { for(int i=0;i<n;i++)check(result[i]==(byte)(total+i)); total+=n; }
-   check(total==rpc.bytes.length && rpc.offsets.get(1)==131072); source.close(); check(source.ends==1);
+   check(total==rpc.bytes.length && rpc.offsets.contains(131072L)); source.close(); check(source.ends==1);
    source.open(new DataSpec(262141,18)); total=0;
    while((n=source.read(result,0,result.length))!=-1) { for(int i=0;i<n;i++)check(result[i]==(byte)(262141+total+i)); total+=n; }
    check(total==18); source.close(); check(source.starts==2 && source.ends==2);
@@ -167,3 +207,4 @@ class ColdStoragePlaybackTests(unittest.TestCase):
             self.assertEqual(built.returncode, 0, built.stderr)
             tested = subprocess.run(['java','-ea','-cp',tmp,main], capture_output=True, text=True, timeout=15)
             self.assertEqual(tested.returncode, 0, tested.stderr)
+            if adapter and tested.stdout: print(tested.stdout.strip())
