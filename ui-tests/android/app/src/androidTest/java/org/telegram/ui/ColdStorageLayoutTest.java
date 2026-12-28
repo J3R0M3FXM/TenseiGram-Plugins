@@ -31,6 +31,28 @@ public class ColdStorageLayoutTest {
         });
     }
 
+    @Test public void itemDetailsWrapPathsAndHashesAtPhoneWidths() {
+        var runner = InstrumentationRegistry.getInstrumentation();
+        runner.runOnMainSync(() -> {
+            Context context = new android.view.ContextThemeWrapper(runner.getTargetContext(), android.R.style.Theme_Material_Light_NoActionBar);
+            float scale = context.getResources().getDisplayMetrics().density;
+            for (boolean night : new boolean[]{false,true}) {
+                ColdStorageSurface surface = new ColdStorageSurface(context,night);
+                String path = "My Files / Creator Collection / A very long folder name / a-very-long-video-filename-for-the-details-dialog.mp4";
+                LinearLayout details = surface.itemDetails("45.5 MB","Video",new String[]{"Location","SHA-256"},
+                        new String[]{path,"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"});
+                measure(details,280,700,scale);
+                TextView location = (TextView) details.getChildAt(4);
+                TextView hash = (TextView) details.getChildAt(6);
+                assertEquals(path,location.getText().toString());
+                assertTrue(location.getLineCount()>1);
+                assertTrue(hash.getLineCount()>1);
+                assertEquals(null,location.getEllipsize());
+                screenshot(context,details,night?"file-details-dark":"file-details-light");
+            }
+        });
+    }
+
     private Rect bounds(LinearLayout root, View child) {
         Rect r = new Rect(0,0,child.getWidth(),child.getHeight());
         root.offsetDescendantRectToMyCoords(child,r);

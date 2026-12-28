@@ -35,7 +35,7 @@ final class ColdStorageSurface extends LinearLayout {
     final Typeface regular, bold, heading;
     final boolean dark;
     final EditText search;
-    final TextView summary, amount, path, upload;
+    final TextView summary, amount, path, upload, transferSpeed;
     final ImageView sync, sort, filter, viewMode, select, newFolder;
     final ImageView[] navIcons = new ImageView[6];
     final TextView[] tabs = new TextView[6];
@@ -142,7 +142,13 @@ final class ColdStorageSurface extends LinearLayout {
         usage.setMinimumHeight(dp(48));
         amount = text("",21,Color.WHITE,heading);
         summary = text("",12,0xffc7def4,regular);
-        usage.addView(amount);
+        LinearLayout sizeRow = row();
+        transferSpeed = text("↑ 0 B/s\n↓ 0 B/s",10,0xff89d7ff,regular);
+        transferSpeed.setSingleLine(false);
+        transferSpeed.setPadding(dp(6),0,0,0);
+        sizeRow.addView(amount,fill());
+        sizeRow.addView(transferSpeed);
+        usage.addView(sizeRow);
         usage.addView(summary);
         TextView logo = text("",12,Color.WHITE,regular);
         logo.setCompoundDrawables(glyph(CLOUD,0xff74ddda,28),null,null,null);
@@ -387,6 +393,28 @@ final class ColdStorageSurface extends LinearLayout {
         r.addView(text(label,14,muted,regular),fill());
         r.addView(text(value,14,ink,bold));
         parent.addView(r);
+    }
+
+    LinearLayout itemDetails(String size, String type, String[] labels, String[] values) {
+        LinearLayout body = column();
+        body.setGravity(Gravity.TOP);
+        inset(body,20,8);
+        body.setBackgroundColor(paper);
+        body.addView(text(size,29,ink,heading));
+        body.addView(text(type,14,muted,regular));
+        rule(body);
+        for (int i=0;i<labels.length;i++) {
+            TextView label = text(labels[i],12,muted,regular);
+            label.setPadding(0,dp(10),0,dp(4));
+            body.addView(label);
+            TextView value = text(values[i],14,ink,bold);
+            value.setSingleLine(false);
+            value.setEllipsize(null);
+            value.setTextIsSelectable(true);
+            body.addView(value);
+        }
+        rule(body);
+        return body;
     }
 
     LinearLayout breakdown(String total, String counts, String[] labels, long[] sizes, String[] values,

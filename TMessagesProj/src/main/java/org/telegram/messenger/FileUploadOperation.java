@@ -109,6 +109,17 @@ public class FileUploadOperation {
         delegate = fileUploadOperationDelegate;
     }
 
+    private volatile boolean userPaused;
+
+    public void setUserPaused(boolean paused) {
+        Utilities.stageQueue.postRunnable(() -> {
+            userPaused = paused;
+            if (!paused && state == 1) {
+                for (int i = currentUploadRequetsCount; i < maxRequestsCount; i++) startUploadRequest();
+            }
+        });
+    }
+
     public void start() {
         if (state != 0) {
             return;
@@ -266,7 +277,7 @@ public class FileUploadOperation {
     }
 
     private void startUploadRequest() {
-        if (state != 1) {
+        if (userPaused || state != 1) {
             return;
         }
 
