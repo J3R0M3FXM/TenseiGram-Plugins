@@ -340,7 +340,8 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         else if (lower.matches(".*[.](mp4|mov|mkv|webm)")) kind = "video";
         TLRPC.Message message = previewMessages.get(item.remoteId);
         boolean local = kind.equals("image") || kind.equals("video") || kind.equals("pdf");
-        previews.bind(tile, item.id, kind, local ? source(item) : null, message, currentAccount);
+        previews.bind(tile, item.id + ":" + item.size + ":" + item.created, kind,
+                local ? source(item) : null, message, currentAccount, owner);
     }
 
     private void watchUpload(TLRPC.Message message) {
@@ -488,7 +489,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         String path = key.replaceFirst("\\n#[0-9a-f-]{36}$", "");
         if (path.isEmpty() || path.length() > 1024 || path.endsWith("/") || path.contains("//")
                 || path.startsWith("/") || path.split("/").length > 64) return false;
-        boolean previewAdded = !document.thumbs.isEmpty() && previewMessages.put(message.id, message) == null;
+        boolean previewAdded = previewMessages.put(message.id, message) == null;
         StorageItem match = null;
         for (StorageItem item : items) {
             if (item.remoteId == message.id) return previewAdded;

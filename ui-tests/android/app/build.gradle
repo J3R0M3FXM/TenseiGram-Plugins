@@ -12,6 +12,8 @@ tasks.register('copyPrimeLoader', Copy) {
  from '../../../TMessagesProj/src/main/java/org/telegram/ui/ColdStorageRanges.java'
  from '../../../TMessagesProj/src/main/java/org/telegram/ui/ColdStorageStream.java'
  from '../../../TMessagesProj/src/main/java/org/telegram/ui/ColdStorageFailure.java'
+ from '../../../TMessagesProj/src/main/java/org/telegram/ui/ColdStorageThumbnailCache.java'
+ from '../../../TMessagesProj/src/main/java/org/telegram/ui/ColdStorageThumbnailSource.java'
  from '../../../TMessagesProj/src/main/java/org/telegram/ui/ProprietaryFooterView.java'
  from('../../../TMessagesProj/src/main/java/org/telegram/ui/Components') { include 'PlaybackGain.java', 'ComposerDraftStore.java', 'AccountTilesView.java', 'LocalAccountTiles.java', 'XWebPolicy.java', 'XPostMediaBridge.java', 'RetainedServiceSessions.java'; into 'Components' }
  from('../../../TMessagesProj/src/main/java/org/telegram/ui/Components/composer') { include 'MessagingUi.java', 'ComposerSurface.java', 'ComposerLinks.java', 'ContactListSurface.java', 'ComposerScheduleView.java', 'ComposerTextTools.java', 'PublicationHistorySurface.java'; into 'Components/composer' }
