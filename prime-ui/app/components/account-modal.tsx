@@ -35,6 +35,7 @@ import './account-modal.css';
 interface AccountModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onSupport?: () => void;
   onSelectOrder?: (order: any) => void;
   staffCustomerId?: string;
   initialTab?: 'overview' | 'points';
@@ -43,7 +44,7 @@ interface AccountModalProps {
   staffPanels?: { overview?: React.ReactNode; security: React.ReactNode; tools: React.ReactNode };
 }
 
-export default function AccountModal({ isOpen, onClose, onSelectOrder, staffCustomerId, initialTab = 'overview', embedded = false, refreshToken = 0, staffPanels }: AccountModalProps) {
+export default function AccountModal({ isOpen, onClose, onSupport, onSelectOrder, staffCustomerId, initialTab = 'overview', embedded = false, refreshToken = 0, staffPanels }: AccountModalProps) {
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -273,6 +274,12 @@ export default function AccountModal({ isOpen, onClose, onSelectOrder, staffCust
 
         {/* Modal Body */}
         <div className="prime-account__body flex-1 overflow-y-auto p-2.5 space-y-3">
+          {onSupport && (
+            <button type="button" onClick={onSupport}
+              className="flex min-h-11 w-full items-center justify-between border-b border-slate-200 px-2 font-heading text-base font-normal">
+              Support <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          )}
           {loading && !data ? (
             <div className="py-16 text-center text-gray-500 font-mono text-sm">
               <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />

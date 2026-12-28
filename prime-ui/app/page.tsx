@@ -23,7 +23,7 @@ import SplashScreen from "./components/splash-screen";
 import SessionConnectionError from "./components/session-connection-error";
 import { isSessionConnectionError } from "@/lib/session-connection";
 import VideoGalleryModal from "./components/video-gallery-modal";
-import { ShoppingBag, Search, Filter, AlertCircle, Loader2, ShoppingCart, Plus, Minus, Receipt, Home, User, Store, Film, Headphones, Info } from "lucide-react";
+import { ShoppingBag, Search, Filter, AlertCircle, Loader2, ShoppingCart, Plus, Minus, Receipt, Home, User, Store, Film, Info } from "lucide-react";
 import { formatPHP } from "@/lib/currency";
 import { callServerless, getServerlessCatalog, getTelegramServerlessSession } from "@/lib/telegram-serverless-client";
 import { Browser } from "@capacitor/browser";
@@ -69,17 +69,18 @@ export default function Shopfront() {
   const [initialFocusReceipt, setInitialFocusReceipt] = useState(false);
   const [accountInitialTab, setAccountInitialTab] = useState<'overview' | 'points'>('overview');
   const [activeTab, setActiveTab] = useState<string>(() => {
-    if (typeof window === "undefined" || import.meta.env?.VITE_UI_PREVIEW !== "1") return "shop";
+    if (typeof window === "undefined" || import.meta.env?.VITE_UI_PREVIEW !== "1") return "home";
     const params = new URLSearchParams(window.location.search);
+    if (params.has("shop-preview")) return "shop";
     if (params.has("account-preview")) return "account";
     if (params.has("support-preview")) return "support";
-    return "shop";
+    return "home";
   });
   const [publicOrderQueue, setPublicOrderQueue] = useState<PublicOrderQueue | null>(null);
   const queueRequestInFlight = useRef(false);
 
   const { cart, cartCount, addToCart, updateQuantity, restoreCart } = useCart();
-  useShopTraffic(authorized,activeTab,selectedProduct?.id,isCheckoutActive,searchTerm,selectedCategory,cartCount);
+  useShopTraffic(authorized,activeTab === "home" ? "shop" : activeTab,selectedProduct?.id,isCheckoutActive,searchTerm,selectedCategory,cartCount);
 
   useEffect(() => {
     if (!authorized) return;
@@ -306,6 +307,36 @@ export default function Shopfront() {
     ((p?.name || "").toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
+  const home = activeTab === "home";
+  const browsing = home || activeTab === "shop";
+  const available = safeProducts.filter(p => p && (p.variants?.length
+    ? p.variants.some((option: any) => Number(option.stock) > 0)
+    : Number(p.stock) > 0));
+  const offers = available.filter(p => p.bundleConfig?.volumePricing);
+  const highlights = offers.length ? offers : available.length ? available : safeProducts;
+  const displayedProducts = home ? highlights.slice(0, 6) : filteredProducts;
+
+  function navigateShopfront(tab: string) {
+    setSelectedProduct(null);
+    if (tab === "home" || tab === "shop") {
+      if (!products.length && !catalogLoading) void loadCatalog();
+      setSearchTerm("");
+      setSelectedCategory("All");
+      document.getElementById("mobile-portrait-viewport")?.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (tab === "cart") {
+      restoreCart?.();
+      setIsCartOpen(true);
+    } else if (tab === "orders") {
+      setInitialOrderIdFromLink(null);
+      setInitialFocusReceipt(false);
+      setIsOrderHistoryOpen(true);
+    } else if (tab === "account") {
+      setAccountInitialTab("overview");
+      setIsAccountOpen(true);
+    }
+    setActiveTab(tab);
+  }
+
   if (routingToAdmin) {
     return <SplashScreen title="ADMIN CREDENTIALS VERIFIED" subtitle="ROUTING TO SECURE ADMIN CONSOLE..." progress={100} />;
   }
@@ -349,7 +380,7 @@ export default function Shopfront() {
       </header>
 
       {/* Search & Filter Controls (Below Header, matching the thin footer style/height) */}
-      <div className={`prime-shopfront-search ${activeTab !== "shop" ? "hidden" : ""} px-3 py-1.5 bg-gray-50 border-b border-gray-200/80 flex flex-row gap-2 max-w-[430px] mx-auto w-full items-center select-none`}>
+      <div className={`prime-shopfront-search ${!browsing ? "hidden" : ""} px-3 py-1.5 bg-gray-50 border-b border-gray-200/80 flex flex-row gap-2 max-w-[430px] mx-auto w-full items-center select-none`}>
         <div className="prime-shopfront-search__input relative flex min-w-0 flex-[5] items-center">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
           <input
@@ -357,7 +388,7 @@ export default function Shopfront() {
             placeholder="SEARCH PRODUCTS..."
             className="block min-w-0 w-full h-[36px] min-h-[36px] pl-8 pr-2 py-0 bg-white border border-gray-200 rounded shadow-xs focus:outline-none focus:ring-1 focus:ring-black focus:border-black transition-all font-heading font-normal uppercase text-[12px]"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value.toUpperCase())}
+            onChange={(e) => { if (home) setActiveTab("shop"); setSearchTerm(e.target.value.toUpperCase()); }}
           />
         </div>
         <div className="prime-shopfront-search__filter relative flex min-w-0 flex-[3] items-center">
@@ -365,7 +396,7 @@ export default function Shopfront() {
           <select
             className="block min-w-0 w-full h-[36px] min-h-[36px] pl-8 pr-2 py-0 bg-white border border-gray-200 rounded shadow-xs focus:outline-none focus:ring-1 focus:ring-black focus:border-black appearance-none cursor-pointer font-heading font-normal uppercase text-[12px]"
             value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
+            onChange={(e) => { if (home) setActiveTab("shop"); setSelectedCategory(e.target.value); }}
           >
             {categories.map(c => <option key={c} value={c}>{c}</option>)}
           </select>
@@ -373,8 +404,17 @@ export default function Shopfront() {
       </div>
       </div>
       {/* Main Content */}
-      <main className={`${activeTab !== "shop" ? "hidden" : ""} flex-1 px-3 sm:px-3.5 pt-[4.8px] pb-[4.8px] sm:pt-[5.6px] sm:pb-[5.6px] w-full`}>
+      <main className={`${!browsing ? "hidden" : ""} flex-1 px-3 sm:px-3.5 pt-[4.8px] pb-[4.8px] sm:pt-[5.6px] sm:pb-[5.6px] w-full`}>
 
+        {home && safeProducts.length > 0 && (
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-heading font-normal text-lg text-slate-900">
+              {offers.length ? "Buy More, Save More" : available.length ? "Available Now" : "Products"}
+            </h2>
+            <button type="button" onClick={() => navigateShopfront("shop")}
+              className="min-h-11 text-sm text-blue-800 font-heading font-normal">Shop All →</button>
+          </div>
+        )}
         {/* Product Grid */}
         {catalogLoading && products.length === 0 ? (
           <div role="status" className="py-20 text-center text-slate-500"><Loader2 className="mx-auto mb-3 h-8 w-8 animate-spin" aria-hidden="true" /><p className="font-mono text-sm">Loading products…</p></div>
@@ -394,7 +434,7 @@ export default function Shopfront() {
             <h2 className="text-xl font-heading font-bold text-gray-900 mb-2">No Products Available</h2>
             <p className="text-gray-500">Check back later for exclusive drops.</p>
           </div>
-        ) : filteredProducts.length === 0 ? (
+        ) : displayedProducts.length === 0 ? (
           <div className="py-20 text-center">
             <Search className="w-16 h-16 mx-auto text-gray-200 mb-4" />
             <h2 className="text-xl font-heading font-bold text-gray-900 mb-2">No matches found</h2>
@@ -402,7 +442,7 @@ export default function Shopfront() {
           </div>
         ) : (
           <div className="prime-product-catalogue grid grid-cols-3 gap-2" aria-label="Product catalogue">
-            {filteredProducts.map(p => {
+            {displayedProducts.map(p => {
               const variants = p.variants && p.variants.length > 0 ? p.variants : [];
               const isOutOfStock = variants.length > 0
                 ? variants.every((v: any) => (v.stock ?? 0) <= 0)
@@ -492,7 +532,7 @@ export default function Shopfront() {
         )}
       </main>
 
-      {activeTab === "support" && <SupportTickets onBack={() => setActiveTab("shop")} />}
+      {activeTab === "support" && <SupportTickets onBack={() => navigateShopfront("account")} />}
 
       {(activeTab === "cart" || isCheckoutActive) && (
         <CartDrawer store={store}
@@ -506,7 +546,7 @@ export default function Shopfront() {
           }}
         />
       )}
-      {activeTab === "shop" && selectedProduct && <ProductModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />}
+      {browsing && selectedProduct && <ProductModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />}
       {activeTab === "orders" && (
         <OrderHistoryModal
           isOpen={true}
@@ -521,6 +561,7 @@ export default function Shopfront() {
 
       {/* Customer Account & Points Modal */}
       {activeTab === "account" && <AccountModal
+        onSupport={() => setActiveTab("support")}
         initialTab={accountInitialTab}
         isOpen={true}
         onClose={() => setActiveTab("shop")}
@@ -534,104 +575,31 @@ export default function Shopfront() {
 
       {activeTab === "media" && <VideoGalleryModal isOpen onClose={() => setActiveTab("shop")} />}
 
-      {/* Fixed Non-Scrolling Bottom Navigation Bar (sitting right above system footer) */}
-      <nav className="prime-shopfront-bottom-nav fixed bottom-[20px] left-0 right-0 max-w-[430px] mx-auto z-40 bg-white/95 backdrop-blur-md border-t border-gray-200/90 shadow-lg px-0.5 py-1.5 flex items-center justify-between font-['Roboto_Condensed'] select-none">
-        {/* 1. SHOP */}
-        <button
-          type="button"
-          onClick={() => {
-            if (products.length === 0 && !catalogLoading) void loadCatalog();
-            setActiveTab("shop");
-            setSearchTerm("");
-            setSelectedCategory("All");
-            document.getElementById("mobile-portrait-viewport")?.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-          className={`flex-1 flex flex-col items-center justify-center py-0.5 px-0.5 text-center transition-colors cursor-pointer ${
-            activeTab === "shop" ? "text-slate-950 font-normal" : "text-gray-500 hover:text-gray-900 font-light"
-          }`}
-        >
-          <Store className="w-4 h-4 mb-0.5 shrink-0" />
-          <span className="text-[9px] uppercase tracking-tighter leading-none font-roboto-condensed-semibold">SHOP</span>
-        </button>
-
-        {/* 2. CART */}
-        <button
-          type="button"
-          onClick={() => {
-            restoreCart?.();
-            setActiveTab("cart");
-            setIsCartOpen(true);
-          }}
-          className="flex-1 flex flex-col items-center justify-center py-0.5 px-0.5 text-center transition-colors text-gray-500 hover:text-gray-900 cursor-pointer relative"
-        >
-          <div className="relative">
-            <ShoppingCart className="w-4 h-4 mb-0.5 shrink-0" />
-            {cartCount > 0 && (
-              <span className="absolute -top-1.5 -right-2 bg-red-500 text-white text-[8px] font-bold px-1 rounded-full font-mono shadow-2xs">
-                {cartCount}
-              </span>
-            )}
-          </div>
-          <span className="text-[9px] uppercase tracking-tighter leading-none font-roboto-condensed-semibold">CART</span>
-        </button>
-
-        {/* 3. ORDERS */}
-        <button
-          type="button"
-          onClick={() => {
-            setInitialOrderIdFromLink(null);
-            setActiveTab("orders");
-            setIsOrderHistoryOpen(true);
-          }}
-          className="flex-1 flex flex-col items-center justify-center py-0.5 px-0.5 text-center transition-colors text-gray-500 hover:text-gray-900 cursor-pointer"
-        >
-          <Receipt className="w-4 h-4 mb-0.5 shrink-0" />
-          <span className="text-[9px] uppercase tracking-tighter leading-none font-roboto-condensed-semibold">ORDERS</span>
-        </button>
-
-        {/* MEDIA — CLICKABLE, CONTENT TEMPORARILY LOCKED */}
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab("media");
-          }}
-          title="Media library"
-          className={`flex-1 flex flex-col items-center justify-center py-0.5 px-0.5 text-center transition-colors cursor-pointer ${
-            activeTab === "media"
-              ? "text-emerald-700 font-normal"
-              : "text-gray-500 hover:text-gray-900 font-light"
-          }`}
-        >
-          <Film className="w-4 h-4 mb-0.5 shrink-0" />
-          <span className="text-[9px] uppercase tracking-tighter leading-none font-roboto-condensed-semibold">MEDIA</span>
-        </button>
-
-        {/* 6. ACCOUNT */}
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab("account");
-            setIsAccountOpen(true);
-          }}
-          className="flex-1 flex flex-col items-center justify-center py-0.5 px-0.5 text-center transition-colors text-gray-500 hover:text-gray-900 cursor-pointer"
-        >
-          <User className="w-4 h-4 mb-0.5 shrink-0" />
-          <span className="text-[9px] uppercase tracking-tighter leading-none font-roboto-condensed-semibold">ACCOUNT</span>
-        </button>
-
-        {/* 7. SUPPORT */}
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab("support");
-          }}
-          className={`flex-1 flex flex-col items-center justify-center py-0.5 px-0.5 text-center transition-colors cursor-pointer ${
-            activeTab === "support" ? "text-emerald-700 font-normal" : "text-gray-500 hover:text-gray-900 font-light"
-          }`}
-        >
-          <Headphones className="w-4 h-4 mb-0.5 shrink-0" />
-          <span className="text-[9px] uppercase tracking-tighter leading-none font-roboto-condensed-semibold">SUPPORT</span>
-        </button>
+      <nav aria-label="Shopfront" className="prime-shopfront-bottom-nav fixed bottom-[26px] inset-x-0 mx-auto grid w-full max-w-[430px] grid-cols-6 border-t border-slate-200 bg-white z-40">
+        {[
+          { id: "home", label: "Home", Icon: Home },
+          { id: "shop", label: "Shop", Icon: Store },
+          { id: "cart", label: "Cart", Icon: ShoppingCart },
+          { id: "orders", label: "Orders", Icon: Receipt },
+          { id: "account", label: "Account", Icon: User },
+          { id: "media", label: "Media", Icon: Film },
+        ].map(({ id, label, Icon }) => {
+          const current = activeTab === id || (id === "account" && activeTab === "support");
+          return (
+            <button key={id} type="button" aria-current={current ? "page" : undefined}
+              onClick={() => navigateShopfront(id)}
+              className={`relative flex min-w-0 h-full flex-col gap-1 font-heading font-normal text-[11px] leading-none ${current ? "text-[#0b1f36]" : "text-slate-500"}`}>
+              {current && <span aria-hidden="true" className="absolute inset-x-2 top-0 h-0.5 bg-[#0b1f36]" />}
+              <Icon aria-hidden="true" size={18} strokeWidth={current ? 2.4 : 1.8} />
+              <span>{label}</span>
+              {id === "cart" && cartCount > 0 && (
+                <span className="absolute top-1 left-[58%] bg-red-600 text-white text-[9px] leading-3 px-1 rounded font-mono">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </nav>
     </div>
   );
