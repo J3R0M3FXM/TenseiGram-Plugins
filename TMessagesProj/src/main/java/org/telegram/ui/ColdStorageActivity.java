@@ -537,7 +537,10 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     private void openPlayer(StorageItem first) {
         ArrayList<StorageItem> queue = ColdStoragePlaylist.build(items, first, section == 1 ? 1 : sort);
         if (queue.isEmpty()) return;
-        ColdStoragePlayer session = new ColdStoragePlayer(getParentActivity(), surface, queue, this::loadTrack, this::bindPreview);
+        ColdStoragePlayer session = new ColdStoragePlayer(getParentActivity(), surface, queue, this::loadTrack, new ColdStoragePlayer.Preview() {
+            @Override public void bind(StorageItem item, FrameLayout target) { bindPreview(item, target); }
+            @Override public void release(StorageItem item) { previews.release(item.id); }
+        });
         if (showDialog(session, dialog -> {
             if (player == session) player = null;
         }) != null) {
@@ -599,6 +602,10 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         if (!action.equals("Verify") && (!action.equals("Download") || item.remoteId <= 0 || offline(item).isFile()) && hasLocalSource(item)) {
             if (action.equals("Keep Offline")) copy(item, source(item), "");
             else deliver(item, action);
+            return;
+        }
+        if ((action.equals("Open") || action.equals("Share")) && !hasLocalSource(item)) {
+            showNotice("Choose Download or Keep Offline first. This file needs a local copy to open outside the player.");
             return;
         }
         if (item.remoteId <= 0) {

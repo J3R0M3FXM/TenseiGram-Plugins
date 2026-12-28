@@ -9,6 +9,8 @@ android {
 tasks.register('copyPrimeLoader', Copy) {
  from '../../../TMessagesProj/src/main/java/org/telegram/ui/PrimeAppAssets.java'
  from '../../../TMessagesProj/src/main/java/org/telegram/ui/ColdStorageSurface.java'
+ from '../../../TMessagesProj/src/main/java/org/telegram/ui/ColdStoragePlaybackSurface.java'
+ from '../../../TMessagesProj/src/main/java/org/telegram/ui/ColdStoragePlaybackLease.java'
  from '../../../TMessagesProj/src/main/java/org/telegram/ui/ColdStorageRanges.java'
  from '../../../TMessagesProj/src/main/java/org/telegram/ui/ColdStorageStream.java'
  from '../../../TMessagesProj/src/main/java/org/telegram/ui/ColdStorageFailure.java'
