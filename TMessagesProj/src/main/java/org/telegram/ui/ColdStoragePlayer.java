@@ -28,9 +28,10 @@ final class ColdStoragePlayer extends Dialog {
     private final ArrayList<StorageItem> queue;
     private final Loader loader;
     private final ColdStorageSurface style;
+    private final ColdStoragePlaybackSurface ui;
     private final FrameLayout screen;
     private final ListView list;
-    interface Preview { void bind(StorageItem item, FrameLayout target); }
+    interface Preview { void bind(StorageItem item, FrameLayout target); default void release(StorageItem item) {} }
     private static final int BLUE = 0xff78d4ff;
     private static final float[] SPEEDS = {.5f, .75f, 1f, 1.25f, 1.5f, 1.75f, 2f};
     private final FrameLayout chrome;
@@ -40,9 +41,10 @@ final class ColdStoragePlayer extends Dialog {
     private final TextView title, counter, time, speed, scale, repeat, hint, empty;
     private final ImageButton toggle, previous, next, errorDetails;
     private String lastFailure;
-    private final ProgressBar seek;
+    private final SeekBar seek;
     private final Preview preview;
     private VideoPlayer video;
+    private ColdStoragePlaybackLease playbackLease;
     private TextureView picture;
     private float aspect;
     private int position, generation, speedIndex = 2, repeatMode;
@@ -56,140 +58,55 @@ final class ColdStoragePlayer extends Dialog {
         this.loader = loader;
         this.preview = preview;
         requestWindowFeature(Window.FEATURE_NO_TITLE);
-        FrameLayout root = new FrameLayout(context);
-        root.setBackgroundColor(Color.BLACK);
-        screen = new FrameLayout(context);
-        root.addView(screen, -1, -1);
+        ui = new ColdStoragePlaybackSurface(context, style, queue.size());
+        FrameLayout root = ui;
+        screen = ui.screen; chrome = ui.chrome; sheet = ui.sheet;
+        title = ui.title; counter = ui.counter; time = ui.time; hint = ui.hint;
+        speed = ui.speed; scale = ui.scale; repeat = ui.repeat; empty = ui.empty;
+        toggle = ui.toggle; previous = ui.previous; next = ui.next;
+        castButton = ui.cast; errorDetails = ui.error; seek = ui.seek;
+        search = ui.search; list = ui.list;
         screen.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> fit());
-        chrome = new FrameLayout(context);
-        chrome.setBackgroundColor(0x42000000);
-        root.addView(chrome, -1, -1);
-        LinearLayout top = row();
-        top.setPadding(dp(4), dp(4), dp(6), dp(32));
-        top.setBackground(fade(true));
-        top.addView(icon(R.drawable.ic_ab_back, "Close player", this::dismiss), dp(48), dp(52));
-        LinearLayout names = column();
-        title = label(19);
-        title.setTypeface(style.heading);
-        counter = label(13);
-        counter.setTextColor(0xffc4cfdb);
-        names.addView(title, -1, dp(27));
-        names.addView(counter, -1, dp(21));
-        top.addView(names, weight(1, -2));
-        errorDetails = icon(R.drawable.msg_info, "Playback Error Details", this::showErrorDetails);
-        errorDetails.setVisibility(View.GONE);
-        top.addView(errorDetails, dp(48), dp(52));
-        castButton = icon(R.drawable.menu_video_chromecast, "Cast", this::castMenu);
-        top.addView(castButton, dp(48), dp(52));
-        chrome.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
-
-        LinearLayout transport = row();
-        previous = icon(R.drawable.ic_action_previous, "Previous file", () -> play(position - 1));
-        next = icon(R.drawable.ic_action_next, "Next file", () -> play(position + 1));
-        toggle = icon(R.drawable.ic_action_play, "Play", this::togglePlay);
-        android.graphics.drawable.GradientDrawable disc = new android.graphics.drawable.GradientDrawable();
-        disc.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        disc.setColor(0xeaffffff);
-        toggle.setBackground(disc);
-        toggle.setColorFilter(0xff0c1521);
-        toggle.setPadding(dp(7), dp(7), dp(7), dp(7));
-        toggle.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        transport.addView(previous, weight(1, dp(56)));
-        transport.addView(toggle, dp(62), dp(62));
-        transport.addView(next, weight(1, dp(56)));
-        chrome.addView(transport, new FrameLayout.LayoutParams(
-                Math.min(dp(252), context.getResources().getDisplayMetrics().widthPixels), dp(72), Gravity.CENTER));
-
-        LinearLayout bottom = column();
-        bottom.setBackground(fade(false));
-        bottom.setPadding(dp(12), dp(34), dp(12), dp(10));
-        LinearLayout info = row();
-        time = label(14);
-        info.addView(time, weight(1, dp(30)));
-        hint = label(13);
-        hint.setTextColor(BLUE);
-        info.addView(hint, -2, dp(30));
-        bottom.addView(info);
-        seek = new ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal);
-        seek.setMax(1000);
-        seek.setPadding(dp(9), 0, dp(9), 0);
-        seek.setProgressTintList(android.content.res.ColorStateList.valueOf(BLUE));
-        seek.setIndeterminate(false);
-        seek.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x66ffffff));
-        seek.setSecondaryProgressTintList(android.content.res.ColorStateList.valueOf(0xb0ffffff));
-        bottom.addView(seek, -1, dp(12));
-        LinearLayout tools = row();
-        speed = action("1×", this::chooseSpeed);
-        scale = action("Fill", () -> {
-            zoom = 1;
-            panX = panY = 0;
-            crop = !crop;
-            this.scaleLabel();
-            fit();
+        ui.back.setOnClickListener(v -> dismiss());
+        previous.setOnClickListener(v -> play(position - 1));
+        next.setOnClickListener(v -> play(position + 1));
+        toggle.setOnClickListener(v -> togglePlay());
+        errorDetails.setOnClickListener(v -> showErrorDetails());
+        castButton.setOnClickListener(v -> castMenu());
+        speed.setOnClickListener(v -> chooseSpeed());
+        scale.setOnClickListener(v -> resizeMenu());
+        repeat.setOnClickListener(v -> cycleRepeat());
+        ui.volume.setOnClickListener(v -> volumeControl());
+        ui.light.setOnClickListener(v -> brightnessControl());
+        ui.queue.setOnClickListener(v -> showQueue(true));
+        ui.sheet.findViewWithTag("close_queue").setOnClickListener(v -> showQueue(false));
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onStartTrackingTouch(SeekBar bar) {
+                if (!prepared || duration() <= 0) return;
+                dragging = true; cancelHide();
+            }
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean user) {
+                if (user && prepared && duration() > 0) ui.times(duration() * value / 1000, duration());
+            }
+            @Override public void onStopTrackingTouch(SeekBar bar) {
+                if (dragging && prepared && duration() > 0) seekTo(duration() * bar.getProgress() / 1000);
+                dragging = false; showControls();
+            }
         });
-        repeat = action("Repeat Off", this::cycleRepeat);
-        TextView queueButton = action("Queue", () -> showQueue(true));
-        queueButton.setTextColor(BLUE);
-        tools.addView(speed, weight(.8f, dp(48)));
-        tools.addView(scale, weight(.8f, dp(48)));
-        tools.addView(repeat, weight(1.55f, dp(48)));
-        tools.addView(queueButton, weight(1.1f, dp(48)));
-        bottom.addView(tools);
-        chrome.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-
-        sheet = column();
-        sheet.setBackgroundColor(0xff111821);
-        LinearLayout heading = row();
-        heading.setPadding(dp(8), 0, dp(8), 0);
-        TextView queueTitle = label(21);
-        queueTitle.setTypeface(style.heading);
-        queueTitle.setText("Play Queue   ·   " + queue.size());
-        heading.addView(queueTitle, weight(1, dp(54)));
-        heading.addView(action("Done", () -> showQueue(false)), dp(66), dp(50));
-        sheet.addView(heading);
-        search = new EditText(context);
-        search.setSingleLine();
-        search.setTextSize(16);
-        search.setTypeface(style.regular);
-        search.setTextColor(Color.WHITE);
-        search.setHint("Search files");
-        search.setHintTextColor(0xffafbdcc);
-        search.setPadding(dp(16), 0, dp(16), 0);
-        search.setBackgroundColor(0xff1c2836);
-        sheet.addView(search, -1, dp(46));
-        empty = label(16);
-        empty.setGravity(Gravity.CENTER);
-        empty.setText("No matching files");
-        sheet.addView(empty, -1, dp(54));
-        list = new ListView(context);
-        list.setDivider(null);
-        list.setFastScrollEnabled(true);
         list.setAdapter(new BaseAdapter() {
             public int getCount() { return results.size(); }
             public Object getItem(int i) { return queue.get(results.get(i)); }
             public long getItemId(int i) { return results.get(i); }
-            public View getView(int i, View recycled, ViewGroup parent) {
-                return queueRow(results.get(i), recycled);
-            }
+            public View getView(int i, View recycled, ViewGroup parent) { return queueRow(results.get(i), recycled); }
         });
         list.setOnItemClickListener((parent, view, i, id) -> {
-            int track = results.get(i);
-            showQueue(false);
+            int track = results.get(i); showQueue(false);
             if (track != position || video == null) play(track);
         });
         search.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             public void onTextChanged(CharSequence s, int start, int before, int count) {}
             public void afterTextChanged(android.text.Editable value) { filter(); }
-        });
-        sheet.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
-        sheet.setVisibility(View.GONE);
-        sheet.setClickable(true);
-        root.addView(sheet, new FrameLayout.LayoutParams(-1, -1, Gravity.BOTTOM));
-        root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
-            int height = (int) ((b - t) * .72f);
-            ViewGroup.LayoutParams params = sheet.getLayoutParams();
-            if (params.height != height) { params.height = height; sheet.setLayoutParams(params); }
         });
         android.view.GestureDetector taps = new android.view.GestureDetector(context,
                 new android.view.GestureDetector.SimpleOnGestureListener() {
@@ -209,7 +126,9 @@ final class ColdStoragePlayer extends Dialog {
             }
         });
         feedback = label(17);
-        feedback.setBackgroundColor(0xcc0c1521);
+        android.graphics.drawable.GradientDrawable bubble = new android.graphics.drawable.GradientDrawable();
+        bubble.setColor(0xee152438); bubble.setCornerRadius(dp(16)); bubble.setStroke(dp(1), 0xff344d68);
+        feedback.setBackground(bubble);
         feedback.setGravity(Gravity.CENTER);
         feedback.setPadding(dp(16), dp(8), dp(16), dp(8));
         feedback.setVisibility(View.GONE);
@@ -346,7 +265,7 @@ final class ColdStoragePlayer extends Dialog {
             dragging = true;
             target = ColdStorageControls.seek(origin, duration(), dx, width);
             seek.setProgress((int) (target * 1000 / duration()));
-            time.setText(clock(target) + " / " + clock(duration()));
+            ui.times(target, duration());
             feedback(clock(target) + "   /   " + clock(duration()));
         }
 
@@ -412,6 +331,7 @@ final class ColdStoragePlayer extends Dialog {
                     android.view.WindowManager.LayoutParams attrs = getWindow().getAttributes();
                     attrs.screenBrightness = ColdStorageControls.clamp(base - dy * 1.5f / height, .02f, 1);
                     getWindow().setAttributes(attrs);
+                    ui.toolValue(ui.light, Math.round(attrs.screenBrightness * 100) + "%", "Brightness");
                     feedback("Brightness   " + Math.round(attrs.screenBrightness * 100) + "%");
                 } else if (mode == Gesture.SOUND) {
                     adjustVolume(base - dy * 2 / height);
@@ -529,9 +449,33 @@ final class ColdStoragePlayer extends Dialog {
         float level = ColdStorageControls.clamp(value, 0f, cast == null ? 2f : 1f);
         if (cast == null) {
             gain = level;
-            video.setPlaybackGain(gain);
+            if (video != null) video.setPlaybackGain(gain);
         } else cast.volume(level);
+        ui.toolValue(ui.volume, Math.round(level * 100) + "%", level > 1 ? "Boost" : "Volume");
         feedback((level > 1 ? "Boost   " : "Volume   ") + Math.round(level * 100) + "%");
+    }
+
+    private android.app.Dialog adjustment;
+
+    private void volumeControl() {
+        cancelHide();
+        if (adjustment != null) adjustment.dismiss();
+        adjustment = ui.slider(cast == null ? "Volume Boost" : "Cast Volume",
+                cast == null ? "100% Original · 200% Maximum Boost" : "Adjust the connected receiver volume",
+                Math.round(volume() * 100), cast == null ? 200 : 100, 100,
+                value -> adjustVolume(value / 100f), () -> { adjustment = null; showControls(); });
+    }
+
+    private void brightnessControl() {
+        cancelHide();
+        if (adjustment != null) adjustment.dismiss();
+        adjustment = ui.slider("Brightness", "Applies only to this player", Math.round(brightness() * 100), 100, -1,
+                value -> {
+                    android.view.WindowManager.LayoutParams attrs = getWindow().getAttributes();
+                    attrs.screenBrightness = value < 0 ? -1f : Math.max(.02f, value / 100f);
+                    getWindow().setAttributes(attrs);
+                    ui.toolValue(ui.light, value < 0 ? "Auto" : Math.max(2, value) + "%", "Brightness");
+                }, () -> { adjustment = null; showControls(); });
     }
 
     private void skip(int seconds) {
@@ -560,7 +504,7 @@ final class ColdStoragePlayer extends Dialog {
         }
         menu.setOnMenuItemClickListener(item -> {
             speedIndex = item.getItemId();
-            speed.setText(speedLabel(speedIndex));
+            ui.toolValue(speed, speedLabel(speedIndex), "Speed");
             if (cast != null) cast.speed(SPEEDS[speedIndex]);
             if (video != null) video.setPlaybackSpeed(SPEEDS[speedIndex]);
             return true;
@@ -573,13 +517,35 @@ final class ColdStoragePlayer extends Dialog {
         return Float.toString(SPEEDS[i]).replace(".0", "") + "×";
     }
 
+    private void resizeMenu() {
+        cancelHide();
+        PopupMenu menu = new PopupMenu(getContext(), scale);
+        menu.getMenu().add(0, 0, 0, "Fit to Screen");
+        menu.getMenu().add(0, 1, 1, "Fill Screen");
+        menu.getMenu().add(0, 2, 2, "Reset Zoom");
+        menu.getMenu().add(0, 3, 3, "Gesture Guide");
+        menu.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == 3) {
+                new android.app.AlertDialog.Builder(getContext()).setTitle("Gesture Guide")
+                        .setMessage("Pinch to zoom · Drag to pan\n\nSwipe horizontally to seek. When zoomed in, use two fingers to seek.\n\nSwipe the left side for brightness and the right side for volume or boost.\n\nDouble-tap the left or right side to skip 10 seconds.")
+                        .setPositiveButton("Done", null).show();
+            } else {
+                zoom = 1; panX = panY = 0;
+                if (item.getItemId() != 2) crop = item.getItemId() == 1;
+                scaleLabel(); fit();
+            }
+            return true;
+        });
+        menu.setOnDismissListener(p -> showControls()); menu.show();
+    }
+
     private void cycleRepeat() {
         repeatMode = (repeatMode + 1) % 3;
         repeat.setText(new String[]{"Repeat Off", "Repeat All", "Repeat One"}[repeatMode]);
         repeat.setTextColor(repeatMode == 0 ? Color.WHITE : BLUE);
     }
 
-    private void scaleLabel() { scale.setText(crop ? "Fit" : "Fill"); }
+    private void scaleLabel() { ui.toolValue(scale, crop ? "Fill" : "Fit", "Resize"); }
 
     private void fit() {
         if (picture == null || aspect <= 0 || screen.getWidth() == 0 || screen.getHeight() == 0) return;
@@ -590,7 +556,7 @@ final class ColdStoragePlayer extends Dialog {
     }
 
     private final Runnable autoHide = () -> {
-        if (prepared && video.isPlaying() && !dragging && !audio) hideControls();
+        if (prepared && video != null && video.isPlaying() && !dragging && !audio && adjustment == null) hideControls();
     };
 
     private void cancelHide() { screen.removeCallbacks(autoHide); }
@@ -599,7 +565,7 @@ final class ColdStoragePlayer extends Dialog {
         cancelHide();
         if (sheet.getVisibility() == View.VISIBLE) return;
         chrome.setVisibility(View.VISIBLE);
-        if (prepared && video.isPlaying() && !audio) screen.postDelayed(autoHide, 3200);
+        if (prepared && video != null && video.isPlaying() && !audio && adjustment == null) screen.postDelayed(autoHide, 3200);
     }
 
     private void hideControls() {
@@ -640,31 +606,12 @@ final class ColdStoragePlayer extends Dialog {
     }
 
     private View queueRow(int i, View recycled) {
-        LinearLayout row = recycled == null ? row() : (LinearLayout) recycled;
-        row.removeAllViews();
         StorageItem item = queue.get(i);
-        row.setBackgroundColor(i == position ? 0xff1b3547 : Color.TRANSPARENT);
-        row.setPadding(dp(14), dp(8), dp(12), dp(8));
-        FrameLayout thumb = new FrameLayout(getContext());
-        thumb.setBackgroundColor(0xff263546);
-        ImageView media = new ImageView(getContext());
-        media.setImageResource(isAudio(item) ? R.drawable.msg_filled_data_music : R.drawable.msg_video);
-        media.setColorFilter(BLUE);
-        thumb.addView(media, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
-        preview.bind(item, thumb);
-        row.addView(thumb, dp(68), dp(46));
-        LinearLayout text = column();
-        text.setPadding(dp(6), 0, 0, 0);
-        TextView name = label(16);
-        name.setText(item.name);
-        TextView meta = label(13);
-        meta.setTextColor(i == position ? BLUE : 0xffaebed0);
-        meta.setText((i == position ? (failedTrack ? "Unavailable" : "Now Playing") : Integer.toString(i + 1))
-                + (item.size > 0 ? "   ·   " + android.text.format.Formatter.formatShortFileSize(getContext(), item.size) : ""));
-        text.addView(name, -1, dp(24));
-        text.addView(meta, -1, dp(21));
-        row.addView(text, weight(1, -2));
-        return row;
+        String meta = (i == position ? (failedTrack ? "Unavailable" : "Now Playing") : (isAudio(item) ? "Audio" : "Video"))
+                + (item.size > 0 ? " · " + android.text.format.Formatter.formatShortFileSize(getContext(), item.size) : "");
+        ColdStoragePlaybackSurface.QueueRow row = ui.queueRow(i, item.name, meta, i == position, isAudio(item), recycled);
+        preview.bind(item, row.thumb);
+        return row.root;
     }
 
     private boolean isAudio(StorageItem item) {
@@ -674,6 +621,8 @@ final class ColdStoragePlayer extends Dialog {
 
     private void reset() {
         generation++;
+        if (!queue.isEmpty()) preview.release(queue.get(position));
+        if (playbackLease != null) { playbackLease.close(); playbackLease = null; }
         if (cast != null) {
             cast.release();
             cast = null;
@@ -693,9 +642,11 @@ final class ColdStoragePlayer extends Dialog {
         screen.removeAllViews();
 
         seek.setProgress(0);
+        seek.setEnabled(false);
         seek.setSecondaryProgress(0);
         screen.setKeepScreenOn(false);
         time.setText("");
+        ui.total.setText("");
     }
 
     void play(int i) {
@@ -750,7 +701,9 @@ final class ColdStoragePlayer extends Dialog {
         int token = generation;
         if (uri == null) { advance(token, true); return; }
         currentUri = uri;
-        currentSource = source != null ? source : () -> new androidx.media3.datasource.ContentDataSource(getContext());
+        playbackLease = new ColdStoragePlaybackLease(source != null ? source :
+                () -> new androidx.media3.datasource.ContentDataSource(getContext().getApplicationContext()));
+        currentSource = playbackLease;
         VideoPlayer engine = new VideoPlayer();
         engine.setPlaybackGain(gain);
         video = engine;
@@ -759,7 +712,7 @@ final class ColdStoragePlayer extends Dialog {
         screen.addView(texture, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
         engine.setTextureView(texture);
         engine.handleAudioFocus(true);
-        if (source != null) engine.setMemoryStreamSource(source);
+        engine.setMemoryStreamSource(playbackLease);
         TextView status = label(17);
         status.setGravity(Gravity.CENTER_HORIZONTAL);
         status.setPadding(dp(20), dp(94), dp(20), 0);
@@ -789,8 +742,9 @@ final class ColdStoragePlayer extends Dialog {
                     status.setText("Buffering…");
                 } else if (state == Player.STATE_READY) {
                     prepared = true;
+                    seek.setEnabled(duration() > 0);
                     toggle.setAlpha(1f);
-                    hint.setText(cast == null ? "" : "Casting");
+                    hint.setText(cast == null ? (audio ? "Volume Boost Available" : "Pinch to Zoom") : "Casting");
                     showControls();
                     toggle.setEnabled(true);
 
@@ -923,6 +877,7 @@ final class ColdStoragePlayer extends Dialog {
     }
 
     @Override protected void onStop() {
+        if (adjustment != null) { adjustment.setOnDismissListener(null); adjustment.dismiss(); adjustment = null; }
         if (chooser != null) {
             chooser.setOnDismissListener(null);
             chooser.dismiss();

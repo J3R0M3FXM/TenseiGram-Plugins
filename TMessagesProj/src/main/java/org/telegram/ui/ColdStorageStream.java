@@ -32,6 +32,8 @@ final class ColdStorageStream extends BaseDataSource {
 
     private final ConnectionsManager network;
     private final TLRPC.Document document;
+    private final String thumbnail;
+    private final long size;
     private final ColdStorageRanges ranges = new ColdStorageRanges(this::fetch);
     private final Object lock = new Object();
     private Pending pending;
@@ -39,14 +41,25 @@ final class ColdStorageStream extends BaseDataSource {
     private Uri uri;
 
     ColdStorageStream(int account, TLRPC.Document document) {
+        this(account, document, "", document.size);
+    }
+
+    static ColdStorageStream thumbnail(int account, TLRPC.Document document, TLRPC.PhotoSize thumbnail) {
+        if (thumbnail == null || thumbnail.type == null || !thumbnail.type.matches("[A-Za-z0-9]{1,16}")
+                || thumbnail.size <= 0 || thumbnail.size > 256 * 1024) throw new IllegalArgumentException("Invalid thumbnail");
+        return new ColdStorageStream(account, document, thumbnail.type, thumbnail.size);
+    }
+
+    private ColdStorageStream(int account, TLRPC.Document document, String thumbnail, long size) {
         super(true);
         this.network = ConnectionsManager.getInstance(account);
         this.document = document;
+        this.thumbnail = thumbnail; this.size = size;
     }
 
     @Override public long open(DataSpec spec) throws IOException {
         transferInitializing(spec);
-        long length = ranges.open(document.size, spec.position, spec.length);
+        long length = ranges.open(size, spec.position, spec.length);
         closed = false;
         uri = spec.uri;
         transferStarted(spec);
@@ -111,7 +124,7 @@ final class ColdStorageStream extends BaseDataSource {
         location.id = document.id;
         location.access_hash = document.access_hash;
         location.file_reference = document.file_reference == null ? new byte[0] : document.file_reference;
-        location.thumb_size = "";
+        location.thumb_size = thumbnail;
         TLRPC.TL_upload_getFile request = new TLRPC.TL_upload_getFile();
         request.location = location;
         request.offset = offset;

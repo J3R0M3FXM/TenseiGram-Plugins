@@ -16,10 +16,10 @@ import android.widget.ImageView;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLoader;
-import org.telegram.messenger.ImageLocation;
+import org.telegram.messenger.ImageLoader;
 import org.telegram.messenger.MessageObject;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.ui.Components.BackupImageView;
+
 
 import java.io.InputStream;
 import java.util.concurrent.ExecutorService;
@@ -31,8 +31,11 @@ final class ColdStoragePreviews {
         @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
     };
     private volatile int generation;
+    private volatile ColdStorageStream active;
 
-    void reset() { generation++; }
+    void reset() { generation++; ColdStorageStream source = active; if (source != null) source.close(); }
+
+    void release(String key) { cache.remove(key); }
 
     void close() {
         reset();
@@ -41,18 +44,7 @@ final class ColdStoragePreviews {
     }
 
     void bind(FrameLayout tile, String key, String kind, Uri source, TLRPC.Message message, int account) {
-        if (message != null) {
-            TLRPC.Document doc = MessageObject.getDocument(message);
-            TLRPC.PhotoSize thumb = doc == null ? null : FileLoader.getClosestPhotoSizeWithSize(doc.thumbs, 320);
-            if (thumb != null && !(thumb instanceof TLRPC.TL_photoSizeEmpty) && source == null) {
-                BackupImageView preview = new BackupImageView(tile.getContext());
-                tile.addView(preview, new FrameLayout.LayoutParams(-1, -1));
-                preview.setImage(ImageLocation.getForDocument(thumb, doc), "160_120",
-                        (android.graphics.drawable.Drawable) null, new MessageObject(account, message, false, false));
-                return;
-            }
-        }
-        if (source == null || worker.isShutdown()) return;
+        if (worker.isShutdown() || source == null && message == null) return;
         ImageView view = new ImageView(tile.getContext());
         view.setScaleType(ImageView.ScaleType.CENTER_CROP);
         tile.addView(view, new FrameLayout.LayoutParams(-1, -1));
@@ -62,13 +54,8 @@ final class ColdStoragePreviews {
         worker.execute(() -> {
             if (ticket != generation) return;
             try {
-                Bitmap image = read(source, kind);
-                if (image == null) {
-                    if (message != null) AndroidUtilities.runOnUIThread(() -> {
-                        if (ticket == generation) bind(tile, key, kind, null, message, account);
-                    });
-                    return;
-                }
+                Bitmap image = source == null ? readCloud(message, account, ticket) : read(source, kind);
+                if (image == null) return;
                 if (ticket != generation) return;
                 cache.put(key, image);
                 AndroidUtilities.runOnUIThread(() -> {
@@ -78,15 +65,51 @@ final class ColdStoragePreviews {
         });
     }
 
+    private Bitmap readCloud(TLRPC.Message message, int account, int ticket) {
+        TLRPC.Document document = message == null ? null : MessageObject.getDocument(message);
+        if (document == null || document.thumbs == null) return null;
+        TLRPC.PhotoSize thumbnail = FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 320);
+        if (thumbnail != null && !(thumbnail instanceof TLRPC.TL_photoStrippedSize)
+                && thumbnail.size > 0 && thumbnail.size <= 256 * 1024) {
+            byte[] encoded = new byte[thumbnail.size];
+            ColdStorageStream stream = null;
+            try {
+                if (ticket != generation) return null;
+                stream = ColdStorageStream.thumbnail(account, document, thumbnail); active = stream;
+                if (ticket != generation) return null;
+                try (androidx.media3.datasource.DataSourceInputStream input = new androidx.media3.datasource.DataSourceInputStream(
+                        stream, new androidx.media3.datasource.DataSpec(Uri.parse("memory://thumbnail")))) {
+                    int read = 0;
+                    while (read < encoded.length) {
+                        if (ticket != generation) return null;
+                        int count = input.read(encoded, read, encoded.length - read);
+                        if (count <= 0) break;
+                        read += count;
+                    }
+                    if (read > 0) return BitmapFactory.decodeByteArray(encoded, 0, read);
+                }
+            } catch (Exception ignored) {
+                // Inline previews remain available if the network thumbnail is unavailable.
+            } finally {
+                java.util.Arrays.fill(encoded, (byte) 0);
+                if (stream != null) stream.close();
+                if (active == stream) active = null;
+            }
+        }
+        for (TLRPC.PhotoSize thumb : document.thumbs) {
+            if (thumb instanceof TLRPC.TL_photoStrippedSize) {
+                return ImageLoader.getStrippedPhotoBitmap(thumb.bytes, "b");
+            }
+            if (thumb instanceof TLRPC.TL_photoCachedSize && thumb.bytes != null) {
+                return BitmapFactory.decodeByteArray(thumb.bytes, 0, thumb.bytes.length);
+            }
+        }
+        return null;
+    }
+
     private Bitmap read(Uri uri, String kind) {
         Context context = ApplicationLoader.applicationContext;
         ContentResolver resolver = context.getContentResolver();
-        if (Build.VERSION.SDK_INT >= 29 && !"pdf".equals(kind)) {
-            try {
-                Bitmap thumb = resolver.loadThumbnail(uri, new android.util.Size(384, 288), null);
-                if (thumb != null) return thumb;
-            } catch (Exception ignored) {}
-        }
         try {
             if ("image".equals(kind)) {
                 BitmapFactory.Options opts = new BitmapFactory.Options();

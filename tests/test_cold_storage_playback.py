@@ -8,6 +8,18 @@ ROOT = Path(__file__).resolve().parents[1]
 # Minimal API surfaces keep the real range reader and RPC adapter under test.
 # No Telegram login, customer files, filesystem cache, or live requests are used.
 STUBS = {
+    'androidx/media3/datasource/TransferListener.java': 'package androidx.media3.datasource; public interface TransferListener {}',
+    'androidx/media3/datasource/DataSource.java': '''package androidx.media3.datasource;
+import android.net.Uri; import java.io.IOException; import java.util.*;
+public interface DataSource {
+ interface Factory { DataSource createDataSource(); }
+ void addTransferListener(TransferListener listener);
+ long open(DataSpec value) throws IOException; Uri getUri();
+ int read(byte[] data,int offset,int count) throws IOException; void close() throws IOException;
+ default Map<String,List<String>> getResponseHeaders(){return Collections.emptyMap();}
+}
+''',
+
     'androidx/media3/common/PlaybackException.java': '''package androidx.media3.common;
 public class PlaybackException extends Exception {
  public PlaybackException(Throwable cause) { super(cause); }
@@ -26,9 +38,10 @@ public class DataSpec {
 ''',
     'androidx/media3/datasource/BaseDataSource.java': '''package androidx.media3.datasource;
 import android.net.Uri; import java.io.IOException;
-public abstract class BaseDataSource {
+public abstract class BaseDataSource implements DataSource {
  public int starts, ends, transferred;
  protected BaseDataSource(boolean network) {}
+ public void addTransferListener(TransferListener listener) {}
  protected void transferInitializing(DataSpec value) {}
  protected void transferStarted(DataSpec value) { starts++; }
  protected void transferEnded() { ends++; }
@@ -41,6 +54,7 @@ public abstract class BaseDataSource {
 ''',
     'org/telegram/tgnet/TLRPC.java': '''package org.telegram.tgnet;
 public class TLRPC {
+ public static class PhotoSize { public String type; public int size; }
  public static class Document { public long id=12,access_hash=34,size; public int dc_id=4; public byte[] file_reference={5,6}; }
  public static class TL_inputDocumentFileLocation { public long id,access_hash; public byte[] file_reference; public String thumb_size; }
  public static class TL_upload_getFile { public TL_inputDocumentFileLocation location; public long offset; public int limit; public boolean precise,cdn_supported; }
@@ -62,11 +76,13 @@ public class ConnectionsManager {
  public static ConnectionsManager instance;
  public static int selectedAccount;
  public static ConnectionsManager getInstance(int account) { selectedAccount=account; return instance; }
+ public String thumb;
  public byte[] bytes; public String error; public boolean partial,delayed,blockReturn;
  public Delegate callback; public int calls,cancels; public final List<Long> offsets=new ArrayList<>();
  public final CountDownLatch sent=new CountDownLatch(1), returnToken=new CountDownLatch(1);
  public ConnectionsManager(byte[] bytes) { this.bytes=bytes; }
  public int sendRequest(TLRPC.TL_upload_getFile request,Delegate callback,Object ack,Object write,int flags,int dc,int type,boolean now) {
+   thumb=request.location.thumb_size;
    this.callback=callback; calls++; offsets.add(request.offset); sent.countDown();
    if(dc!=4 || type!=ConnectionTypeDownload || !request.precise || request.cdn_supported || request.offset%4096!=0 || request.limit>262144) throw new AssertionError("Invalid range request");
    if(request.location.id!=12 || request.location.access_hash!=34 || !Arrays.equals(request.location.file_reference,new byte[]{5,6})) throw new AssertionError("Document identity changed");
@@ -106,6 +122,15 @@ public class ColdStorageStreamTest {
    int copies=TLRPC.Buffer.copies; rpc.callback.run(new TLRPC.TL_upload_file(new byte[8]),null);
    check(TLRPC.Buffer.copies==copies); check(source.ends==1 && source.getUri()==null && source.transferred==0);
  }
+ static void thumbnails() throws Exception {
+   ConnectionsManager rpc=new ConnectionsManager(new byte[6001]); ConnectionsManager.instance=rpc;
+   TLRPC.Document document=new TLRPC.Document(); document.size=9000000000L;
+   TLRPC.PhotoSize thumb=new TLRPC.PhotoSize(); thumb.type="m"; thumb.size=6001;
+   ColdStorageStream source=ColdStorageStream.thumbnail(3,document,thumb);
+   check(source.open(new DataSpec(0,-1))==6001); byte[] bytes=new byte[6001];
+   check(source.read(bytes,0,bytes.length)==6001); check(source.read(bytes,0,1)==-1); check(rpc.thumb.equals("m")); source.close();
+   thumb.size=262145; try{ColdStorageStream.thumbnail(3,document,thumb);throw new AssertionError();}catch(IllegalArgumentException expected){}
+ }
  static void diagnostics() {
    IllegalStateException cause=new IllegalStateException("https://private/media?token=SECRET account=12345");
    cause.setStackTrace(new StackTraceElement[]{
@@ -121,7 +146,7 @@ public class ColdStorageStreamTest {
    check(ColdStorageFailure.describe(loop).length()<2000);
  }
  public static void main(String[] args) throws Exception {
-   diagnostics();
+   diagnostics(); thumbnails();
    ConnectionsManager rpc=new ConnectionsManager(content()); rpc.partial=true; ColdStorageStream source=stream(rpc);
    check(source.open(new DataSpec(0,-1))==rpc.bytes.length); check(rpc.calls==0);
    byte[] result=new byte[8192]; int total=0,n;
@@ -149,6 +174,20 @@ class ColdStoragePlaybackTests(unittest.TestCase):
 
     def test_rpc_adapter_preserves_account_errors_and_cancels_pending_reads(self):
         self.compile_and_run('org.telegram.ui.ColdStorageStreamTest', [], True)
+
+    def test_file_lease_cancels_inflight_reads_and_rejects_late_reopens(self):
+        self.compile_and_run('org.telegram.ui.ColdStoragePlaybackLeaseTest',
+                             [ROOT/'scripts/ColdStoragePlaybackLeaseTest.java',
+                              ROOT/'TMessagesProj/src/main/java/org/telegram/ui/ColdStoragePlaybackLease.java'], True)
+
+    def test_folder_queue_and_gesture_bounds(self):
+        self.compile_and_run('org.telegram.ui.ColdStoragePlaylistTest',
+                             [ROOT/'scripts/ColdStoragePlaylistTest.java',
+                              ROOT/'TMessagesProj/src/main/java/org/telegram/ui/ColdStoragePlaylist.java',
+                              ROOT/'TMessagesProj/src/main/java/org/telegram/ui/ColdStorageIndex.java'])
+        self.compile_and_run('org.telegram.ui.ColdStorageControlsTest',
+                             [ROOT/'scripts/ColdStorageControlsTest.java',
+                              ROOT/'TMessagesProj/src/main/java/org/telegram/ui/ColdStorageControls.java'])
 
     def compile_and_run(self, main, extra, adapter=False):
         with tempfile.TemporaryDirectory(prefix='onegram-cold-playback-') as tmp:
