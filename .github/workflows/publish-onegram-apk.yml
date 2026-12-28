@@ -1,0 +1,69 @@
+name: Publish verified OneGram 13.2.60 APK
+on:
+  push:
+    branches: [codex/apk-direct-download-13-2-60]
+    paths: [.github/workflows/publish-onegram-apk.yml]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-onegram-13-2-60
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: J3R0M3FXM/TenseiGram-Plugins
+    steps:
+      - name: Verify successful reviewed build
+        run: |
+          gh api repos/J3R0M3FXM/TenseiGram-Plugins/actions/runs/52162634206 > build-run.json
+          python3 - <<'PY'
+          import json
+          r = json.load(open('build-run.json'))
+          assert r['head_sha'] == '715e9539435cf0336a6bf368af3cabf51257ebb5'
+          assert r['status'] == 'completed' and r['conclusion'] == 'success'
+          assert r['event'] == 'push' and r['head_branch'] == 'main-plugins'
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: TenseiGram-Plugin-Lab-ARM64
+          run-id: 52162634206
+          github-token: ${{ github.token }}
+          path: verified-build
+      - name: Verify exact signed APK bytes and update identity
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, json, shutil
+          root = Path('verified-build')
+          apks = list(root.rglob('*.apk'))
+          reports = list(root.rglob('apk-update-verification.json'))
+          assert len(apks) == 1 and len(reports) == 1
+          assert hashlib.sha256(apks[0].read_bytes()).hexdigest() == '7f7b68347a2de031adb8ac60a34677515f3cda286eccba235ada2eba8e242dbc'
+          report = json.loads(reports[0].read_text())
+          update = report['update']
+          assert report['updateCompatible']
+          assert update['package'] == 'com.tensei.pluginlab'
+          assert update['versionCode'] == 73665
+          assert update['signerSha256'] == 'f52bb3a4a279efff50b95c19b3dbff76eabeceba7e9854e7727c78e1cba44177'
+          name = 'OneGram_13.2.60_ARM64_Update.apk'
+          shutil.copyfile(apks[0], name)
+          Path(name + '.sha256').write_text(hashlib.sha256(apks[0].read_bytes()).hexdigest() + '  ' + name + '\n')
+          Path('release-notes.md').write_text(
+              'Fixes the reproduced Cold Storage FAILED_RUNTIME_CHECK crash in the audio-gain processor when Media3 supplies an empty buffer.\n\n'
+              'Includes copyable Playback Error Details. Verified with 53 source tests, 30 Android emulator tests including actual audio/video playback and seeking, full ARM64 compilation, runtime packaging and signing checks.\n\n'
+              'Install the ARM64 APK as an update over the existing OneGram installation. On-device playback confirmation is still required.\n\n'
+              'Source: 715e9539435cf0336a6bf368af3cabf51257ebb5. Verified build: 52162634206.\n')
+          PY
+      - name: Publish direct APK download
+        run: |
+          gh release create v13.2.60 \
+            OneGram_13.2.60_ARM64_Update.apk \
+            OneGram_13.2.60_ARM64_Update.apk.sha256 \
+            --target 715e9539435cf0336a6bf368af3cabf51257ebb5 \
+            --title "OneGram 13.2.60 - Cold Storage Fix" \
+            --notes-file release-notes.md \
+            --prerelease
