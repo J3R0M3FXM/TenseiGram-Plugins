@@ -252,8 +252,8 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
             .setBufferDurationsMs(
                 bufferCloudStream ? 5000 : DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
                 bufferCloudStream ? 12000 : DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
-                bufferCloudStream ? 1500 : isStory ? 1000 : 100,
-                isStory ? 1000
+                bufferCloudStream ? 500 : isStory ? 1000 : 100,
+                bufferCloudStream ? 1000 : isStory ? 1000
                         : DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS)
             .setTargetBufferBytes(bufferCloudStream ? 12 * 1024 * 1024 : DefaultLoadControl.DEFAULT_TARGET_BUFFER_BYTES)
             .setPrioritizeTimeOverSizeThresholds(

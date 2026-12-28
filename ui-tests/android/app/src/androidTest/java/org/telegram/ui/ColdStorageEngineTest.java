@@ -36,13 +36,14 @@ public class ColdStorageEngineTest {
     private void play(byte[] media) throws Exception {
         var instrumentation=InstrumentationRegistry.getInstrumentation();
         var context=instrumentation.getTargetContext();
-        ConnectionsManager rpc=new ConnectionsManager(media); rpc.partial=true;
+        ConnectionsManager rpc=new ConnectionsManager(media); rpc.partial=true; rpc.latencyMs=75;
         ConnectionsManager.instance=rpc;
         TLRPC.Document document=new TLRPC.Document(); document.size=rpc.bytes.length;
         AtomicReference<ExoPlayer> player=new AtomicReference<>();
         AtomicReference<androidx.media3.exoplayer.video.PlaceholderSurface> surface=new AtomicReference<>();
         AtomicReference<PlaybackException> failure=new AtomicReference<>();
         CountDownLatch ready=new CountDownLatch(1), ended=new CountDownLatch(1);
+        long started=android.os.SystemClock.elapsedRealtime();
         try {
             instrumentation.runOnMainSync(()-> {
                 ExoPlayer engine=PlaybackSmokeFactory.create(context); player.set(engine);
@@ -61,8 +62,9 @@ public class ColdStorageEngineTest {
                         .createMediaSource(MediaItem.fromUri(Uri.parse("memory://media/synthetic"))));
                 engine.prepare(); engine.play();
             });
-            assertTrue("Player never became ready",ready.await(20,TimeUnit.SECONDS));
+            assertTrue("Player never became ready",ready.await(5,TimeUnit.SECONDS));
             assertNull(failure.get()==null?"":ColdStorageFailure.describe(failure.get()),failure.get());
+            assertTrue("Startup exceeded five seconds with 75 ms RPC latency",android.os.SystemClock.elapsedRealtime()-started<5000);
             instrumentation.runOnMainSync(()->player.get().seekTo(2000));
             assertTrue("Player never finished after seek",ended.await(15,TimeUnit.SECONDS));
             assertNull(failure.get()==null?"":ColdStorageFailure.describe(failure.get()),failure.get());
