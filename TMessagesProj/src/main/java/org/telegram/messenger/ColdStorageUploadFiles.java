@@ -4,7 +4,7 @@ import android.net.Uri;
 import java.io.File;
 import java.util.HashSet;
 import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
+
 
 // Only opaque providers need staging. Limit those copies to one active file;
 // ordinary readable local sources are uploaded directly by SendMessagesHelper.
@@ -18,11 +18,13 @@ public final class ColdStorageUploadFiles {
     private static final Semaphore slot = new Semaphore(1);
     private static final HashSet<String> owned = new HashSet<>();
 
+    static final class Deferred extends RuntimeException {}
+
     static String prepare(Uri uri, String extension) {
         boolean reserved = false;
         try {
-            reserved = slot.tryAcquire(10, TimeUnit.MINUTES);
-            if (!reserved) return null;
+            reserved = slot.tryAcquire();
+            if (!reserved) throw new Deferred();
             String copied = MediaController.copyFileToCache(uri, extension);
             if (copied == null) return null;
             File source = new File(copied);
@@ -34,9 +36,6 @@ public final class ColdStorageUploadFiles {
             prepared.set(target.getAbsolutePath());
             reserved = false; // Released only after acknowledgement or failure.
             return target.getAbsolutePath();
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            return null;
         } finally { if (reserved) slot.release(); }
     }
 

@@ -25,12 +25,13 @@ public class StagingTest {
 public static void main(String[] args)throws Exception {
  ApplicationLoader.applicationContext.root=new File(args[0]);ApplicationLoader.applicationContext.root.mkdirs();
  String first=ColdStorageUploadFiles.prepare(new Uri(),"mp4");if(first==null)throw new AssertionError();
- AtomicReference<String> second=new AtomicReference<>();CountDownLatch started=new CountDownLatch(1);
- Thread queued=new Thread(()->{started.countDown();second.set(ColdStorageUploadFiles.prepare(new Uri(),"mp4"));});
- queued.start();started.await();Thread.sleep(80);if(MediaController.copies!=1)throw new AssertionError("Entire batch copied while first upload active");
+ try{ColdStorageUploadFiles.prepare(new Uri(),"mp4");throw new AssertionError("Second staging copy allowed");}
+ catch(ColdStorageUploadFiles.Deferred expected){}
+ if(MediaController.copies!=1)throw new AssertionError("Entire batch copied while first upload active");
  File original=new File(args[0],"original.mp4");Files.write(original.toPath(),new byte[]{7});ColdStorageUploadFiles.release(original.getAbsolutePath());if(!original.isFile())throw new AssertionError("Original deleted");
- ColdStorageUploadFiles.release(first);queued.join(2000);if(queued.isAlive()||second.get()==null||new File(first).exists())throw new AssertionError("Slot or file leaked");
- ColdStorageUploadFiles.release(second.get());ColdStorageUploadFiles.release(second.get());
+ ColdStorageUploadFiles.release(first);if(new File(first).exists())throw new AssertionError("File leaked");
+ String second=ColdStorageUploadFiles.prepare(new Uri(),"mp4");if(second==null)throw new AssertionError("Deferred upload did not resume");
+ ColdStorageUploadFiles.release(second);ColdStorageUploadFiles.release(second);
  MediaController.fail=true;if(ColdStorageUploadFiles.prepare(new Uri(),"mp4")!=null)throw new AssertionError();
  String failed=ColdStorageUploadFiles.prepare(new Uri(),"mp4");ColdStorageUploadFiles.finishPreparation(true);
  if(new File(failed).exists())throw new AssertionError("Failed preparation leaked a copy");

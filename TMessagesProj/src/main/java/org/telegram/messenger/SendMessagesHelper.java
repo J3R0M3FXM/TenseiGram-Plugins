@@ -10027,7 +10027,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             return;
         }
         ColdStorageUploadFiles.queued(caption);
-        (caption != null && caption.startsWith("[Cold Storage] ") ? ColdStorageUploadFiles.queue : Utilities.globalQueue).postRunnable(() -> {
+        (caption != null && caption.startsWith("[Cold Storage] ") ? ColdStorageUploadFiles.queue : Utilities.globalQueue).postRunnable(new Runnable() {
+            @Override public void run() {
+            try {
             int error = 0;
             long[] groupId = new long[1];
             int mediaCount = 0;
@@ -10089,6 +10091,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             }
             ColdStorageUploadFiles.finished(caption);
             handleError(error, accountInstance);
+            } catch (ColdStorageUploadFiles.Deferred waitingForStaging) {
+                ColdStorageUploadFiles.queue.postRunnable(this, 1500);
+            }
+            }
         });
     }
 
