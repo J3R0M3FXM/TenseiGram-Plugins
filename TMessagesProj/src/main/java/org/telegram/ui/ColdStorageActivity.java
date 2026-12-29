@@ -1536,6 +1536,12 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         options(new ArrayList<>(java.util.Collections.singletonList(item)));
     }
 
+    private ColdStorageSharing sharing;
+    private ColdStorageSharing sharing() {
+        if (sharing == null) sharing = new ColdStorageSharing(getParentActivity(), currentAccount, owner, this::attached);
+        return sharing;
+    }
+
     private void options(ArrayList<StorageItem> selected) {
         final ArrayList<StorageItem> selection = new ArrayList<>(selected);
         if (selection.isEmpty()) { showNotice("Select at least one item"); return; }
@@ -1553,6 +1559,8 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                     if (!labels.contains(action)) labels.add(action);
                 }
             }
+            labels.add("Create Share Link");
+            labels.add("Shared Links");
             labels.add("Move to Folder");
             labels.add("Make a Copy");
             if (single) labels.add("Rename");
@@ -1582,6 +1590,8 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                 return;
             }
             switch (action) {
+                case "Create Share Link": sharing().share(selection, items); return;
+                case "Shared Links": sharing().manage(); return;
                 case "Check Confirmation": sync(0); return;
                 case "Move to Folder":
                 case "Make a Copy":
