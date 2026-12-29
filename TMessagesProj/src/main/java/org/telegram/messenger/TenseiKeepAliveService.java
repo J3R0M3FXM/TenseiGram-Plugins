@@ -14,12 +14,25 @@ import org.telegram.ui.LaunchActivity;
 
 /**
  * Explicit opt-in foreground service for devices that stop Telegram's normal
- * background work too aggressively. It does not inspect messages or keep a
- * second connection alive; it only gives Android a visible service to keep.
+ * background work too aggressively. It restores the existing native push listener for active accounts
+ * without marking the UI as foreground or opening a second client session.
  */
 public class TenseiKeepAliveService extends Service {
     private static final String CHANNEL_ID = "tensei_keep_alive";
     private static final int NOTIFICATION_ID = 9017;
+    private final android.os.Handler monitor = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable listen = new Runnable() {
+        @Override public void run() {
+            if (!TenseiConfig.foregroundKeepAlive) { stopSelf(); return; }
+            for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+                if (!UserConfig.getInstance(account).isClientActivated()) continue;
+                org.telegram.tgnet.ConnectionsManager connection = org.telegram.tgnet.ConnectionsManager.getInstance(account);
+                connection.setPushConnectionEnabled(true);
+                connection.resumeNetworkMaybe();
+            }
+            monitor.postDelayed(this, 30000);
+        }
+    };
 
     public static void start(Context context) {
         if (context == null) {
@@ -50,6 +63,7 @@ public class TenseiKeepAliveService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        ApplicationLoader.postInitApplication();
         createChannel();
         Intent launch = new Intent(this, LaunchActivity.class);
         launch.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -85,11 +99,19 @@ public class TenseiKeepAliveService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        monitor.removeCallbacks(listen);
+        monitor.post(listen);
         return START_STICKY;
     }
 
     @Override
     public void onDestroy() {
+        monitor.removeCallbacks(listen);
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            if (!UserConfig.getInstance(account).isClientActivated()) continue;
+            org.telegram.tgnet.ConnectionsManager connection = org.telegram.tgnet.ConnectionsManager.getInstance(account);
+            connection.setPushConnectionEnabled(connection.isPushConnectionEnabled());
+        }
         stopForeground(true);
         super.onDestroy();
     }

@@ -2780,7 +2780,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 }
                                 AndroidUtilities.runOnUIThread(() -> {
                                     newMsgObj1.send_state = MessageObject.MESSAGE_SEND_STATE_SEND_ERROR;
-                                    getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, newMsgObj1.id);
+                                    ColdStorageUploadFiles.release(newMsgObj1.attachPath);
+                        getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, newMsgObj1.id);
                                     processSentMessage(newMsgObj1.id);
                                     removeFromSendingMessages(newMsgObj1.id, scheduleDate != 0);
                                 });
@@ -6437,7 +6438,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 newMsgObj.messageOwner.errorAllowedPriceStars = 0;
                 newMsgObj.messageOwner.errorNewPriceStars = 0;
             }
-            getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, newMsg.id);
+            ColdStorageUploadFiles.release(newMsg.attachPath);
+                        getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, newMsg.id);
             processSentMessage(newMsg.id);
         }
     }
@@ -7509,6 +7511,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             TLRPC.Message message = uploadMessages.valueAt(i);
             if (MessageObject.getDialogId(message) == dialogId) result.add(message);
         }
+        for (int i = 0; i < sendingMessages.size(); i++) {
+            TLRPC.Message message = sendingMessages.valueAt(i);
+            if (message.id < 0 && MessageObject.getDialogId(message) == dialogId && !result.contains(message)) result.add(message);
+        }
         return result;
     }
 
@@ -7667,7 +7673,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 newMsgObj.send_state = MessageObject.MESSAGE_SEND_STATE_SEND_ERROR;
                                 newMsgObj.errorAllowedPriceStars = 0;
                                 newMsgObj.errorNewPriceStars = 0;
-                                getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, newMsgObj.id);
+                                ColdStorageUploadFiles.release(newMsgObj.attachPath);
+                        getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, newMsgObj.id);
                                 processSentMessage(newMsgObj.id);
                                 removeFromSendingMessages(newMsgObj.id, scheduled);
                             }
@@ -7883,6 +7890,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                             StarsController.getInstance(currentAccount).showPriceChangedToast(Arrays.asList(msgObj));
                             getMessagesStorage().updateMessageCustomParams(MessageObject.getDialogId(newMsgObj), newMsgObj);
                         }
+                        ColdStorageUploadFiles.release(newMsgObj.attachPath);
                         getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, newMsgObj.id);
                         processSentMessage(newMsgObj.id);
                         removeFromSendingMessages(newMsgObj.id, scheduled);
@@ -8422,6 +8430,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                             StarsController.getInstance(currentAccount).showPriceChangedToast(Arrays.asList(msgObj));
                             getMessagesStorage().updateMessageCustomParams(MessageObject.getDialogId(newMsgObj), newMsgObj);
                         }
+                        ColdStorageUploadFiles.release(newMsgObj.attachPath);
                         getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, newMsgObj.id);
                         processSentMessage(newMsgObj.id);
                         removeFromSendingMessages(newMsgObj.id, scheduled);
@@ -8524,6 +8533,20 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
 
     private void updateMediaPaths(MessageObject newMsgObj, TLRPC.Message sentMessage, int newMsgId, List<String> originalPaths, boolean post, int index, HashMap<String, String> params) {
         TLRPC.Message newMsg = newMsgObj.messageOwner;
+        if (newMsg != null && newMsg.message != null && newMsg.message.startsWith("[Cold Storage] ")
+                && sentMessage != null && sentMessage.media != null) {
+            // Cloud originals are not offline copies. Avoid moving an upload
+            // staging file into Telegram's persistent media directories.
+            ColdStorageUploadFiles.release(newMsg.attachPath);
+            newMsg.attachPath = "";
+            sentMessage.attachPath = "";
+            newMsg.media = sentMessage.media;
+            newMsgObj.attachPathExists = false;
+            newMsgObj.mediaExists = false;
+            newMsgObj.generateThumbs(false);
+            return;
+        }
+
 
         final String originalPath = originalPaths.isEmpty() || Math.max(0, index) >= originalPaths.size() ? null : originalPaths.get(Math.max(0, index));
         boolean singleAlbum = false;
@@ -9305,6 +9328,14 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         MimeTypeMap myMime = MimeTypeMap.getSingleton();
         TLRPC.TL_documentAttributeAudio attributeAudio = null;
         String extension = null;
+        if (uri != null && path == null && caption != null && caption.toString().startsWith("[Cold Storage] ")) {
+            String resolved = AndroidUtilities.getPath(uri);
+            if (resolved != null) {
+                File original = new File(resolved);
+                if (original.isFile() && original.canRead() && original.length() > 0
+                        && !AndroidUtilities.isInternalUri(Uri.fromFile(original))) path = resolved;
+            }
+        }
         if (uri != null && path == null) {
             if (checkFileSize(accountInstance, uri)) {
                 return ERROR_TYPE_FILE_TOO_LARGE;
@@ -9318,7 +9349,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             } else {
                 hasExt = true;
             }
-            path = MediaController.copyFileToCache(uri, extension);
+            path = caption != null && caption.toString().startsWith("[Cold Storage] ")
+                    ? ColdStorageUploadFiles.prepare(uri, extension) : MediaController.copyFileToCache(uri, extension);
             if (path == null) {
                 return ERROR_TYPE_UNSUPPORTED;
             }
@@ -9994,7 +10026,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (paths == null && originalPaths == null && uris == null || paths != null && originalPaths != null && paths.size() != originalPaths.size()) {
             return;
         }
-        Utilities.globalQueue.postRunnable(() -> {
+        ColdStorageUploadFiles.queued(caption);
+        (caption != null && caption.startsWith("[Cold Storage] ") ? ColdStorageUploadFiles.queue : Utilities.globalQueue).postRunnable(new Runnable() {
+            @Override public void run() {
+            try {
             int error = 0;
             long[] groupId = new long[1];
             int mediaCount = 0;
@@ -10016,6 +10051,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     mediaCount++;
                     long prevGroupId = groupId[0];
                     error = prepareSendingDocumentInternal(accountInstance, paths.get(a), originalPaths.get(a), null, mime, dialogId, replyToMsg, replyToTopMsg, storyItem, quote, a == 0 ? captionEntities : null, editingMessageObject, groupId, !forcedPollDoNotSendFinal && (pollSendParams == null && mediaCount == 10 || a == count - 1), captionFinal, notify, scheduleDate, scheduleRepeatPeriod, docType, inputContent == null, sendMessageChatArguments, first ? effectId : 0, invertMedia, payStars, monoForumPeerId, suggestionParams, pollSendParams, pollSendIndexes!= null ? pollSendIndexes.get(a) : -1);
+                    ColdStorageUploadFiles.finishPreparation(error != 0);
                     first = false;
                     if (prevGroupId != groupId[0] || groupId[0] == -1) {
                         mediaCount = 1;
@@ -10039,6 +10075,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     mediaCount++;
                     long prevGroupId = groupId[0];
                     error = prepareSendingDocumentInternal(accountInstance, null, null, uris.get(a), mime, dialogId, replyToMsg, replyToTopMsg, storyItem, quote, captionEntitiesFinal, editingMessageObject, groupId, !forcedPollDoNotSendFinal && (pollSendParams == null && mediaCount == 10 || a == count - 1), captionFinal, notify, scheduleDate, scheduleRepeatPeriod, docType, inputContent == null, sendMessageChatArguments, first ? effectId : 0, invertMedia, payStars, monoForumPeerId, suggestionParams, pollSendParams, pollSendUriIndexes != null ? pollSendUriIndexes.get(a) : -1);
+                    ColdStorageUploadFiles.finishPreparation(error != 0);
                     first = false;
                     if (prevGroupId != groupId[0] || groupId[0] == -1) {
                         mediaCount = 1;
@@ -10048,7 +10085,16 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             if (inputContent != null) {
                 inputContent.releasePermission();
             }
+            if (error != 0 && caption != null && caption.startsWith("[Cold Storage] ")) {
+                AndroidUtilities.runOnUIThread(() -> NotificationCenter.getInstance(accountInstance.getCurrentAccount())
+                        .postNotificationName(NotificationCenter.coldStoragePreparationFailed, caption));
+            }
+            ColdStorageUploadFiles.finished(caption);
             handleError(error, accountInstance);
+            } catch (ColdStorageUploadFiles.Deferred waitingForStaging) {
+                ColdStorageUploadFiles.queue.postRunnable(this, 1500);
+            }
+            }
         });
     }
 

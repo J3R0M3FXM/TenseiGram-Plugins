@@ -105,6 +105,11 @@ public class FileLoaderPriorityQueue {
                     pauseAllNextOperations = true;
                 }
             }
+            if (operation.userPaused) {
+                max++;
+                operation.pause();
+                continue;
+            }
             if (operation.preFinished) {
                 //operation will not use connections
                 //just skip

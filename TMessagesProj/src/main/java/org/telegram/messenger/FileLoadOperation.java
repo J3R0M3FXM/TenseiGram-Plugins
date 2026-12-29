@@ -204,6 +204,7 @@ public class FileLoadOperation {
     private TLRPC.InputWebFileLocation webLocation;
     private WebFile webFile;
     private volatile int state = stateIdle;
+    public volatile boolean userPaused;
     private volatile boolean paused;
     private long downloadedBytes;
     public long totalBytesCount;
@@ -830,6 +831,7 @@ public class FileLoadOperation {
     }
 
     public boolean start(final FileLoadOperationStream stream, final long streamOffset, final boolean streamPriority) {
+        if (userPaused) return false;
         startTime = System.currentTimeMillis();
         updateParams();
         if (currentDownloadChunkSize == 0) {
