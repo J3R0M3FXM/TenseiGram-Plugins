@@ -23,6 +23,14 @@ static String copyFileToCache(Uri uri,String extension){if(fail){fail=false;retu
 import java.io.*;import java.nio.file.*;import java.util.concurrent.*;import java.util.concurrent.atomic.*;import android.net.Uri;
 public class StagingTest {
 public static void main(String[] args)throws Exception {
+ String caption="[Cold Storage] pending";
+ var control=ColdStorageUploadFiles.queued(caption);
+ if(!ColdStorageUploadFiles.isPreparing(caption))throw new AssertionError();
+ ColdStorageUploadFiles.setPaused(caption,true);if(!control.paused)throw new AssertionError();
+ ColdStorageUploadFiles.enter(control);if(ColdStorageUploadFiles.current()!=control)throw new AssertionError();
+ ColdStorageUploadFiles.finished(caption);if(ColdStorageUploadFiles.current()!=null)throw new AssertionError("Thread token leaked");
+ var retry=ColdStorageUploadFiles.queued(caption);if(!control.cancelled||retry.cancelled)throw new AssertionError("Old send survives retry");
+ ColdStorageUploadFiles.cancel(caption);if(!retry.cancelled||ColdStorageUploadFiles.isPreparing(caption))throw new AssertionError();
  ApplicationLoader.applicationContext.root=new File(args[0]);ApplicationLoader.applicationContext.root.mkdirs();
  String first=ColdStorageUploadFiles.prepare(new Uri(),"mp4");if(first==null)throw new AssertionError();
  try{ColdStorageUploadFiles.prepare(new Uri(),"mp4");throw new AssertionError("Second staging copy allowed");}

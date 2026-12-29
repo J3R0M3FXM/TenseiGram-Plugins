@@ -454,6 +454,7 @@ public class FileLoader extends BaseController {
                 }
             }
             FileUploadOperation operation = new FileUploadOperation(currentAccount, location, encrypted, esimated, type);
+            if (storage && isStorageTransferPaused(location, true)) operation.setUserPaused(true);
             if (delegate != null && estimatedSize != 0) {
                 delegate.fileUploadProgressChanged(operation, location, 0, estimatedSize, encrypted);
             }
@@ -545,7 +546,7 @@ public class FileLoader extends BaseController {
                 }
             });
             if (storage) {
-                storageTransfers.submit(operation, operation::start);
+                if (!isStorageTransferPaused(location, true)) storageTransfers.submit(operation, operation::start);
             } else if (small) {
                 if (currentUploadSmallOperationsCount < 1) {
                     currentUploadSmallOperationsCount++;

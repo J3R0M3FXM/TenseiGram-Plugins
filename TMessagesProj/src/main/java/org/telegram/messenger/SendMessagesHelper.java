@@ -9619,7 +9619,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             params.put("groupId", "" + forcedPollGroupId);
         }
 
-        AndroidUtilities.runOnUIThread(() -> {
+        final ColdStorageUploadFiles.Control uploadControl = ColdStorageUploadFiles.current();
+        AndroidUtilities.runOnUIThread(new Runnable() {
+            @Override public void run() {
+            if (uploadControl != null && uploadControl.cancelled) { ColdStorageUploadFiles.release(pathFinal); return; }
+            if (uploadControl != null && uploadControl.paused) { AndroidUtilities.runOnUIThread(this, 500); return; }
+            if (uploadControl != null) uploadControl.dispatched = true;
             if (editingMessageObject != null) {
                 accountInstance.getSendMessagesHelper().editMessage(editingMessageObject, null, null, documentFinal, pathFinal, null, params, false, false, parentFinal);
             } else {
@@ -9635,6 +9640,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 sendMessageParams.pollIndex = pollIndex;
                 sendMessageParams.pollSendParams = pollSendParams;
                 accountInstance.getSendMessagesHelper().sendMessage(sendMessageParams);
+            }
             }
         });
         return 0;
@@ -10026,9 +10032,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (paths == null && originalPaths == null && uris == null || paths != null && originalPaths != null && paths.size() != originalPaths.size()) {
             return;
         }
-        ColdStorageUploadFiles.queued(caption);
+        final ColdStorageUploadFiles.Control uploadControl = ColdStorageUploadFiles.queued(caption);
         (caption != null && caption.startsWith("[Cold Storage] ") ? ColdStorageUploadFiles.queue : Utilities.globalQueue).postRunnable(new Runnable() {
             @Override public void run() {
+            if (uploadControl != null && uploadControl.cancelled) return;
+            if (uploadControl != null && uploadControl.paused) { ColdStorageUploadFiles.queue.postRunnable(this, 500); return; }
+            ColdStorageUploadFiles.enter(uploadControl);
             try {
             int error = 0;
             long[] groupId = new long[1];
@@ -10086,6 +10095,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 inputContent.releasePermission();
             }
             if (error != 0 && caption != null && caption.startsWith("[Cold Storage] ")) {
+                if (uploadControl != null) uploadControl.cancelled = true;
                 AndroidUtilities.runOnUIThread(() -> NotificationCenter.getInstance(accountInstance.getCurrentAccount())
                         .postNotificationName(NotificationCenter.coldStoragePreparationFailed, caption));
             }
@@ -10093,7 +10103,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             handleError(error, accountInstance);
             } catch (ColdStorageUploadFiles.Deferred waitingForStaging) {
                 ColdStorageUploadFiles.queue.postRunnable(this, 1500);
-            }
+            } finally { ColdStorageUploadFiles.finished(caption); }
             }
         });
     }
