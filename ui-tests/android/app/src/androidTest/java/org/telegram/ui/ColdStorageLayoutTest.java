@@ -76,7 +76,20 @@ public class ColdStorageLayoutTest {
                 panel.layout(0,0,panel.getMeasuredWidth(),panel.getMeasuredHeight());
                 assertTrue(panel.getMeasuredHeight() < 300*density);
                 assertEquals(4,panel.getChildCount());
-                ((LinearLayout)panel.getChildAt(0)).getChildAt(0).performClick();
+                TextView firstButton = (TextView)((LinearLayout)panel.getChildAt(0)).getChildAt(0);
+                assertTrue("Primary button must have a visible width",firstButton.getWidth() > 50*density);
+                assertTrue("Primary button must have a visible height",firstButton.getHeight() > 40*density);
+                Bitmap painted=Bitmap.createBitmap(panel.getWidth(),panel.getHeight(),Bitmap.Config.ARGB_8888);
+                panel.draw(new Canvas(painted));
+                int bluePixels=0;
+                for(int y=0;y<Math.min(painted.getHeight(),Math.round(52*density));y++)
+                    for(int x=0;x<painted.getWidth();x++) {
+                        int pixel=painted.getPixel(x,y);
+                        if(Color.blue(pixel)>Color.red(pixel)+50 && Color.blue(pixel)>Color.green(pixel)+20)bluePixels++;
+                    }
+                painted.recycle();
+                assertTrue("Primary action labels must be painted",bluePixels>10);
+                firstButton.performClick();
                 assertEquals(java.util.Arrays.asList("Pause Upload"),picked);
                 assertTrue(panel.getChildAt(3) instanceof android.widget.Spinner);
                 screenshot(c,panel,"compact-actions-"+width);

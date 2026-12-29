@@ -412,6 +412,7 @@ final class ColdStorageSurface extends LinearLayout {
 
     LinearLayout actionPanel(java.util.List<String> options, java.util.function.Consumer<String> choose) {
         LinearLayout body=column(); inset(body,16,8); body.setBackgroundColor(paper);
+        body.setGravity(Gravity.TOP);
         java.util.ArrayList<String> more=new java.util.ArrayList<>();more.add("More options…");
         LinearLayout buttons=null;int count=0;
         for(String action:options) {
@@ -419,9 +420,12 @@ final class ColdStorageSurface extends LinearLayout {
                     ||action.equals("Download")||action.equals("Save Offline")||action.equals("Upload")
                     ||action.equals("Retry Upload")||action.equals("Open")||action.equals("Play");
             if(!main || count>=6){more.add(action);continue;}
-            if(count%2==0){buttons=row();body.addView(buttons,new LayoutParams(-1,-2));}
+            if(count%2==0){
+                buttons=row(); buttons.setOrientation(HORIZONTAL); buttons.setBaselineAligned(false);
+                body.addView(buttons,new LayoutParams(-1,dp(52)));
+            }
             TextView button=text(action,14,blue,bold);button.setGravity(Gravity.CENTER);
-            button.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(selected),null,panel(base,8)));
+            button.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(selected),panel(base,8),null));
             LayoutParams size=new LayoutParams(0,dp(46),1f);size.setMargins(dp(3),dp(3),dp(3),dp(3));
             buttons.addView(button,size);button.setOnClickListener(v->choose.accept(action));count++;
         }
