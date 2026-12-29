@@ -1215,7 +1215,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         if (section == 0 && query.isEmpty() && !currentPath.equals(item.path)) return false;
         if (section == 1 && item.folder) return false;
         if (section == 2 && !item.starred) return false;
-        if (section == 3 && (item.folder || (item.remoteId > 0 && !active.contains(item.id)))) return false;
+        if (section == 3 && (item.folder || (item.remoteId > 0 && !active.contains(item.id) && !downloadControls.containsKey(item.id)))) return false;
         if (!type.isEmpty() && !type.equals(item.folder ? "folder" : categoryKey(item))) return false;
         return query.isEmpty() || item.fullPath().toLowerCase().contains(query);
     }
@@ -1230,7 +1230,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                 files++;
                 bytes += Math.max(0, item.size);
                 if (item.status == STATUS_FAILED) failed++;
-                if (item.remoteId == 0 || active.contains(item.id)) transfers++;
+                if (item.remoteId == 0 || active.contains(item.id) || downloadControls.containsKey(item.id)) transfers++;
             }
             if (item.folder && item.trashed == 0) folders++;
             if (matches(item, categoryFilter)) results.add(item);
@@ -1291,7 +1291,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         if (!grid && !item.path.isEmpty() && (section != 0 || !query.isEmpty())) meta += "  ·  " + item.path;
         String state = item.folder ? "" : statusLabel(item);
         if (grid && item.status == STATUS_FAILED) state = "Failed";
-        if (grid && item.remoteId > 0 && !active.contains(item.id) && item.trashed == 0 && offline(item).isFile()) state = "Offline";
+        if (grid && item.remoteId > 0 && !active.contains(item.id) && !downloadControls.containsKey(item.id) && item.trashed == 0 && offline(item).isFile()) state = "Offline";
         ColdStorageSurface.Entry view = surface.new Entry(grid, item.folder, selectionMode,
                 selectedItems.contains(item), item.starred, item.name, meta, state, statusColor(item), section != 5);
         if (item.folder) surface.folderIcon(view.tile);
@@ -1329,6 +1329,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         if (view != null && bars.get(item).getVisibility() == View.VISIBLE) return view.getText().toString();
         if (isTransferPaused(item)) return "Paused";
         if (active.contains(item.id)) return "Transferring…";
+        if (downloadControls.containsKey(item.id)) return "Download queued";
         if (item.status == STATUS_UPLOADING) return "Preparing upload…";
         if (item.status == STATUS_FAILED) {
             return item.error.equals("Cancelled by user") ? "Upload cancelled" : item.error.startsWith("Shorten") ? "Shorten the file or folder name" : "Upload failed · Retry from menu";

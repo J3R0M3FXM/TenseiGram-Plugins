@@ -410,15 +410,6 @@ final class ColdStorageSurface extends LinearLayout {
         entry.download.setOnClickListener(v -> action.run());
     }
 
-    void fileControl(Entry entry, String title, String symbol, Runnable action) {
-        entry.download.setVisibility(View.VISIBLE);
-        entry.download.setEnabled(true);
-        entry.download.setAlpha(1f);
-        entry.download.setContentDescription(title);
-        entry.download.setImageDrawable(glyph(symbol,blue,21));
-        entry.download.setOnClickListener(v -> action.run());
-    }
-
     LinearLayout actionPanel(java.util.List<String> options, java.util.function.Consumer<String> choose) {
         LinearLayout body=column(); inset(body,16,8); body.setBackgroundColor(paper);
         java.util.ArrayList<String> more=new java.util.ArrayList<>();more.add("More options…");
