@@ -325,6 +325,9 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     @Override public void onFragmentDestroy() {
+        AndroidUtilities.cancelRunOnUIThread(redraw);
+        AndroidUtilities.cancelRunOnUIThread(flushChanges);
+        if (dirty || syncChanged) persistItems();
         closed = true;
         if (player != null) player.dismiss();
         player = null;
@@ -470,8 +473,9 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                     if (!(value instanceof MessageObject)) continue;
                     MessageObject object = (MessageObject) value;
                     watchUpload(object.messageOwner);
+                    if (object.messageOwner.id < 0 && pending.containsKey(object.messageOwner.id)) render();
                     if (merge(object.messageOwner)) { saveItems(); render(); }
-                    else refreshControls();
+
                 }
             }
             return;
@@ -500,6 +504,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         if (waiting != null) for (Runnable callback : waiting) callback.run();
     }
 
+    private boolean syncChanged;
     private void sync(int offset) {
         if (!attached() || (offset == 0 && syncing)) return;
         syncing = true;
@@ -522,7 +527,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                             changed |= merge(message);
                             last = message.id;
                         }
-                        if (changed) { saveItems(); render(); }
+                        syncChanged |= changed;
                         if (last > 0 && (offset == 0 || last < offset) && page.messages.size() >= search.limit) {
                             sync(last);
                             return;
@@ -541,10 +546,11 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                                 repaired = true;
                             }
                         }
-                        if (repaired) { saveItems(); render(); }
+                        syncChanged |= repaired;
                         preferences.edit().putLong("checked", System.currentTimeMillis()).apply();
                         surface.syncState(false, false);
                     } else surface.syncState(false, true);
+                    if (syncChanged) { syncChanged = false; saveItems(); render(); }
                     syncing = false;
                 }));
         getConnectionsManager().bindRequestToGuid(request, classGuid);
@@ -1220,7 +1226,20 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         return query.isEmpty() || item.fullPath().toLowerCase().contains(query);
     }
 
+    private boolean redrawPending;
+    private final Runnable redraw = () -> {
+        redrawPending = false;
+        renderNow();
+    };
+
     private void render() {
+        if (!redrawPending && attached()) {
+            redrawPending = true;
+            AndroidUtilities.runOnUIThread(redraw, 32);
+        }
+    }
+
+    private void renderNow() {
         if (list == null || !attached()) return;
         int files = 0, folders = 0, failed = 0, transfers = 0;
         long bytes = 0;
@@ -1301,7 +1320,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             bindPreview(item, view.tile);
             bindProgress(item, view.status, (LinearLayout) view.status.getParent());
             rowControls.put(item.id, view);
-            refreshControl(item, view);
+
         }
         view.more.setOnClickListener(v -> {
             if (selectionMode) toggleSelection(item); else showItemMenu(item);
@@ -1433,25 +1452,26 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private ArrayList<String> fileActions(StorageItem item) {
-        return ColdStorageActions.forFile(item.remoteId > 0, hasLocalSource(item), uploadRunning(item),
+        return ColdStorageActions.forFile(item.remoteId > 0, !TextUtils.isEmpty(item.uri) || offline(item).isFile(), uploadRunning(item),
                 downloadControls.containsKey(item.id) || active.contains(item.id) || transferLocation(item) != null && item.remoteId > 0,
                 isTransferPaused(item), item.status == STATUS_FAILED, offline(item).isFile());
     }
 
     private void refreshControl(StorageItem item, ColdStorageSurface.Entry row) {
         if (item.trashed != 0) { row.download.setVisibility(View.GONE); return; }
-        ArrayList<String> actions = fileActions(item);
-        String first = actions.isEmpty() ? "Check Confirmation" : actions.get(0);
-        if (first.startsWith("Pause ") || first.startsWith("Resume ")) {
-            surface.transferControl(row, item.remoteId == 0, first.startsWith("Resume "),
-                    () -> setTransferPaused(item, !isTransferPaused(item)));
-        } else if (item.remoteId > 0) {
-            surface.fileControl(row, "Download", ColdStorageSurface.DOWN, () -> access(item, "Download"));
-        } else if (first.equals("Retry Upload") || first.equals("Upload")) {
-            surface.fileControl(row, first, ColdStorageSurface.UP, () -> retryUpload(item));
-        } else {
-            surface.fileControl(row, "Check Confirmation", ColdStorageSurface.CYCLE, () -> sync(0));
-        }
+        boolean upload = item.remoteId == 0;
+        boolean running = upload ? uploadRunning(item) : downloadControls.containsKey(item.id)
+                || active.contains(item.id) || transferLocation(item) != null;
+        boolean paused = running && isTransferPaused(item);
+        String title = running ? (paused ? "Resume " : "Pause ") + (upload ? "Upload" : "Download")
+                : !upload ? "Download" : TextUtils.isEmpty(item.uri) ? "Check Confirmation"
+                : item.status == STATUS_FAILED ? "Retry Upload" : "Upload";
+        if (title.equals(row.download.getTag())) return;
+        row.download.setTag(title);
+        if (running) surface.transferControl(row, upload, paused, () -> setTransferPaused(item, !isTransferPaused(item)));
+        else if (!upload) surface.fileControl(row, title, ColdStorageSurface.DOWN, () -> access(item, "Download"));
+        else if (TextUtils.isEmpty(item.uri)) surface.fileControl(row, title, ColdStorageSurface.CYCLE, () -> sync(0));
+        else surface.fileControl(row, title, ColdStorageSurface.UP, () -> retryUpload(item));
     }
 
     private void setTransferPaused(StorageItem item, boolean pause) {
@@ -1801,7 +1821,18 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         }
     }
 
+    private boolean dirty;
+    private final Runnable flushChanges = this::persistItems;
+
     private void saveItems() {
+        if (!dirty) {
+            dirty = true;
+            AndroidUtilities.runOnUIThread(flushChanges, 250);
+        }
+    }
+
+    private void persistItems() {
+        dirty = false;
         JSONArray array = new JSONArray();
         try {
             for (StorageItem item : items) {

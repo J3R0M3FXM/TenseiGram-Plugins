@@ -776,7 +776,15 @@ public class MediaDataController extends BaseController {
                 });
             });
         } else {
-            TLRPC.TL_messages_getAvailableReactions req = new TLRPC.TL_messages_getAvailableReactions();
+            TLRPC.TL_messages_getAvailableReactions req = new TLRPC.TL_messages_getAvailableReactions() {
+                @Override public org.telegram.tgnet.TLObject deserializeResponse(org.telegram.tgnet.InputSerializedData stream, int magic, boolean exception) {
+                    // An effects acknowledgement has no reaction data. Leave the cache intact.
+                    if (magic == TLRPC.TL_messages_availableEffectsNotModified.constructor) {
+                        return new TLRPC.TL_messages_availableEffectsNotModified();
+                    }
+                    return super.deserializeResponse(stream, magic, exception);
+                }
+            };
             req.hash = lastHash != null ? lastHash : reactionsUpdateHash;
             getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 int date = (int) (System.currentTimeMillis() / 1000);
@@ -785,6 +793,11 @@ public class MediaDataController extends BaseController {
                 } else if (response instanceof TLRPC.TL_messages_availableReactions) {
                     TLRPC.TL_messages_availableReactions r = (TLRPC.TL_messages_availableReactions) response;
                     processLoadedReactions(r.reactions, r.hash, date, false);
+                } else {
+                    isLoadingReactions = false;
+                    if (response instanceof TLRPC.TL_messages_availableEffectsNotModified && req.hash != 0) {
+                        loadReactions(false, 0);
+                    }
                 }
             }));
         }
