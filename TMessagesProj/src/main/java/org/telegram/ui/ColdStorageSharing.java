@@ -262,7 +262,7 @@ final class ColdStorageSharing {
             JSONObject result=data;
             AndroidUtilities.runOnUIThread(()->{
                 loading=false;
-                if(!attached()||sheet!=active||!active.isShowing())return;
+                if(!attached.getAsBoolean()||sheet!=active||!active.isShowing())return;
                 body.removeAllViews();
                 if(result==null||result.has("error")){
                     label(card(),result==null?"No confirmation. Check the dashboard bot update and refresh before retrying.":result.optString("error"),15,theme.error,false);
