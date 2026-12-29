@@ -28,6 +28,17 @@ public static void main(String[] args){
  if(offset(10000,524288,524288)!=5243404288L)throw new AssertionError("Large upload overflow");
 }}''')
 
+    def test_old_invalid_resume_checkpoints_are_rejected(self):
+        source=(ROOT/'TMessagesProj/src/main/java/org/telegram/messenger/FileUploadOperation.java').read_text()
+        code=source[source.index('    private static boolean validResumeOffset('):source.index('    public FileUploadOperation(')]
+        self.run_java('public class BackgroundTest {'+code+'''
+public static void main(String[] args){
+ if(!validResumeOffset(131072,1000000,131072))throw new AssertionError();
+ for(long wrong:new long[]{0,-1,131076,1000000,1048576})if(validResumeOffset(wrong,1000000,131072))throw new AssertionError("Unsafe old checkpoint accepted");
+ if(validResumeOffset(1,10,0))throw new AssertionError();
+ if(!validResumeOffset(3L*1024*1024*1024,4L*1024*1024*1024,1048576))throw new AssertionError("Large valid checkpoint rejected");
+}}''')
+
     def test_keepalive_refreshes_only_active_accounts_and_stops_when_opted_out(self):
         source=(ROOT/'TMessagesProj/src/main/java/org/telegram/messenger/TenseiKeepAliveService.java').read_text()
         body=source[source.index('    private final Runnable listen ='):source.index('    public static void start(')]

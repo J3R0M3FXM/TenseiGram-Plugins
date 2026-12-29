@@ -92,6 +92,11 @@ public class FileUploadOperation {
         void didChangedUploadProgress(FileUploadOperation operation, long uploadedSize, long totalSize);
     }
 
+    private static boolean validResumeOffset(long uploadedSize, long totalFileSize, int uploadChunkSize) {
+        return uploadChunkSize > 0 && uploadedSize > 0 && uploadedSize < totalFileSize
+                && uploadedSize % uploadChunkSize == 0;
+    }
+
     public FileUploadOperation(int instance, String location, boolean encrypted, long estimated, int type) {
         currentAccount = instance;
         uploadingFilePath = location;
@@ -366,6 +371,7 @@ public class FileUploadOperation {
                     currentFileId = preferences.getLong(fileKey + "_id", 0);
                     int date = preferences.getInt(fileKey + "_time", 0);
                     long uploadedSize = preferences.getLong(fileKey + "_uploaded", 0);
+                    if (currentFileId == 0 || !validResumeOffset(uploadedSize, totalFileSize, uploadChunkSize)) rewrite = true;
                     if (isEncrypted) {
                         String ivString = preferences.getString(fileKey + "_iv", null);
                         String keyString = preferences.getString(fileKey + "_key", null);
