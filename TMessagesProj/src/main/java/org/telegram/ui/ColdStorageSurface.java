@@ -155,9 +155,7 @@ final class ColdStorageSurface extends LinearLayout {
         transferSpeed.setGravity(Gravity.CENTER_VERTICAL);
         usage.addView(amount);
         usage.addView(summary);
-        TextView logo = text("",12,headerIcon,regular);
-        logo.setCompoundDrawables(glyph(CLOUD,headerIcon,28),null,null,null);
-        head.addView(logo,dp(38),dp(48));
+        shared = tool(head,"M8 11l8-5M8 13l8 5M5 9a3 3 0 1 0 .1 0M18 2a3 3 0 1 0 .1 0M18 16a3 3 0 1 0 .1 0","Shared Collections",headerIcon);
         head.addView(usage,fill());
         tabs[3] = text("Transfers",13,headerText,bold);
         tabs[3].setCompoundDrawables(glyph(ARROWS,headerIcon,18),null,null,null);
@@ -167,15 +165,7 @@ final class ColdStorageSurface extends LinearLayout {
         head.addView(tabs[3]);
         sync = tool(head,CYCLE,"Sync Now",headerIcon);
         addView(head);
-        LinearLayout strip = row();
-        strip.setBackgroundColor(header);
-        strip.addView(transferSpeed,fill());
-        shared = tool(strip,"M8 11l8-5M8 13l8 5M5 9a3 3 0 1 0 .1 0M18 2a3 3 0 1 0 .1 0M18 16a3 3 0 1 0 .1 0","Shared Collections",headerIcon);
-        TextView sharedLabel = text("Shared Collections",13,headerText,bold);
-        sharedLabel.setPadding(0,0,dp(14),0);
-        sharedLabel.setOnClickListener(v -> shared.performClick());
-        strip.addView(sharedLabel);
-        addView(strip);
+        addView(transferSpeed,new LayoutParams(-1,dp(26)));
         commands = row();
         commands.setBackgroundColor(paper);
         inset(commands,12,8);
@@ -273,7 +263,7 @@ final class ColdStorageSurface extends LinearLayout {
         }
     }
 
-    private void rule(LinearLayout parent) {
+    void rule(LinearLayout parent) {
         View v = new View(getContext());
         v.setBackgroundColor(line);
         parent.addView(v,-1,Math.max(1,dp(1)));
@@ -507,28 +497,65 @@ final class ColdStorageSurface extends LinearLayout {
         return body;
     }
 
-    LinearLayout breakdown(String total, String counts, String[] labels, long[] sizes, String[] values,
-                           String offline, String last, int synced, int pending, int failed) {
+    TextView dialogText(String value, boolean option) {
+        TextView v=text(value,14,option?blue:ink,option?bold:regular);
+        v.setSingleLine(false);
+        v.setEllipsize(null);
+        inset(v,20,10);
+        if(option){
+            v.setMinHeight(dp(48));
+            v.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(selected),panel(paper,0),null));
+        }
+        return v;
+    }
+
+    LinearLayout overview(String total,String counts,String[] labels,long[] sizes,String[] values,int[] colors,boolean includeZero) {
         LinearLayout body = column();
         body.setGravity(Gravity.TOP);
         inset(body,20,8);
         body.setBackgroundColor(paper);
         body.addView(text(total,29,ink,heading));
-        body.addView(text(counts,14,muted,regular));
-        int[] colors = {0xff3584ef,0xff13a997,0xff9763da,0xffe79533,0xff8295ac};
+        TextView caption=text(counts,14,muted,regular);
+        caption.setSingleLine(false);
+        body.addView(caption);
         LinearLayout bar = row();
         bar.setBackgroundColor(line);
         LayoutParams lp = new LayoutParams(-1,dp(9));
         lp.setMargins(0,dp(16),0,dp(8));
         body.addView(bar,lp);
         for (int i=0;i<sizes.length;i++) {
-            if (sizes[i]<=0) continue;
-            View segment = new View(getContext());
-            segment.setBackgroundColor(colors[i]);
-            bar.addView(segment,new LayoutParams(0,-1,(float)sizes[i]));
-            metric(body,labels[i],values[i],colors[i]);
+            if (sizes[i]>0) {
+                View segment = new View(getContext());
+                segment.setBackgroundColor(colors[i]);
+                bar.addView(segment,new LayoutParams(0,-1,(float)sizes[i]));
+            }
+            if(includeZero||sizes[i]>0)metric(body,labels[i],values[i],colors[i]);
         }
         rule(body);
+        return body;
+    }
+
+    LinearLayout audit(int matched,int missing,int unknown,String size,String checked) {
+        int total=matched+missing+unknown;
+        LinearLayout body=overview(count(total,"file"),"In Trash  ·  "+size,
+                new String[]{"Exact matches","No match found","Unverified"},
+                new long[]{matched,missing,unknown},
+                new String[]{""+matched,""+missing,""+unknown},
+                new int[]{0xff13a997,0xff3584ef,0xffe79533},true);
+        metric(body,"Match rate",total==0?"—":String.format(java.util.Locale.getDefault(),"%.1f%%",100d*matched/total),0);
+        metric(body,"Last check",checked,0);
+        rule(body);
+        TextView note=text("Includes files inside folders. Matches use saved SHA-256 and byte size of synced files. Nothing was removed.",12,muted,regular);
+        note.setSingleLine(false);
+        note.setPadding(0,dp(10),0,0);
+        body.addView(note);
+        return body;
+    }
+
+    LinearLayout breakdown(String total, String counts, String[] labels, long[] sizes, String[] values,
+                           String offline, String last, int synced, int pending, int failed) {
+        LinearLayout body=overview(total,counts,labels,sizes,values,
+                new int[]{0xff3584ef,0xff13a997,0xff9763da,0xffe79533,0xff8295ac},false);
         metric(body,"Available offline",offline,0);
         metric(body,"Synced",String.valueOf(synced),0);
         metric(body,"Pending",String.valueOf(pending),0);

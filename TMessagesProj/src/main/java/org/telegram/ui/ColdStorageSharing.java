@@ -33,11 +33,11 @@ final class ColdStorageSharing {
         int p=AndroidUtilities.dp(20);b.setPadding(p,0,p,0);return b;
     }
     private EditText field(LinearLayout b,String hint,boolean password){
-        EditText e=new EditText(activity);e.setHint(hint);e.setSingleLine();
+        EditText e=new EditText(activity);e.setHint(hint);e.setSingleLine();e.setTextColor(theme.ink);e.setHintTextColor(theme.muted);e.setTypeface(theme.regular);e.setTextSize(15);e.setMinHeight(dp(48));
         if(password)e.setInputType(129);
         b.addView(e);return e;
     }
-    private AlertDialog.Builder dialog(String title){return new AlertDialog.Builder(activity).setTitle(title).setNegativeButton("Close",null);}
+    private ColdStorageDialog dialog(String title){return new ColdStorageDialog(theme).setTitle(title).setNegativeButton("Close",null);}
     interface Task {Runnable run() throws Exception;}
     private void work(Task task){
         if(working)return;
@@ -79,10 +79,13 @@ final class ColdStorageSharing {
         EditText name=field(b,"Collection name",false);
         EditText ids=field(b,"Telegram IDs, comma separated",false),pin=field(b,"Optional PIN (6–12 digits)",true);
         Spinner expiry=new Spinner(activity);
-        expiry.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"1 hour","24 hours","7 days","Custom date and time","No expiry"}));b.addView(expiry);
-        CheckBox download=new CheckBox(activity);download.setText("Allow download");b.addView(download);
+        expiry.setAdapter(new ArrayAdapter<String>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"1 hour","24 hours","7 days","Custom date and time","No expiry"}){
+            @Override public View getView(int n,View v,ViewGroup g){return theme.dialogText(getItem(n),true);}
+            @Override public View getDropDownView(int n,View v,ViewGroup g){TextView row=theme.dialogText(getItem(n),false);row.setBackgroundColor(theme.paper);row.setMinHeight(dp(48));return row;}
+        });b.addView(expiry);
+        CheckBox download=new CheckBox(activity);download.setText("Allow download");download.setTextColor(theme.ink);download.setTypeface(theme.regular);b.addView(download);
         ScrollView form=new ScrollView(activity);form.addView(b);
-        dialog(title).setMessage("Creates a private channel, posts selected media and adds @"+BOT+" as invite and removal admin. Blank IDs allow anyone with the link and any required PIN. Configure the bot first.")
+        dialog(title).setMessage("Creates a private channel, posts selected media and adds @"+BOT+" as invite and removal admin. Blank IDs allow anyone with the link and any required PIN. Use a unique PIN for each collection.")
           .setView(form).setPositiveButton("Create",(d,i)->{
             String collection=name.getText().toString().trim();
             if(collection.isEmpty()||collection.length()>100||ids.length()>1500){toast("Check collection name and recipient list");return;}
@@ -175,6 +178,7 @@ final class ColdStorageSharing {
     private final java.util.function.LongConsumer open;
     private JSONObject adding;
     private Dialog sheet;
+    private ScrollView viewport;
     private LinearLayout body;
     private JSONObject current;
     private int page, filter;
@@ -189,13 +193,14 @@ final class ColdStorageSharing {
         LinearLayout b=new LinearLayout(activity);
         b.setOrientation(horizontal?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         if(horizontal)b.setGravity(Gravity.CENTER_VERTICAL);
+        if(parent==body&&horizontal)b.setPadding(dp(16),0,dp(16),0);
         if(parent!=null)parent.addView(b,new LinearLayout.LayoutParams(-1,-2));
         return b;
     }
     private LinearLayout card(){
         LinearLayout b=block(body,false);
-        b.setPadding(dp(14),dp(12),dp(14),dp(12));round(b,theme.paper,18);
-        ((LinearLayout.LayoutParams)b.getLayoutParams()).bottomMargin=dp(10);
+        b.setPadding(dp(20),dp(8),dp(20),dp(8));theme.rule(b);
+        ((LinearLayout.LayoutParams)b.getLayoutParams()).bottomMargin=dp(2);
         return b;
     }
     private TextView label(LinearLayout b,String s,int size,int color,boolean bold){
@@ -211,26 +216,19 @@ final class ColdStorageSharing {
         if(b.getOrientation()==LinearLayout.HORIZONTAL)stretch(v);
         else v.setLayoutParams(new LinearLayout.LayoutParams(-1,-2));
         LinearLayout.LayoutParams p=(LinearLayout.LayoutParams)v.getLayoutParams();
-        p.setMargins(dp(2),dp(5),dp(2),0);
+        int inset=b==body?dp(20):dp(2);p.setMargins(inset,dp(5),inset,0);
         v.setOnClickListener(x->{if(!loading&&!working)action.run();});return v;
     }
     void manage(){
         if(loading||working||sheet!=null&&sheet.isShowing())return;
         adding=null;page=filter=0;current=null;
-        sheet=new Dialog(activity);sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        LinearLayout panel=block(null,false);round(panel,theme.base,22);
-        panel.setPadding(dp(14),dp(12),dp(14),dp(10));
-        LinearLayout head=block(panel,true);
-        stretch(label(head,"Shared Collections",20,theme.ink,true));
-        TextView close=label(head,"Done",15,theme.blue,true);close.setMinHeight(dp(44));close.setGravity(Gravity.CENTER);
-        close.setOnClickListener(v->sheet.dismiss());
-        ScrollView scroll=new ScrollView(activity);
-        panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        body=block(null,false);scroll.addView(body);
-        sheet.setContentView(panel);sheet.show();
-        Window w=sheet.getWindow();w.setBackgroundDrawableResource(android.R.color.transparent);
-        w.setLayout(Math.min(dp(520),activity.getResources().getDisplayMetrics().widthPixels-dp(16)),
-          (int)(activity.getResources().getDisplayMetrics().heightPixels*.82));
+        viewport=new ScrollView(activity);
+        body=block(null,false);
+        body.setBackgroundColor(theme.paper);
+        body.setPadding(0,0,0,dp(8));
+        viewport.addView(body);
+        sheet=new ColdStorageDialog(theme).setTitle("Shared Collections")
+                .setView(viewport).setPositiveButton("Done",null).show();
         fetch("list 0");
     }
     private JSONObject exchange(String op)throws Exception{
@@ -257,7 +255,7 @@ final class ColdStorageSharing {
         if(loading)return;
         loading=true;
         final Dialog active=sheet;
-        body.removeAllViews();label(card(),"Syncing with @"+BOT+"…",15,theme.muted,false);
+        viewport.scrollTo(0,0);body.removeAllViews();label(card(),"Syncing with @"+BOT+"…",15,theme.muted,false);
         new Thread(()->{
             JSONObject data=null;
             try{data=exchange(op);}catch(Exception ignored){}
@@ -275,11 +273,6 @@ final class ColdStorageSharing {
                 else detail(result);
             });
         },"CollectionSync").start();
-    }
-    private void metric(LinearLayout row,String name,int value){
-        LinearLayout col=block(row,false);stretch(col);
-        label(col,String.valueOf(value),24,theme.headerText,true);
-        label(col,name,12,theme.headerText,false);
     }
     private String date(long seconds){
         return new java.text.SimpleDateFormat("MMM d, yyyy · h:mm a",Locale.getDefault()).format(new Date(seconds*1000L));
@@ -306,16 +299,16 @@ final class ColdStorageSharing {
     }
     private void overview(JSONObject data){
         current=null;
-        LinearLayout hero=card();round(hero,theme.header,18);
-        label(hero,"COLLECTION OVERVIEW",11,theme.headerIcon,true);
-        LinearLayout stats=block(hero,true);
-        metric(stats,"Active",data.optInt("active"));metric(stats,"Expired",data.optInt("expired"));metric(stats,"Revoked",data.optInt("revoked"));
+        int a=data.optInt("active"),e=data.optInt("expired"),r=data.optInt("revoked");
+        body.addView(theme.overview(ColdStorageSurface.count(a+e+r,"collection"),"Access overview",
+            new String[]{"Active","Expired","Revoked"},new long[]{a,e,r},
+            new String[]{""+a,""+e,""+r},new int[]{0xff13a997,0xffe79533,0xffdb5860},true));
         LinearLayout actions=block(body,true);
         key(actions,"＋ New collection",true,()->{sheet.dismiss();pick.run();});
         key(actions,"Refresh",false,()->fetch("list 0"));
         LinearLayout tabs=block(body,true);
         String[] names={"All","Active","Expired","Revoked"};
-        for(int i=0;i<4;i++){final int f=i;key(tabs,names[i],filter==i,()->{filter=f;fetch("list 0 "+f);});}
+        for(int i=0;i<4;i++){final int f=i;TextView tab=key(tabs,names[i],filter==i,()->{filter=f;fetch("list 0 "+f);});tab.setTextSize(12);tab.setPadding(0,dp(5),0,dp(5));}
         JSONArray rows=data.optJSONArray("rows");
         label(body," ",4,theme.muted,false);
         if(rows==null||rows.length()==0)label(card(),"No collections here yet. Select files in Cold Storage to start sharing.",15,theme.muted,false);
@@ -357,7 +350,7 @@ final class ColdStorageSharing {
         key(body,"‹   All collections",false,()->fetch("list "+page+" "+filter));
         LinearLayout b=card();title(b,c);
         if(c.has("notice"))label(b,c.optString("notice"),14,theme.blue,true);
-        if(c.optString("state").equals("Active"))key(b,"Copy sharing link",true,()->{
+        if(!c.optString("link").isEmpty())key(b,"Copy sharing link",true,()->{
             android.content.ClipboardManager clip=(android.content.ClipboardManager)activity.getSystemService(Context.CLIPBOARD_SERVICE);
             clip.setPrimaryClip(android.content.ClipData.newPlainText("Collection",c.optString("link")));toast("Link copied");
         });
@@ -372,7 +365,7 @@ final class ColdStorageSharing {
         key(settings,"Rename",false,()->ask("Rename collection","New channel title",false,v->change("rename "+v)));
         key(settings,"Change PIN",false,()->ask("Change PIN for new access","6–12 digits",true,v->change("pin "+v)));
         key(settings,"Maximum subscribers",false,()->ask("Subscriber limit","0 for unlimited",false,v->change("limit "+v)));
-        key(settings,"Renew / change expiration",false,()->duration("renew"));
+        key(settings,"Renew / change expiration",false,()->confirm("Renewal replaces the sharing link. Previously removed members need a new grant.",()->duration("renew")));
         key(settings,"Regenerate link",false,()->confirm("Replace the current link? Existing members keep access.",()->change("rotate")));
         key(settings,"One-time link",false,()->confirm("Replace the current link with one valid for a single new join? Existing members keep access.",()->change("once")));
         key(settings,"Revoke everyone",false,()->confirm("Close the link and remove managed recipients?",()->change("close"))).setTextColor(theme.error);

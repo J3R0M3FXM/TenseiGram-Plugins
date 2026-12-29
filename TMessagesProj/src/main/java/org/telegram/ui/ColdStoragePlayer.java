@@ -835,7 +835,7 @@ final class ColdStoragePlayer extends Dialog {
         if (lastFailure == null) return;
         final String details = "OneGram " + org.telegram.messenger.BuildConfig.BUILD_VERSION_STRING
                 + " · Cold Storage\n" + lastFailure;
-        new android.app.AlertDialog.Builder(getContext())
+        new ColdStorageDialog(style)
                 .setTitle("Playback Error Details")
                 .setMessage(details)
                 .setPositiveButton("Copy Details", (dialog, which) -> copyError(details))

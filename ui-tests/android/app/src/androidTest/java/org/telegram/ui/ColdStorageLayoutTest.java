@@ -40,6 +40,19 @@ public class ColdStorageLayoutTest {
             for (boolean night : new boolean[]{false,true}) {
                 Theme.night = night;
                 ColdStorageSurface surface = new ColdStorageSurface(context,night);
+                LinearLayout audit = surface.audit(12,0,0,"122 MB","Dec 30, 2:08 am");
+                measure(audit,280,560,scale);
+                assertEquals("12 files",((TextView)audit.getChildAt(0)).getText().toString());
+                assertEquals(1,((LinearLayout)audit.getChildAt(2)).getChildCount());
+                screenshot(context,audit,night?"trash-audit-dark":"trash-audit-light");
+                LinearLayout empty = surface.audit(0,0,0,"0 B","Now");
+                measure(empty,280,560,scale);
+                assertEquals(0,((LinearLayout)empty.getChildAt(2)).getChildCount());
+                LinearLayout summary = surface.overview("12 collections","Access overview",
+                        new String[]{"Active","Expired","Revoked"},new long[]{7,3,2},
+                        new String[]{"7","3","2"},new int[]{0xff13a997,0xffe79533,0xffdb5860},true);
+                measure(summary,280,560,scale);
+                screenshot(context,summary,night?"collection-summary-dark":"collection-summary-light");
                 String path = "My Files / Creator Collection / A very long folder name / a-very-long-video-filename-for-the-details-dialog.mp4";
                 LinearLayout details = surface.itemDetails("45.5 MB","Video",new String[]{"Location","SHA-256"},
                         new String[]{path,"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"});

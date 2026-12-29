@@ -177,7 +177,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             @Override public void afterTextChanged(Editable s) {}
         });
         surface.filter.setOnClickListener(v -> chooseType());
-        surface.sort.setOnClickListener(v -> showDialog(new AlertDialog.Builder(getParentActivity())
+        surface.sort.setOnClickListener(v -> showDialog(new ColdStorageDialog(surface)
                 .setTitle("Sort by").setItems(SORTS, (d, which) -> {
                     sort = which;
                     preferences.edit().putInt("storage_sort", sort).apply();
@@ -195,9 +195,10 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         selectionInfo.setContentDescription("Cancel Selection");
         button(selectionBar, "Select All", this::selectAllVisible);
         button(selectionBar, "Actions", () -> options(new ArrayList<>(selectedItems))).setTextColor(accent);
-        button(selectionBar,"Share",()->{
+        shareButton=button(selectionBar,"Share",()->{
             if(section!=5 && !selectedItems.isEmpty()) sharing().share(new ArrayList<>(selectedItems),items);
-        }).setTextColor(accent);
+        });
+        ((TextView)shareButton).setTextColor(accent);
         surface.addView(selectionBar);
         fragmentView = surface;
         render();
@@ -256,7 +257,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             }
             labels[i] += "  ·  " + count + (bytes > 0 ? "  ·  " + formatSize(bytes) : "");
         }
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Filter by Type")
+        showDialog(new ColdStorageDialog(surface).setTitle("Filter by Type")
                 .setItems(labels, (d, which) -> { categoryFilter = KEYS[which]; refresh(); }).create());
     }
 
@@ -1063,7 +1064,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             android.widget.CheckBox repeat = new android.widget.CheckBox(getParentActivity());
             repeat.setText("Apply to exact duplicates in this batch");
             repeat.setTextColor(titleColor);
-            AlertDialog.Builder duplicate = new AlertDialog.Builder(getParentActivity())
+            ColdStorageDialog duplicate = new ColdStorageDialog(surface)
                     .setTitle("Exact duplicate")
                     .setMessage(incoming.name + " matches " + existing.fullPath() + " (same size and SHA-256).")
                     .setView(repeat);
@@ -1093,7 +1094,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         LinearLayout row = new LinearLayout(getParentActivity());
         row.setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16), AndroidUtilities.dp(8));
         row.addView(all, new LinearLayout.LayoutParams(-1, -2));
-        AlertDialog.Builder prompt = new AlertDialog.Builder(getParentActivity())
+        ColdStorageDialog prompt = new ColdStorageDialog(surface)
                 .setTitle(same ? "Duplicate File" : "File Name in Use")
                 .setMessage(incoming.name + (same ? " has the same SHA-256 as " : existing.sha256.isEmpty() ? " has the same name as " : " has different contents from ")
                         + existing.fullPath() + (existing.sha256.isEmpty() ? " (contents not yet verified)." : ".")).setView(row);
@@ -1235,7 +1236,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         LinearLayout box = new LinearLayout(getParentActivity());
         box.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(4), AndroidUtilities.dp(20), 0);
         box.addView(input, new LinearLayout.LayoutParams(-1, -2));
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("New Folder").setView(box)
+        showDialog(new ColdStorageDialog(surface).setTitle("New Folder").setView(box)
                 .setPositiveButton("Create", (dialog, which) -> {
                     String name = input.getText().toString().trim().replace("/", "_");
                     if (TextUtils.isEmpty(name)) return;
@@ -1282,12 +1283,14 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
     private void showTrashAudit() {
         if (trashAudit == null) return;
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Trash audit")
-                .setMessage("Files including folder contents, compared with confirmed active files.\n\nExact matches: "
-                        + trashAudit.matches.size() + "\nNo match found: " + trashAudit.unmatched
-                        + "\nUnverified: " + trashAudit.unknown
-                        + "\n\nUses saved full-file SHA-256 and byte size. A match does not explain why a file was trashed. Nothing was removed.")
-                .setPositiveButton("OK", null).create());
+        long bytes=0;
+        for(StorageItem item:items)if(item.trashed!=0&&!item.folder)bytes+=Math.max(0,item.size);
+        String checked=android.text.format.DateFormat.format("MMM d, h:mm a",System.currentTimeMillis()).toString();
+        ScrollView report=new ScrollView(getParentActivity());
+        report.addView(surface.audit(trashAudit.matches.size(),trashAudit.unmatched,trashAudit.unknown,
+                bytes==0?"0 B":formatSize(bytes),checked));
+        showDialog(new ColdStorageDialog(surface).setTitle("Trash Audit").setView(report)
+                .setPositiveButton("Done",null).create());
     }
 
     private void renderNow() {
@@ -1313,7 +1316,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         boolean filtered = !categoryFilter.isEmpty() || !query.isEmpty();
         String location = filtered ? "Clear Filters" : currentPath.isEmpty() ? (section == 0 ? "My Files" : TABS[section]) : "‹  " + currentPath.replace("/", "  /  ");
         trashAudit = section == 5 ? new ColdStorageHashes.Audit(index) : null;
-        if (trashAudit != null && !filtered) location = "Trash · " + trashAudit.matches.size() + " exact matches ›";
+        if (trashAudit != null && !filtered) location = "Trash Audit  ›";
         pathView.setText(location);
         if (trashAudit != null && !filtered) pathView.setOnClickListener(v -> showTrashAudit());
         else if (!filtered && currentPath.isEmpty()) pathView.setOnClickListener(v -> storageDetails());
@@ -1424,13 +1427,16 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         if (selectedItems.contains(item)) selectedItems.remove(item);
         else selectedItems.add(item);
         if (selectedItems.isEmpty()) {
+            if(sharing!=null)sharing.cancelAdd();
             selectionMode = false;
         }
         updateSelectionBar();
         render();
     }
 
+    private View shareButton;
     private void updateSelectionBar() {
+        if(shareButton!=null)shareButton.setVisibility(section==5?View.GONE:View.VISIBLE);
         if (selectionBar == null) return;
         actions.setVisibility(selectionMode ? View.GONE : View.VISIBLE);
         surface.commands.setVisibility(selectionMode ? View.GONE : View.VISIBLE);
@@ -1478,7 +1484,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     private interface Choice { void accept(String label); }
 
     private void menu(String title, ArrayList<String> labels, Choice choice) {
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(title)
+        showDialog(new ColdStorageDialog(surface).setTitle(title)
                 .setItems(labels.toArray(new CharSequence[0]), (d, which) -> choice.accept(labels.get(which)))
                 .setNegativeButton("Cancel", null).create());
     }
@@ -1489,7 +1495,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             if (dialog[0] != null) dialog[0].dismiss();
             choice.accept(action);
         });
-        dialog[0] = new AlertDialog.Builder(getParentActivity()).setTitle(title).setView(body)
+        dialog[0] = new ColdStorageDialog(surface).setTitle(title).setView(body)
                 .setNegativeButton("Close", null).create();
         showDialog(dialog[0]);
     }
@@ -1703,7 +1709,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private void confirmRemoval(ArrayList<StorageItem> selection, boolean purge) {
-        showDialog(new AlertDialog.Builder(getParentActivity())
+        showDialog(new ColdStorageDialog(surface)
                 .setTitle(purge ? "Remove from Library?" : "Move to Trash?")
                 .setMessage(purge ? "Remove these entries and their offline copies on this device. Cloud originals are retained. This cannot be undone."
                         : "Selected items and folder contents can be restored from Trash on this device.")
@@ -1752,7 +1758,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         scroll.addView(surface.itemDetails(bytes == 0 ? "0 B" : formatSize(bytes),
                 item.folder ? ColdStorageSurface.count(files,"file") + "  ·  " + ColdStorageSurface.count(folders,"folder") : fileType(item),
                 labels.toArray(new String[0]), values.toArray(new String[0])));
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(item.name)
+        showDialog(new ColdStorageDialog(surface).setTitle(item.name)
                 .setView(scroll).setPositiveButton("Done", null).create());
     }
 
@@ -1784,18 +1790,23 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         long checked = preferences.getLong("checked", 0);
         String last = checked == 0 ? "Pending" : android.text.format.DateFormat.format("MMM d, h:mm a", checked).toString();
         String counts = ColdStorageSurface.count(files, "file") + "  ·  " + ColdStorageSurface.count(folders, "folder");
-        View report = surface.breakdown(bytes == 0 ? "0 B" : formatSize(bytes), counts,
+        LinearLayout report = surface.breakdown(bytes == 0 ? "0 B" : formatSize(bytes), counts,
                 new String[]{"Videos", "Images", "Audio", "Documents", "Other"}, sizes, values,
                 offlineBytes == 0 ? "0 B" : formatSize(offlineBytes), last, synced, pendingCount, failed);
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Storage Details")
+        TextView sharedLink=surface.dialogText("Shared Collections  ›",true);
+        sharedLink.setPadding(0,0,0,0);
+        report.addView(sharedLink,-1,-2);
+        AlertDialog storageDialog=new ColdStorageDialog(surface).setTitle("Storage Details")
                 .setView(report).setNeutralButton("Generate Hashes", (dialog, which) ->
                         AndroidUtilities.runOnUIThread(() -> {
-                            if (attached()) showDialog(new AlertDialog.Builder(getParentActivity())
+                            if (attached()) showDialog(new ColdStorageDialog(surface)
                                     .setTitle("Generate SHA-256 Hashes")
                                     .setMessage("Checking older files may require downloading them. Continue?")
                                     .setPositiveButton("Continue", (d, i) -> enqueueCheck(() -> fillHashes(null, new ColdStorageBatch())))
                                     .setNegativeButton("Cancel", null).create());
-                        }, 180)).setPositiveButton("Done", null).create());
+                        }, 180)).setPositiveButton("Done", null).create();
+        sharedLink.setOnClickListener(v->{storageDialog.dismiss();sharing().manage();});
+        showDialog(storageDialog);
     }
 
     private void retryUpload(StorageItem item) {
@@ -1827,7 +1838,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         LinearLayout box = new LinearLayout(getParentActivity());
         box.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(4), AndroidUtilities.dp(20), 0);
         box.addView(input, new LinearLayout.LayoutParams(-1, -2));
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Rename").setView(box)
+        showDialog(new ColdStorageDialog(surface).setTitle("Rename").setView(box)
                 .setPositiveButton("Save", (dialog, which) -> {
                     String name = input.getText().toString().trim().replace("/", "_");
                     if (TextUtils.isEmpty(name) || name.equals(item.name)) return;
