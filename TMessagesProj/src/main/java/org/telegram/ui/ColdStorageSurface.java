@@ -436,7 +436,21 @@ final class ColdStorageSurface extends LinearLayout {
         }
         if(more.size()>1){
             Spinner menu=new Spinner(getContext(),Spinner.MODE_DROPDOWN);
-            menu.setAdapter(new ArrayAdapter<String>(getContext(),android.R.layout.simple_spinner_dropdown_item,more));
+            menu.setAdapter(new ArrayAdapter<String>(getContext(),android.R.layout.simple_spinner_dropdown_item,more) {
+                private View themed(View view) {
+                    TextView label = (TextView) view;
+                    label.setTextColor(ink); label.setBackgroundColor(paper);
+                    label.setTextSize(14); label.setTypeface(regular);
+                    label.setMinHeight(dp(44));
+                    return label;
+                }
+                @Override public View getView(int position, View convert, android.view.ViewGroup parent) {
+                    return themed(super.getView(position,convert,parent));
+                }
+                @Override public View getDropDownView(int position, View convert, android.view.ViewGroup parent) {
+                    return themed(super.getDropDownView(position,convert,parent));
+                }
+            });
             menu.setContentDescription("More file actions");
             menu.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
                 public void onNothingSelected(AdapterView<?> parent){}

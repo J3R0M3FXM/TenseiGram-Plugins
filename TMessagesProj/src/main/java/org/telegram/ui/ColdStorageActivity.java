@@ -1484,17 +1484,17 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         } else {
             ColdStorageTransfer control = downloadControls.get(item.id);
             if (control != null) control.cancel();
-            String name = downloadNames.remove(item.id);
+            String name = transferLocation(item);
+            downloadNames.remove(item.id);
             Runnable callback = downloadCallbacks.remove(item.id);
             ArrayList<Runnable> listeners = downloads.get(name);
-            if (listeners != null) {
-                listeners.remove(callback);
-                if (listeners.isEmpty()) {
-                    downloads.remove(name);
-                    TLRPC.Message message = previewMessages.get(item.remoteId);
-                    TLRPC.Document doc = message == null ? null : MessageObject.getDocument(message);
-                    if (doc != null) getFileLoader().cancelLoadFile(doc, false);
-                }
+            if (listeners != null) listeners.remove(callback);
+            if (name != null && (listeners == null || listeners.isEmpty())) {
+                downloads.remove(name);
+                TLRPC.Message message = previewMessages.get(item.remoteId);
+                TLRPC.Document doc = message == null ? null : MessageObject.getDocument(message);
+                if (doc != null) getFileLoader().cancelLoadFile(doc, false);
+                getFileLoader().setStorageTransferPaused(name, false, false);
             }
             // Copy/export workers retain their token until their finally block completes.
             if (!localWorkers.contains(item.id)) finishDownload(item);
