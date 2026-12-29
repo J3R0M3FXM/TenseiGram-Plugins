@@ -149,13 +149,11 @@ final class ColdStorageSurface extends LinearLayout {
         usage.setMinimumHeight(dp(48));
         amount = text("",21,headerText,heading);
         summary = text("",12,headerText,regular);
-        LinearLayout sizeRow = row();
-        transferSpeed = text("↑ 0 B/s\n↓ 0 B/s",10,headerIcon,regular);
-        transferSpeed.setSingleLine(false);
-        transferSpeed.setPadding(dp(6),0,0,0);
-        sizeRow.addView(amount,fill());
-        sizeRow.addView(transferSpeed);
-        usage.addView(sizeRow);
+        transferSpeed = text("↑ 0 B/s    ·    ↓ 0 B/s",12,headerIcon,regular);
+        transferSpeed.setBackgroundColor(header);
+        transferSpeed.setPadding(dp(14),0,dp(14),0);
+        transferSpeed.setGravity(Gravity.CENTER_VERTICAL);
+        usage.addView(amount);
         usage.addView(summary);
         TextView logo = text("",12,headerIcon,regular);
         logo.setCompoundDrawables(glyph(CLOUD,headerIcon,28),null,null,null);
@@ -169,6 +167,7 @@ final class ColdStorageSurface extends LinearLayout {
         head.addView(tabs[3]);
         sync = tool(head,CYCLE,"Sync Now",headerIcon);
         addView(head);
+        addView(transferSpeed,new LayoutParams(-1,dp(26)));
         commands = row();
         commands.setBackgroundColor(paper);
         inset(commands,12,8);
@@ -400,6 +399,42 @@ final class ColdStorageSurface extends LinearLayout {
         r.addView(text(label,14,muted,regular),fill());
         r.addView(text(value,14,ink,bold));
         parent.addView(r);
+    }
+
+    void fileControl(Entry entry,String title,String symbol,Runnable action) {
+        entry.download.setVisibility(View.VISIBLE);
+        entry.download.setEnabled(true);
+        entry.download.setAlpha(1f);
+        entry.download.setContentDescription(title);
+        entry.download.setImageDrawable(glyph(symbol,blue,21));
+        entry.download.setOnClickListener(v -> action.run());
+    }
+
+    LinearLayout actionPanel(java.util.List<String> options, java.util.function.Consumer<String> choose) {
+        LinearLayout body=column(); inset(body,16,8); body.setBackgroundColor(paper);
+        java.util.ArrayList<String> more=new java.util.ArrayList<>();more.add("More options…");
+        LinearLayout buttons=null;int count=0;
+        for(String action:options) {
+            boolean main=action.startsWith("Pause ")||action.startsWith("Resume ")||action.startsWith("Cancel ")
+                    ||action.equals("Download")||action.equals("Save Offline")||action.equals("Upload")
+                    ||action.equals("Retry Upload")||action.equals("Open")||action.equals("Play");
+            if(!main || count>=6){more.add(action);continue;}
+            if(count%2==0){buttons=row();body.addView(buttons,new LayoutParams(-1,-2));}
+            TextView button=text(action,14,blue,bold);button.setGravity(Gravity.CENTER);
+            button.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(selected),null,panel(base,8)));
+            LayoutParams size=new LayoutParams(0,dp(46),1f);size.setMargins(dp(3),dp(3),dp(3),dp(3));
+            buttons.addView(button,size);button.setOnClickListener(v->choose.accept(action));count++;
+        }
+        if(more.size()>1){
+            Spinner menu=new Spinner(getContext(),Spinner.MODE_DROPDOWN);
+            menu.setAdapter(new ArrayAdapter<String>(getContext(),android.R.layout.simple_spinner_dropdown_item,more));
+            menu.setContentDescription("More file actions");
+            menu.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+                public void onNothingSelected(AdapterView<?> parent){}
+                public void onItemSelected(AdapterView<?> parent,View view,int position,long id){if(position>0)choose.accept(more.get(position));}
+            });body.addView(menu,new LayoutParams(-1,dp(48)));
+        }
+        return body;
     }
 
     void transferControl(Entry entry, boolean upload, boolean paused, Runnable action) {

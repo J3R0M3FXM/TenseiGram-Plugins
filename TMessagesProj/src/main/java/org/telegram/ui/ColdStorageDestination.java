@@ -14,6 +14,16 @@ final class ColdStorageDestination {
     final HashMap<StorageItem, Uri> locations = new HashMap<>();
     final ContentResolver resolver;
     final Uri tree, parent;
+    interface Gate { void check() throws IOException; }
+    Gate gate = () -> {};
+    private InputStream input(Uri uri) throws IOException {
+        InputStream stream = resolver.openInputStream(uri);
+        if (stream == null) throw new IOException();
+        return new FilterInputStream(stream) {
+            @Override public int read() throws IOException { gate.check(); return in.read(); }
+            @Override public int read(byte[] b, int off, int len) throws IOException { gate.check(); return in.read(b,off,len); }
+        };
+    }
 
     ColdStorageDestination(ContentResolver resolver, Uri tree) {
         this.resolver = resolver;
@@ -46,7 +56,7 @@ final class ColdStorageDestination {
     }
 
     String hash(Uri uri) throws Exception {
-        return ColdStorageHashes.read(resolver.openInputStream(uri), null, null);
+        return ColdStorageHashes.read(input(uri), null, null);
     }
 
     private Uri rename(Uri uri, String name) throws Exception {
@@ -69,9 +79,10 @@ final class ColdStorageDestination {
         try {
             try (OutputStream out = resolver.openOutputStream(created, "w")) {
                 if (out == null || !item.sha256.equals(ColdStorageHashes.read(
-                        resolver.openInputStream(source), out, null))) throw new IOException();
+                        input(source), out, null))) throw new IOException();
             }
             if (!item.sha256.equals(hash(created))) throw new IOException();
+            gate.check();
             if (old != null) {
                 if (!replace.sha256.equals(hash(old))) throw new IOException();
                 Uri backup = rename(old, token + ".bak");

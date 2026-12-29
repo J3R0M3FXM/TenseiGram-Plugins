@@ -55,6 +55,33 @@ public class ColdStorageLayoutTest {
         });
     }
 
+    @Test public void compactActionsAndSpeedStripAtPhoneWidths() {
+        var runner = InstrumentationRegistry.getInstrumentation();
+        runner.runOnMainSync(() -> {
+            Context c = new android.view.ContextThemeWrapper(runner.getTargetContext(), android.R.style.Theme_Material_Light_NoActionBar);
+            float density = c.getResources().getDisplayMetrics().density;
+            for (int width : new int[]{320,412,430}) {
+                ColdStorageSurface surface = new ColdStorageSurface(c,false);
+                surface.totals("45.5 GB",3183,22);
+                surface.transferSpeed.setText("↑ 12.5 MB/s    ·    ↓ 12.5 MB/s");
+                measure(surface,width,720,density);
+                Rect size = bounds(surface,surface.amount), speed = bounds(surface,surface.transferSpeed);
+                assertTrue(speed.top >= size.bottom);
+                assertEquals((int)(width*density+0.5f),surface.transferSpeed.getWidth());
+                assertEquals(1,surface.transferSpeed.getLineCount());
+                java.util.ArrayList<String> picked = new java.util.ArrayList<>();
+                LinearLayout panel=surface.actionPanel(java.util.Arrays.asList("Pause Upload","Resume Download","Cancel Upload","Retry Upload","Download","Save Offline","Move to Folder","Rename","Star","Details"),picked::add);
+                measure(panel,width-40,600,density);
+                assertTrue(panel.getMeasuredHeight() < 300*density);
+                assertEquals(4,panel.getChildCount());
+                ((LinearLayout)panel.getChildAt(0)).getChildAt(0).performClick();
+                assertEquals(java.util.Arrays.asList("Pause Upload"),picked);
+                assertTrue(panel.getChildAt(3) instanceof android.widget.Spinner);
+                screenshot(c,panel,"compact-actions-"+width);
+            }
+        });
+    }
+
     private Rect bounds(LinearLayout root, View child) {
         Rect r = new Rect(0,0,child.getWidth(),child.getHeight());
         root.offsetDescendantRectToMyCoords(child,r);

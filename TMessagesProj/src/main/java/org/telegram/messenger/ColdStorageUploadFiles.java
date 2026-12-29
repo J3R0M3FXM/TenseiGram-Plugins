@@ -9,10 +9,27 @@ import java.util.concurrent.Semaphore;
 // Only opaque providers need staging. Limit those copies to one active file;
 // ordinary readable local sources are uploaded directly by SendMessagesHelper.
 public final class ColdStorageUploadFiles {
-    private static final java.util.Set<String> preparing = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    public static boolean isPreparing(String caption) { return preparing.contains(caption); }
-    static void queued(String caption) { if (caption != null && caption.startsWith("[Cold Storage] ")) preparing.add(caption); }
-    static void finished(String caption) { if (caption != null) preparing.remove(caption); }
+    public static final class Control {
+        public volatile boolean paused, cancelled, dispatched;
+    }
+    private static final java.util.concurrent.ConcurrentHashMap<String, Control> controls = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final ThreadLocal<Control> current = new ThreadLocal<>();
+    public static boolean isPreparing(String caption) {
+        Control c = controls.get(caption);
+        return c != null && !c.cancelled && !c.dispatched;
+    }
+    public static boolean isPaused(String caption) { Control c=controls.get(caption); return c!=null && c.paused && !c.cancelled; }
+    public static void setPaused(String caption, boolean paused) { Control c=controls.get(caption); if(c!=null)c.paused=paused; }
+    public static void cancel(String caption) { Control c=controls.get(caption); if(c!=null)c.cancelled=true; }
+    static Control queued(String caption) {
+        if(caption==null || !caption.startsWith("[Cold Storage] "))return null;
+        Control c=new Control(), old=controls.put(caption,c);
+        if(old!=null)old.cancelled=true;
+        return c;
+    }
+    static void enter(Control c) { if(c==null)current.remove();else current.set(c); }
+    static Control current() { return current.get(); }
+    static void finished(String caption) { current.remove(); }
     static final DispatchQueue queue = new DispatchQueue("coldStoragePreparation");
     private static final ThreadLocal<String> prepared = new ThreadLocal<>();
     private static final Semaphore slot = new Semaphore(1);
