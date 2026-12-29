@@ -71,7 +71,9 @@ public class ColdStorageLayoutTest {
                 assertEquals(1,surface.transferSpeed.getLineCount());
                 java.util.ArrayList<String> picked = new java.util.ArrayList<>();
                 LinearLayout panel=surface.actionPanel(java.util.Arrays.asList("Pause Upload","Resume Download","Cancel Upload","Retry Upload","Download","Save Offline","Move to Folder","Rename","Star","Details"),picked::add);
-                measure(panel,width-40,600,density);
+                panel.measure(View.MeasureSpec.makeMeasureSpec(Math.round((width-40)*density),View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(Math.round(600*density),View.MeasureSpec.AT_MOST));
+                panel.layout(0,0,panel.getMeasuredWidth(),panel.getMeasuredHeight());
                 assertTrue(panel.getMeasuredHeight() < 300*density);
                 assertEquals(4,panel.getChildCount());
                 ((LinearLayout)panel.getChildAt(0)).getChildAt(0).performClick();
