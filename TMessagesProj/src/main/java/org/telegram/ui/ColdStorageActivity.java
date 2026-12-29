@@ -590,6 +590,10 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                 pausedTransfers.remove(item.id);
                 item.remoteId = message.id;
                 item.status = STATUS_UPLOADED;
+                if (item.size != document.size) {
+                    item.sha256 = "";
+                    item.replaceId = "";
+                }
                 item.size = document.size;
                 item.error = "";
                 if (document.mime_type != null) item.mime = document.mime_type;
@@ -991,7 +995,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             finishCheck();
             return;
         }
-        StorageItem existing = ColdStorageHashes.conflict(index, incoming);
+        StorageItem existing = ColdStorageHashes.uploadConflict(index, incoming);
         if (existing == null) queueUpload(incoming, incoming.name, null);
         else resolveConflict(incoming, existing, index, incoming.path, choices,
                 (name, replace) -> queueUpload(incoming, name, replace));
@@ -1004,7 +1008,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             // every same-size cloud file in full before sending a single byte.
             // Keep that work in the explicit Generate Hashes action.
             hashFile(item, Uri.parse(item.uri), () -> {
-                StorageItem existing = ColdStorageHashes.conflict(index, item);
+                StorageItem existing = ColdStorageHashes.uploadConflict(index, item);
                 if (existing == null) queueUpload(item, item.name, null);
                 else resolveConflict(item, existing, index, item.path, choices,
                         (name, replace) -> queueUpload(item, name, replace));
@@ -1020,7 +1024,12 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             return;
         }
         item.replaceId = replace == null ? "" : replace.id;
-        if (replace != null) item.path = replace.path;
+        if (replace != null && (!item.path.equals(replace.path) || !item.name.equalsIgnoreCase(replace.name)
+                || replace.remoteId <= 0 || ColdStorageHashes.identical(item, replace))) {
+            item.replaceId = "";
+            finishCheck();
+            return;
+        }
         item.name = replace == null ? name : index.unique(item.path, name, false);
         item.remotePath = (replace == null ? item.fullPath() : replace.fullPath()) + "\n#" + item.id;
         item.status = STATUS_UPLOADING;
@@ -1040,7 +1049,32 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
     private void resolveConflict(StorageItem incoming, StorageItem existing, ColdStorageIndex target,
                                  String path, ColdStorageBatch choices, Decision decision) {
-        boolean same = !incoming.sha256.isEmpty() && incoming.sha256.equals(existing.sha256);
+        boolean same = target == index ? ColdStorageHashes.identical(incoming, existing)
+                : !incoming.sha256.isEmpty() && incoming.sha256.equals(existing.sha256);
+        if (target == index && same) {
+            if (choices.duplicateChoice != null) {
+                applyConflict(choices.duplicateChoice, incoming, existing, target, path, decision);
+                return;
+            }
+            android.widget.CheckBox repeat = new android.widget.CheckBox(getParentActivity());
+            repeat.setText("Apply to exact duplicates in this batch");
+            repeat.setTextColor(titleColor);
+            AlertDialog.Builder duplicate = new AlertDialog.Builder(getParentActivity())
+                    .setTitle("Exact duplicate")
+                    .setMessage(incoming.name + " matches " + existing.fullPath() + " (same size and SHA-256).")
+                    .setView(repeat);
+            duplicate.setItems(new CharSequence[]{"Skip", "Keep both"}, (d, i) -> {
+                ColdStorageBatch.Action choice = i == 0 ? ColdStorageBatch.Action.SKIP : ColdStorageBatch.Action.RENAME;
+                if (repeat.isChecked()) choices.duplicateChoice = choice;
+                applyConflict(choice, incoming, existing, target, path, decision);
+            }).setOnCancelListener(d -> finishCheck());
+            if (showDialog(duplicate.create()) == null) finishCheck();
+            return;
+        }
+        if (target == index && existing.remoteId <= 0) {
+            decision.save(target.unique(path, incoming.name, false), null);
+            return;
+        }
         ColdStorageBatch.Action remembered = choices.remembered(same);
         if (remembered != null) {
             applyConflict(remembered, incoming, existing, target, path, decision);
@@ -1071,7 +1105,8 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                                ColdStorageIndex target, String path, Decision decision) {
         switch (action) {
             case OVERWRITE: decision.save(existing.name, existing); break;
-            case RENAME: decision.save(ColdStorageBatch.copyName(target, path, incoming.name), null); break;
+            case RENAME: decision.save(target == index && target.find(path, incoming.name, false) == null
+                    ? incoming.name : ColdStorageBatch.copyName(target, path, incoming.name), null); break;
             case SKIP: finishCheck(); break;
         }
     }
@@ -1239,6 +1274,18 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         }
     }
 
+    private ColdStorageHashes.Audit trashAudit;
+
+    private void showTrashAudit() {
+        if (trashAudit == null) return;
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Trash audit")
+                .setMessage("Files including folder contents, compared with confirmed active files.\n\nExact matches: "
+                        + trashAudit.matches.size() + "\nNo match found: " + trashAudit.unmatched
+                        + "\nUnverified: " + trashAudit.unknown
+                        + "\n\nUses saved full-file SHA-256 and byte size. A match does not explain why a file was trashed. Nothing was removed.")
+                .setPositiveButton("OK", null).create());
+    }
+
     private void renderNow() {
         if (list == null || !attached()) return;
         int files = 0, folders = 0, failed = 0, transfers = 0;
@@ -1261,8 +1308,11 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         surface.state(section, gridMode, type, SORTS[order], transfers, failed > 0);
         boolean filtered = !categoryFilter.isEmpty() || !query.isEmpty();
         String location = filtered ? "Clear Filters" : currentPath.isEmpty() ? (section == 0 ? "My Files" : TABS[section]) : "‹  " + currentPath.replace("/", "  /  ");
+        trashAudit = section == 5 ? new ColdStorageHashes.Audit(index) : null;
+        if (trashAudit != null && !filtered) location = "Trash · " + trashAudit.matches.size() + " exact matches ›";
         pathView.setText(location);
-        if (!filtered && currentPath.isEmpty()) pathView.setOnClickListener(v -> storageDetails());
+        if (trashAudit != null && !filtered) pathView.setOnClickListener(v -> showTrashAudit());
+        else if (!filtered && currentPath.isEmpty()) pathView.setOnClickListener(v -> storageDetails());
         else pathView.setOnClickListener(v -> { if (filtered) navigate(section,currentPath); else up(); });
         pathView.setTextColor(filtered || !currentPath.isEmpty() ? accent : titleColor);
         Collections.sort(results, (a, b) -> ColdStoragePlaylist.compare(a, b, order, gridMode));
@@ -1309,7 +1359,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         if (!grid && item.created > 0) meta += "  ·  " + android.text.format.DateFormat.format("MMM d, yyyy", item.created);
         if (!grid && !item.path.isEmpty() && (section != 0 || !query.isEmpty())) meta += "  ·  " + item.path;
         String state = item.folder ? "" : statusLabel(item);
-        if (grid && item.status == STATUS_FAILED) state = "Failed";
+        if (grid && item.trashed == 0 && item.status == STATUS_FAILED) state = "Failed";
         if (grid && item.remoteId > 0 && !active.contains(item.id) && !downloadControls.containsKey(item.id) && item.trashed == 0 && offline(item).isFile()) state = "Offline";
         ColdStorageSurface.Entry view = surface.new Entry(grid, item.folder, selectionMode,
                 selectedItems.contains(item), item.starred, item.name, meta, state, statusColor(item), section != 5);
@@ -1343,7 +1393,9 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private String statusLabel(StorageItem item) {
-        if (item.trashed > 0) return "In Trash";
+        if (item.trashed > 0) return trashAudit != null && trashAudit.matches.containsKey(item.id)
+                ? "Exact match" : trashAudit == null ? "In Trash"
+                : trashAudit.unverified.contains(item.id) ? "Unverified" : "No match found";
         TextView view = statusViews.get(item);
         if (view != null && bars.get(item).getVisibility() == View.VISIBLE) return view.getText().toString();
         if (isTransferPaused(item)) return "Paused";
@@ -1684,6 +1736,9 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             labels.add("SHA-256"); values.add(item.sha256.isEmpty() ? "Pending verification" : item.sha256);
         }
         if (item.trashed > 0) {
+            if (trashAudit != null && trashAudit.matches.containsKey(item.id)) {
+                labels.add("Matches"); values.add(trashAudit.matches.get(item.id).fullPath());
+            }
             labels.add("Trashed"); values.add(android.text.format.DateFormat.format("MMM d, yyyy", item.trashed).toString());
         }
         ScrollView scroll = new ScrollView(getParentActivity());

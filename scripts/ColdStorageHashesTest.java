@@ -41,6 +41,48 @@ public class ColdStorageHashesTest {
         ColdStorageHashes.confirmed(index, fresh);
         assert old.trashed > 0 && fresh.name.equals(old.name);
         assert ColdStorageHashes.conflict(index, fresh) == null;
+        ColdStorageIndex library = new ColdStorageIndex();
+        StorageItem live = old.duplicate();
+        live.remoteId = 77;
+        library.items.add(live);
+        StorageItem copy = live.duplicate();
+        copy.name = "renamed";
+        copy.path = "another folder";
+        copy.trashed = 1;
+        library.items.add(copy);
+        StorageItem changed = copy.duplicate();
+        changed.name = live.name;
+        changed.path = live.path;
+        changed.sha256 = ColdStorageHashes.read(new ByteArrayInputStream("abd".getBytes("UTF-8")), null, changed);
+        assert !ColdStorageHashes.identical(live, changed);
+        assert ColdStorageHashes.uploadConflict(library, changed) == live; // only a name conflict
+        changed.trashed = 2;
+        library.items.add(changed);
+        StorageItem missing = copy.duplicate();
+        missing.sha256 = "";
+        missing.trashed = 3;
+        library.items.add(missing);
+        ColdStorageHashes.Audit report = new ColdStorageHashes.Audit(library);
+        assert report.matches.size() == 1 && report.matches.get(copy.id) == live;
+        assert report.unknown == 1 && report.unmatched == 1;
+        assert copy.trashed == 1 && changed.trashed == 2 && missing.trashed == 3;
+        StorageItem upload = copy.duplicate();
+        assert ColdStorageHashes.uploadConflict(library, upload) == live;
+        StorageItem legacy = live.duplicate();
+        legacy.remoteId = 99;
+        legacy.remotePath = live.fullPath() + "\n#" + legacy.id;
+        legacy.replaceId = live.id;
+        ColdStorageHashes.confirmed(library, legacy);
+        assert live.trashed == 0 && legacy.replaceId.isEmpty();
+        upload.size++;
+        assert ColdStorageHashes.uploadConflict(library, upload) == null;
+        upload.size--;
+        live.remoteId = 0;
+        assert ColdStorageHashes.uploadConflict(library, upload) == null;
+        assert new ColdStorageHashes.Audit(library).matches.isEmpty();
+        live.remoteId = 77;
+        live.sha256 = "";
+        assert new ColdStorageHashes.Audit(library).unknown == 3;
         System.out.println("Hash, copy, conflict and confirmed replacement checks passed");
     }
 }

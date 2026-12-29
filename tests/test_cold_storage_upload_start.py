@@ -22,7 +22,7 @@ public class UploadStartTest {
  void showNotice(String s) {}
  void hashFile(StorageItem item, Uri uri, Runnable done) {
    if(item!=selected)throw new AssertionError("Read a previous file");
-   hashes++;item.sha256="incoming-hash";done.run();
+   hashes++;item.sha256="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";done.run();
  }
  void fillHashes(StorageItem item,ColdStorageBatch choices) { throw new AssertionError("Cloud backfill on upload"); }
  void queueUpload(StorageItem item,String name,StorageItem replace) { queued++; }
@@ -38,7 +38,7 @@ public class UploadStartTest {
    test.checkUpload(test.selected,new ColdStorageBatch());
    if(test.hashes!=1 || test.queued!=1 || test.conflicts!=0)throw new AssertionError();
    // Known content duplicates and unverified name collisions still prompt.
-   test.index.items.get(0).sha256="incoming-hash";
+   test.index.items.get(0).sha256="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
    test.checkUpload(test.selected,new ColdStorageBatch());
    if(test.conflicts!=1 || test.queued!=1)throw new AssertionError();
    test.index.items.get(0).sha256="";test.index.items.get(1).name="new.mp4";
