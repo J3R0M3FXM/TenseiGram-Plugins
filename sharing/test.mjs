@@ -1,30 +1,39 @@
+import {createServer} from 'node:net'
 import {spawn} from 'node:child_process'
-import {createHmac} from 'node:crypto'
-import {mkdtempSync,rmSync} from 'node:fs'
+import {generateKeyPairSync,sign} from 'node:crypto'
+import {readFileSync,writeFileSync,copyFileSync,mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
 const dir=mkdtempSync(tmpdir()+'/onegram-'),secret='x'.repeat(40)
-const child=spawn(process.execPath,['server.mjs'],{cwd:new URL('.',import.meta.url),env:{BOT_NAME:'sample_bot',BOT_TOKEN:'test',OWNER_ID:'123',OWNER_KEY:secret,DATA_DIR:dir,PORT:'18271'},stdio:'inherit'})
+const {publicKey,privateKey}=generateKeyPairSync('ed25519')
+const fixture=readFileSync(new URL('server.mjs',import.meta.url),'utf8').replace('e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d',publicKey.export({type:'spki',format:'der'}).subarray(-32).toString('hex'))
+writeFileSync(dir+'/server.mjs',fixture.replace("connect(join(DATA_DIR,'stream.sock'))","connect(18272,'127.0.0.1')"))
+copyFileSync(new URL('viewer.html',import.meta.url),dir+'/viewer.html')
+const socket=createServer(c=>c.once('data',data=>{
+ const {start,end}=JSON.parse(data)
+ c.end('OK\n'+'abcdef'.slice(start,end+1))
+}))
+socket.listen(18272,'127.0.0.1')
+const child=spawn(process.execPath,['server.mjs'],{cwd:dir,env:{BOT_ID:'789',OWNER_ID:'123',OWNER_KEY:secret,DATA_DIR:dir,PORT:'18271'},stdio:'inherit'})
 const api=(p,method='GET',body,headers={})=>fetch('http://127.0.0.1:18271/'+p,{method,body,headers})
 const owner=(p,m,b)=>api('owner'+p,m,b,{'X-Owner':'123',Authorization:'Bearer '+secret})
-const sign=(k,s)=>createHmac('sha256',k).update(s).digest()
+
 function auth(id,uid,pin,invalid=false){
  const p=new URLSearchParams({auth_date:String(Math.floor(Date.now()/1000)),start_param:id,user:JSON.stringify({id:uid})})
- p.set('hash',invalid?'00':sign(sign('WebAppData','test'),[...p].map(([k,v])=>k+'='+v).join('\n')).toString('hex'))
+ p.set('signature',invalid?'00':sign(null,Buffer.from('789:WebAppData\n'+[...p].map(([k,v])=>k+'='+v).join('\n')),privateKey).toString('base64url'))
  return api('open/'+id,'POST',JSON.stringify({init:p.toString(),pin}))
 }
 try{
  for(let i=0;i<50;i++){try{await api('');break}catch{await wait(50)}}
  assert.equal((await api('owner')).status,403)
  for(const download of [false,true]){
- const spec={files:[{name:'a/b.mp4',size:6,mime:'video/mp4'},{name:'c.mp4',size:6,mime:'video/mp4'}],users:['42'],pin:'123456',until:download?Date.now()+1200:0,download}
- const {id}=await (await owner('','POST',JSON.stringify(spec))).json()
- assert.ok(id)
- assert.equal((await auth(id,42,spec.pin)).status,403)
- for(let i=0;i<2;i++)assert.ok((await owner('/'+id+'/'+i,'PUT','abcdef')).ok)
- assert.ok((await owner('/'+id,'POST')).ok)
+ const spec={files:[{name:'a/b.mp4',message:1,document:'11',size:6,mime:'video/mp4'},{name:'c.mp4',message:1,document:'11',size:6,mime:'video/mp4'}],users:['42'],pin:'123456',until:download?Date.now()+1200:0,download}
+ const {url}=await (await owner('/direct','POST',JSON.stringify(spec))).json()
+ const id=url.split('=')[1]
+ assert.equal(url,'https://t.me/PrimeNetworkPHbot/coldstorage?startapp='+id)
+ assert.equal((await owner('/'+id+'/0','PUT','abcdef')).status,405)
  assert.equal((await auth(id,41,spec.pin)).status,403)
  assert.equal((await auth(id,42,spec.pin,true)).status,403)
  assert.equal((await auth(id,42,'000000')).status,403)
@@ -38,4 +47,4 @@ try{
  assert.equal((await stream()).status,403)
  }
  console.log('PASS: owner, draft, Telegram, PIN, restrictions, folder, range, downloads, history, revoke, expiry')
-}finally{child.kill();await once(child,'exit');rmSync(dir,{recursive:true})}
+}finally{socket.close();child.kill();await once(child,'exit');rmSync(dir,{recursive:true})}

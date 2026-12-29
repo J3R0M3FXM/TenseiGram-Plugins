@@ -2,7 +2,7 @@ package org.telegram.ui;
 
 import android.app.*;
 import android.content.*;
-import android.net.Uri;
+
 import android.widget.*;
 import org.json.*;
 import org.telegram.messenger.*;
@@ -11,8 +11,8 @@ import java.io.*;
 import java.net.*;
 import java.util.*;
 import java.util.concurrent.*;
-import androidx.media3.datasource.DataSourceInputStream;
-import androidx.media3.datasource.DataSpec;
+
+
 import org.telegram.ui.ColdStorageIndex.StorageItem;
 
 final class ColdStorageSharing {
@@ -48,21 +48,14 @@ final class ColdStorageSharing {
                 host=h;secret=key.getText().toString();next.run();
             }).show();
     }
-    private String call(String path,String method,JSONObject body,TLRPC.Document doc)throws Exception{
+    private String call(String path,String method,JSONObject body)throws Exception{
         if (UserConfig.getInstance(account).getClientUserId()!=owner) throw new IOException();
         HttpURLConnection c=(HttpURLConnection)new URL(host+"/owner"+path).openConnection();
         try{
             c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(60000);
             c.setRequestMethod(method);c.setRequestProperty("Authorization","Bearer "+secret);
             c.setRequestProperty("X-Owner",Long.toString(owner));
-            if(doc!=null){
-                c.setDoOutput(true);c.setFixedLengthStreamingMode(doc.size);
-                try(InputStream in=new DataSourceInputStream(new ColdStorageStream(account,doc),new DataSpec(Uri.parse("memory://share/"+doc.id)));
-                    OutputStream out=c.getOutputStream()){
-                    byte[] buf=new byte[65536];int n;
-                    while((n=in.read(buf))!=-1){if(Thread.currentThread().isInterrupted() || UserConfig.getInstance(account).getClientUserId()!=owner)throw new InterruptedIOException();out.write(buf,0,n);}
-                }
-            }else if(body!=null){
+            if(body!=null){
                 c.setDoOutput(true);try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes("UTF-8"));}
             }
             if(c.getResponseCode()!=200)throw new IOException();
@@ -102,7 +95,7 @@ final class ColdStorageSharing {
         Spinner expiry=new Spinner(activity);
         expiry.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"1 hour","24 hours","7 days","Custom date and time","No expiry"}));b.addView(expiry);
         CheckBox download=new CheckBox(activity);download.setText("Allow download");b.addView(download);
-        dialog(title).setMessage("Copy this selection to "+host+"? Blank IDs allow any Telegram user with the link. Stream only by default.")
+        dialog(title).setMessage("Stream directly from Telegram via "+host+"? Only file references will be sent. Blank IDs allow any Telegram user with the link. Stream only by default.")
           .setView(b).setPositiveButton("Continue",(d,i)->{
             String code=pin.getText().toString(),raw=ids.getText().toString().trim();
             if(!code.matches("([0-9]{6,12})?")||!raw.matches("([0-9]{1,16}( *, *[0-9]{1,16})*)?")){toast("Check IDs and PIN");return;}
@@ -134,14 +127,15 @@ final class ColdStorageSharing {
     }
     private Runnable publish(List<StorageItem> files,JSONArray users,String pin,long until,boolean download)throws Exception{
         JSONArray list=new JSONArray();
-        for(StorageItem f:files)list.put(new JSONObject().put("name",f.name).put("mime",f.mime).put("size",f.size));
+        for(StorageItem f:files){
+            TLRPC.Document doc=resolve(f);
+            list.put(new JSONObject().put("name",f.name).put("mime",doc.mime_type).put("size",doc.size)
+                .put("message",f.remoteId).put("document",Long.toString(doc.id)));
+        }
         JSONObject config=new JSONObject().put("files",list).put("users",users).put("pin",pin).put("until",until).put("download",download);
-        String path="/"+new JSONObject(call("","POST",config,null)).getString("id");
-        try{
-            for(int i=0;i<files.size();i++)call(path+"/"+i,"PUT",null,resolve(files.get(i)));
-            String url=new JSONObject(call(path,"POST",null,null)).getString("url");
-            return ()->link(url);
-        }catch(Exception e){call(path,"DELETE",null,null);throw e;}
+        String url=new JSONObject(call("/direct","POST",config)).getString("url");
+        if(!url.matches("https://t[.]me/PrimeNetworkPHbot/coldstorage[?]startapp=[A-Za-z0-9_-]{32}"))throw new IOException();
+        return ()->link(url);
     }
     private void link(String url){
         dialog("Share link").setMessage(url).setPositiveButton("Copy",(d,i)->AndroidUtilities.addToClipboard(url))
@@ -149,7 +143,7 @@ final class ColdStorageSharing {
     }
     void manage(){
         connect(()->work(()->{
-            JSONArray rows=new JSONArray(call("","GET",null,null));String[] labels=new String[rows.length()];
+            JSONArray rows=new JSONArray(call("","GET",null));String[] labels=new String[rows.length()];
             for(int i=0;i<labels.length;i++){
                 JSONObject r=rows.getJSONObject(i);
                 labels[i]=(r.getBoolean("live")?"Active · ":"Inactive · ")+r.getInt("count")+" · "+r.getString("name");
@@ -159,7 +153,7 @@ final class ColdStorageSharing {
                 dialog("Shared links").setItems(labels,(d,i)->{
                     JSONObject row=rows.optJSONObject(i);String path="/"+row.optString("id");
                     AlertDialog.Builder menu=dialog(labels[i]).setPositiveButton("History",(v,j)->work(()->{
-                        JSONArray events=new JSONArray(call(path,"GET",null,null));StringBuilder log=new StringBuilder();
+                        JSONArray events=new JSONArray(call(path,"GET",null));StringBuilder log=new StringBuilder();
                         for(int k=0;k<events.length();k++){
                             JSONObject event=events.getJSONObject(k);
                             log.append(new Date(event.getLong("time"))).append(" · ").append(event.getString("uid")).append(" · ").append(event.getString("action")).append(" ").append(event.getString("file")).append("\n");
@@ -168,7 +162,7 @@ final class ColdStorageSharing {
                     }));
                     if(row.optBoolean("live"))menu.setNeutralButton("Link",(v,j)->link(row.optString("url")))
                         .setNegativeButton("Revoke",(v,j)->dialog("Revoke this link?").setPositiveButton("Revoke",(x,y)->work(()->{
-                            call(path,"DELETE",null,null);return ()->toast("Access revoked");
+                            call(path,"DELETE",null);return ()->toast("Access revoked");
                         })).show());
                     menu.show();
                 }).show();

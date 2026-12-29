@@ -1,18 +1,41 @@
-# OneGram sharing service
+# OneGram 13.2.67 · Direct Telegram Streaming
 
-Run one instance per owner with Node.js 24 and a persistent private volume. This is separate from the Shopfront. Use a dedicated Telegram bot with its Main Mini App configured in BotFather to the HTTPS root of this service. Do not point an existing storefront bot at this viewer.
+Run only on a Linux host you control. This gateway uses a personal Telegram session with account-wide permissions. Its code only serves selected Saved Messages documents, but possession of the session file gives broader account access. Protect the host, use an encrypted private volume and restrict the service to an unprivileged OS user. Never send a login code or session file to anyone. To disconnect, stop both processes and terminate the gateway session under Telegram Settings → Devices.
 
-Run `node sharing/test.mjs` for isolated synthetic integration checks. Start with `node --env-file=/etc/onegram-share.env sharing/server.mjs`. Keep this environment file outside Git and readable only to the service user.
+## Installation
 
-    BOT_NAME=your_bot_username_without_at
-    BOT_TOKEN=botfather_token
-    OWNER_ID=numeric_telegram_id
-    OWNER_KEY=independent_random_secret_from_openssl_rand_hex_32
-    DATA_DIR=/var/lib/onegram-share
-    PORT=8080
+Use Node.js 24 and Python 3.11+ as the same dedicated user. From the sharing directory:
 
-Use a dedicated public HTTPS host. Reverse proxy to 127.0.0.1:8080, preserve Content-Length, Range and cookies, disable request/response buffering and caching, and configure upload limits, timeouts, disk quotas and rate limits. Never serve DATA_DIR statically. Disable URL and credential logging. Use encrypted storage and restrict backups. The operator can read shared copies. The owner key gives full share management rights. Only enter it on the owner's device for the trusted server. Never enter a bot token in OneGram.
+    umask 077
+    python3 -m venv .venv
+    .venv/bin/pip install 'Telethon>=1.40,<2'
+    python3 -B test_gateway.py
+    node test.mjs
 
-In Cold Storage select items, then More options → Create Share Link. Supply the origin without a trailing slash and owner key, then recipient IDs, optional PIN, expiry and download permission. Keep the screen open until a link appears. Share the PIN separately. Reopen Shared Links from the actions menu to copy links, inspect the latest 100 events or revoke. Use a small test video and a second Telegram account to verify launch, playback, seeking, rejection, expiry and revocation before sharing real content.
+Set these variables in the private shell for the Telegram worker only. Obtain API credentials locally from my.telegram.org. OWNER_ID is the numeric Telegram user ID containing Cold Storage.
 
-Folder links are snapshots. New shares upload a separate copy. Incomplete drafts are swept after 24 hours. Expired or revoked copies are removed, with metadata and history retained until operator deletion. Events identify access requests, including byte ranges, not viewing duration. The viewer needs Telegram initData, cookie support and a compatible media codec. Reopen the link for a new session after six hours or a service restart. Stream only disables download controls and the download route, but cannot prevent capture or saving playback bytes.
+    export OWNER_ID=replace_me DATA_DIR=/var/lib/onegram-direct
+    export API_ID=replace_me API_HASH=replace_me
+    .venv/bin/python gateway.py --login
+    .venv/bin/python gateway.py
+
+Complete login only on your server console. Provision the directory with mode 0700 for this service user. In a second shell run the viewer with the same OWNER_ID and DATA_DIR, the numeric bot ID of @PrimeNetworkPHbot, and a unique random owner key generated with openssl rand -hex 32. No bot token is required.
+
+    export OWNER_ID=replace_me DATA_DIR=/var/lib/onegram-direct
+    export BOT_ID=replace_me OWNER_KEY=replace_me
+    node server.mjs
+
+Supervise both commands with your service manager. Never publish the Unix socket, session, database, or secrets. Proxy a dedicated HTTPS origin to 127.0.0.1:8080, with no disk buffering, caching or URL logging. Preserve Range and cookies. Example Caddy site:
+
+    share.example.com {
+        log { output discard }
+        reverse_proxy 127.0.0.1:8080 {
+            flush_interval -1
+        }
+    }
+
+Use /newapp in BotFather with @PrimeNetworkPHbot and short name coldstorage pointing to that HTTPS origin. Keep the existing Main Mini App and webhook unchanged. Under Cold Storage → Actions → Create Share Link, enter the trusted HTTPS origin and owner key, choose recipients and expiry. Blank IDs permit anyone with the link and any required PIN. Test with a small video and another account before sharing sensitive files.
+
+## Behavior
+
+Only metadata, access events and session state persist. The worker reads aligned 256 KiB blocks from Telegram into RAM. Streaming consumes gateway network bandwidth. No upload route exists. The source must remain in Telegram. Folder links are snapshots. Stream only cannot prevent screen recording or copying received bytes. Browser codec support varies. Use Shared Links to revoke or see the latest 100 access requests. Sessions expire after six hours. Reopen the Telegram link to renew. Old 13.2.66 links and server copies are not migrated or deleted. Retire any old deployment separately.
