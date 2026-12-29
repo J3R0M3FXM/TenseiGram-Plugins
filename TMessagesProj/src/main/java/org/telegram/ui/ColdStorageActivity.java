@@ -159,6 +159,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         ((View) surface.summary.getParent()).setOnClickListener(v -> storageDetails());
         surface.sync.setOnClickListener(v -> sync(0));
         surface.syncState(syncing, false);
+        surface.shared.setOnClickListener(v -> sharing().manage());
         surface.upload.setOnClickListener(v -> pickFiles());
         surface.newFolder.setOnClickListener(v -> createFolder());
         searchView = surface.search;
@@ -194,6 +195,9 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         selectionInfo.setContentDescription("Cancel Selection");
         button(selectionBar, "Select All", this::selectAllVisible);
         button(selectionBar, "Actions", () -> options(new ArrayList<>(selectedItems))).setTextColor(accent);
+        button(selectionBar,"Share",()->{
+            if(section!=5 && !selectedItems.isEmpty()) sharing().share(new ArrayList<>(selectedItems),items);
+        }).setTextColor(accent);
         surface.addView(selectionBar);
         fragmentView = surface;
         render();
@@ -1436,6 +1440,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private void exitSelection() {
+        if(sharing!=null)sharing.cancelAdd();
         selectionMode = false;
         selectedItems.clear();
         updateSelectionBar();
@@ -1590,7 +1595,9 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
     private ColdStorageSharing sharing;
     private ColdStorageSharing sharing() {
-        if (sharing == null) sharing = new ColdStorageSharing(getParentActivity(), currentAccount, owner, this::attached);
+        if (sharing == null) sharing = new ColdStorageSharing(getParentActivity(), currentAccount, owner, this::attached, surface,
+                () -> { navigate(0,""); selectionMode=true; render(); showNotice("Select media, then tap Share"); },
+                id -> { android.os.Bundle args=new android.os.Bundle(); args.putLong("chat_id",id); presentFragment(new ChatActivity(args)); });
         return sharing;
     }
 

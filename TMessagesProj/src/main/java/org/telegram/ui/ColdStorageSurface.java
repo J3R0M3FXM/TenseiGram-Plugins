@@ -38,7 +38,7 @@ final class ColdStorageSurface extends LinearLayout {
     final boolean dark;
     final EditText search;
     final TextView summary, amount, path, upload, transferSpeed;
-    final ImageView sync, sort, filter, viewMode, select, newFolder;
+    final ImageView shared, sync, sort, filter, viewMode, select, newFolder;
     final ImageView[] navIcons = new ImageView[6];
     final TextView[] tabs = new TextView[6];
     final LinearLayout list, nav, commands;
@@ -167,7 +167,15 @@ final class ColdStorageSurface extends LinearLayout {
         head.addView(tabs[3]);
         sync = tool(head,CYCLE,"Sync Now",headerIcon);
         addView(head);
-        addView(transferSpeed,new LayoutParams(-1,dp(26)));
+        LinearLayout strip = row();
+        strip.setBackgroundColor(header);
+        strip.addView(transferSpeed,fill());
+        shared = tool(strip,"M8 11l8-5M8 13l8 5M5 9a3 3 0 1 0 .1 0M18 2a3 3 0 1 0 .1 0M18 16a3 3 0 1 0 .1 0","Shared Collections",headerIcon);
+        TextView sharedLabel = text("Shared Collections",13,headerText,bold);
+        sharedLabel.setPadding(0,0,dp(14),0);
+        sharedLabel.setOnClickListener(v -> shared.performClick());
+        strip.addView(sharedLabel);
+        addView(strip);
         commands = row();
         commands.setBackgroundColor(paper);
         inset(commands,12,8);
