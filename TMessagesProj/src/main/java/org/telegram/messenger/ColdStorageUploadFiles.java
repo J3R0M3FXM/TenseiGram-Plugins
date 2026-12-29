@@ -26,7 +26,7 @@ public final class ColdStorageUploadFiles {
             String copied = MediaController.copyFileToCache(uri, extension);
             if (copied == null) return null;
             File source = new File(copied);
-            File directory = new File(ApplicationLoader.applicationContext.getFilesDir(), "cold-storage-upload-staging/" + java.util.UUID.randomUUID());
+            File directory = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), "cold-storage-upload-staging/" + java.util.UUID.randomUUID());
             if (!directory.isDirectory() && !directory.mkdirs()) { source.delete(); return null; }
             File target = new File(directory, source.getName());
             if (!source.renameTo(target)) { source.delete(); return null; }
@@ -55,7 +55,7 @@ public final class ColdStorageUploadFiles {
             // Recover our own staging files after a process restart, without
             // treating any ordinary source or downloaded media as disposable.
             try {
-                File root = new File(ApplicationLoader.applicationContext.getFilesDir(), "cold-storage-upload-staging").getCanonicalFile();
+                File root = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), "cold-storage-upload-staging").getCanonicalFile();
                 File parent = staged.getCanonicalFile().getParentFile();
                 if (parent == null || !parent.getName().matches("[0-9a-f-]{36}") || !root.equals(parent.getParentFile())) return;
             } catch (java.io.IOException unavailable) { return; }

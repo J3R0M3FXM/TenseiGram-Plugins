@@ -1247,9 +1247,13 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                     new FrameLayout.LayoutParams(AndroidUtilities.dp(26), AndroidUtilities.dp(26), Gravity.CENTER));
             bindPreview(item, view.tile);
             bindProgress(item, view.status, (LinearLayout) view.status.getParent());
-            view.download.setEnabled(!active.contains(item.id));
-            view.download.setAlpha(active.contains(item.id) ? 0.45f : 1f);
-            view.download.setOnClickListener(v -> access(item, "Download"));
+            String transfer = transferLocation(item);
+            if (transfer != null) {
+                boolean paused = getFileLoader().isStorageTransferPaused(transfer, item.remoteId == 0);
+                surface.transferControl(view, item.remoteId == 0, paused, () -> setTransferPaused(item, !paused));
+            } else {
+                view.download.setOnClickListener(v -> { if (item.remoteId == 0) sync(0); else access(item, "Download"); });
+            }
         }
         view.more.setOnClickListener(v -> {
             if (selectionMode) toggleSelection(item); else showItemMenu(item);
@@ -1354,6 +1358,19 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                 .setNegativeButton("Cancel", null).create());
     }
 
+    private void setTransferPaused(StorageItem item, boolean pause) {
+        String transfer = transferLocation(item);
+        if (transfer == null) { sync(0); return; }
+        if (!pause && item.remoteId > 0 && !active.contains(item.id)) {
+            pausedTransfers.remove(item.id);
+            chooseDestination(new ArrayList<>(java.util.Collections.singletonList(item)));
+            return;
+        }
+        if (pause) pausedTransfers.add(item.id); else pausedTransfers.remove(item.id);
+        getFileLoader().setStorageTransferPaused(transfer, item.remoteId == 0, pause);
+        render();
+    }
+
     private String transferLocation(StorageItem item) {
         if (active.contains(item.id)) return downloadNames.get(item.id);
         if (item.remoteId == 0) return uploadPaths.get(item.remotePath);
@@ -1383,7 +1400,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             }
             if (single && !first.folder) {
                 String transfer = transferLocation(first);
-                if (transfer != null) labels.add(getFileLoader().isStorageTransferPaused(transfer, first.remoteId == 0) ? "Resume Transfer" : "Pause Transfer");
+                if (transfer != null) labels.add((getFileLoader().isStorageTransferPaused(transfer, first.remoteId == 0) ? "Resume " : "Pause ") + (first.remoteId == 0 ? "Upload" : "Download"));
                 if (first.remoteId == 0) labels.add("Check Confirmation");
                 labels.add("Open");
                 labels.add("Share");
@@ -1402,20 +1419,10 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         menu(single ? first.name : selection.size() + " Selected", labels, action -> {
             switch (action) {
                 case "Check Confirmation": sync(0); return;
-                case "Pause Transfer":
-                case "Resume Transfer":
-                    boolean pause = action.equals("Pause Transfer");
-                    String transfer = transferLocation(first);
-                    if (transfer == null) { sync(0); return; }
-                    if (!pause && first.remoteId > 0 && !active.contains(first.id)) {
-                        pausedTransfers.remove(first.id);
-                        chooseDestination(selection);
-                        return;
-                    }
-                    if (pause) pausedTransfers.add(first.id); else pausedTransfers.remove(first.id);
-                    getFileLoader().setStorageTransferPaused(transfer, first.remoteId == 0, pause);
-                    render();
-                    return;
+                case "Pause Upload":
+                case "Pause Download": setTransferPaused(first,true); return;
+                case "Resume Upload":
+                case "Resume Download": setTransferPaused(first,false); return;
                 case "Move to Folder":
                 case "Make a Copy":
                     chooseFolder(selection, action.equals("Make a Copy"));

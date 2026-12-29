@@ -1712,6 +1712,8 @@ public class PushListenerController {
                                 }
                             });
                 } catch (Throwable e) {
+                    SharedConfig.pushStringStatus = "__FIREBASE_FAILED__";
+                    PushListenerController.sendRegistrationToServer(getPushType(), null);
                     FileLog.e(e);
                 }
             });

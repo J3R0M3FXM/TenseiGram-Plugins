@@ -402,6 +402,14 @@ final class ColdStorageSurface extends LinearLayout {
         parent.addView(r);
     }
 
+    void transferControl(Entry entry, boolean upload, boolean paused, Runnable action) {
+        entry.download.setEnabled(true);
+        entry.download.setAlpha(1f);
+        entry.download.setContentDescription((paused ? "Resume " : "Pause ") + (upload ? "Upload" : "Download"));
+        entry.download.setImageDrawable(glyph(paused ? "M8 5l11 7-11 7Z" : "M8 5v14M16 5v14",blue,21));
+        entry.download.setOnClickListener(v -> action.run());
+    }
+
     LinearLayout itemDetails(String size, String type, String[] labels, String[] values) {
         LinearLayout body = column();
         body.setGravity(Gravity.TOP);

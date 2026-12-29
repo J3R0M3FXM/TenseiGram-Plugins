@@ -13,6 +13,7 @@ class UploadStagingTests(unittest.TestCase):
             'org/telegram/messenger/DispatchQueue.java':'package org.telegram.messenger;public class DispatchQueue {public DispatchQueue(String name){}}',
             'org/telegram/messenger/ApplicationLoader.java':'''package org.telegram.messenger;
 import java.io.File;public class ApplicationLoader {static class Context {File root;File getFilesDir(){return root;}}static Context applicationContext=new Context();}''',
+            'org/telegram/messenger/FileLoader.java':'package org.telegram.messenger;public class FileLoader {static final int MEDIA_DIR_CACHE=4;static java.io.File getDirectory(int type){return ApplicationLoader.applicationContext.root;}}',
             'org/telegram/messenger/MediaController.java':'''package org.telegram.messenger;
 import java.io.*;import java.nio.file.*;import android.net.Uri;
 public class MediaController {static volatile int copies;static boolean fail;
