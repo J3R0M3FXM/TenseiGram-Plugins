@@ -8,7 +8,7 @@ import org.json.*;
 import org.telegram.messenger.*;
 import org.telegram.tgnet.TLRPC;
 import java.io.*;
-import java.net.*;
+import org.telegram.tgnet.TLObject;
 import java.util.*;
 import java.util.concurrent.*;
 
@@ -20,7 +20,7 @@ final class ColdStorageSharing {
     private final int account;
     private final long owner;
     private final java.util.function.BooleanSupplier attached;
-    private String host, secret;
+    private static final String BOT="PrimeNetworkPHbot";
     private boolean working;
     ColdStorageSharing(Activity activity,int account,long owner,java.util.function.BooleanSupplier attached) {
         this.activity=activity;this.account=account;this.owner=owner;this.attached=attached;
@@ -36,39 +36,13 @@ final class ColdStorageSharing {
         b.addView(e);return e;
     }
     private AlertDialog.Builder dialog(String title){return new AlertDialog.Builder(activity).setTitle(title).setNegativeButton("Close",null);}
-    private void connect(Runnable next){
-        if(working){toast("Sharing request in progress");return;}
-        if(secret!=null){next.run();return;}
-        LinearLayout b=box();
-        EditText url=field(b,"https://your-sharing-server",false),key=field(b,"Owner key",true);
-        dialog("Connect sharing server").setMessage("Use your own server for Telegram ID "+owner+". Credentials stay in memory for this screen.")
-            .setView(b).setPositiveButton("Connect",(d,i)->{
-                String h=url.getText().toString().trim();
-                if(!h.matches("https://[a-zA-Z0-9.-]+(:[0-9]+)?")||key.length()<32){toast("Check server address and key");return;}
-                host=h;secret=key.getText().toString();next.run();
-            }).show();
-    }
-    private String call(String path,String method,JSONObject body)throws Exception{
-        if (UserConfig.getInstance(account).getClientUserId()!=owner) throw new IOException();
-        HttpURLConnection c=(HttpURLConnection)new URL(host+"/owner"+path).openConnection();
-        try{
-            c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(60000);
-            c.setRequestMethod(method);c.setRequestProperty("Authorization","Bearer "+secret);
-            c.setRequestProperty("X-Owner",Long.toString(owner));
-            if(body!=null){
-                c.setDoOutput(true);try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes("UTF-8"));}
-            }
-            if(c.getResponseCode()!=200)throw new IOException();
-            try(BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"))){return reader.readLine();}
-        }finally{c.disconnect();}
-    }
     interface Task {Runnable run() throws Exception;}
     private void work(Task task){
         if(working)return;
         working=true;
         new Thread(()->{
             Runnable result;
-            try{result=task.run();}catch(Exception e){result=()->{secret=null;toast("Sharing failed. Check access, connection and expiry.");};}
+            try{result=task.run();}catch(Exception e){result=()->{toast("Could not finish. Check the private channel before retrying. No invite was confirmed.");};}
             Runnable done=result;
             AndroidUtilities.runOnUIThread(()->{working=false;if(attached.getAsBoolean())done.run();});
         },"ColdStorageSharing").start();
@@ -87,16 +61,20 @@ final class ColdStorageSharing {
         }
         if(files.isEmpty()){toast("No files to share");return;}
         String title=files.size()+" files · "+AndroidUtilities.formatFileSize(bytes);
-        connect(()->configure(files,title));
+        if(!working)configure(files,title);else toast("Collection in progress");
     }
     private void configure(ArrayList<StorageItem> files,String title){
         LinearLayout b=box();
+        EditText name=field(b,"Collection name",false);
         EditText ids=field(b,"Telegram IDs, comma separated",false),pin=field(b,"Optional PIN (6–12 digits)",true);
         Spinner expiry=new Spinner(activity);
         expiry.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"1 hour","24 hours","7 days","Custom date and time","No expiry"}));b.addView(expiry);
         CheckBox download=new CheckBox(activity);download.setText("Allow download");b.addView(download);
-        dialog(title).setMessage("Stream directly from Telegram via "+host+"? Only file references will be sent. Blank IDs allow any Telegram user with the link. Stream only by default.")
-          .setView(b).setPositiveButton("Continue",(d,i)->{
+        ScrollView form=new ScrollView(activity);form.addView(b);
+        dialog(title).setMessage("Creates a private channel, posts selected media and adds @"+BOT+" as invite and removal admin. Blank IDs allow anyone with the link and any required PIN. Configure the bot first.")
+          .setView(form).setPositiveButton("Create",(d,i)->{
+            String collection=name.getText().toString().trim();
+            if(collection.isEmpty()||collection.length()>100||ids.length()>1500){toast("Check collection name and recipient list");return;}
             String code=pin.getText().toString(),raw=ids.getText().toString().trim();
             if(!code.matches("([0-9]{6,12})?")||!raw.matches("([0-9]{1,16}( *, *[0-9]{1,16})*)?")){toast("Check IDs and PIN");return;}
             JSONArray users=new JSONArray();if(!raw.isEmpty())for(String id:raw.split(","))users.put(id.trim());
@@ -105,7 +83,7 @@ final class ColdStorageSharing {
             java.util.function.LongConsumer start=until->{
                 if(until!=0&&until<=System.currentTimeMillis()){toast("Choose a future time");return;}
                 toast("Creating link. Keep Cold Storage open.");
-                work(()->publish(files,users,code,until,allowDownload));
+                work(()->publish(collection,files,users,code,until,allowDownload));
             };
             if(pos!=3){start.accept(pos==4?0:System.currentTimeMillis()+new long[]{1,24,168}[pos]*3600000L);return;}
             Calendar cal=Calendar.getInstance();
@@ -125,48 +103,62 @@ final class ColdStorageSharing {
         }
         throw new IOException();
     }
-    private Runnable publish(List<StorageItem> files,JSONArray users,String pin,long until,boolean download)throws Exception{
-        JSONArray list=new JSONArray();
-        for(StorageItem f:files){
-            TLRPC.Document doc=resolve(f);
-            list.put(new JSONObject().put("name",f.name).put("mime",doc.mime_type).put("size",doc.size)
-                .put("message",f.remoteId).put("document",Long.toString(doc.id)));
-        }
-        JSONObject config=new JSONObject().put("files",list).put("users",users).put("pin",pin).put("until",until).put("download",download);
-        String url=new JSONObject(call("/direct","POST",config)).getString("url");
-        if(!url.matches("https://t[.]me/PrimeNetworkPHbot/coldstorage[?]startapp=[A-Za-z0-9_-]{32}"))throw new IOException();
-        return ()->link(url);
+    private TLObject request(TLObject req)throws Exception{
+        if(UserConfig.getInstance(account).getClientUserId()!=owner)throw new IOException();
+        ArrayBlockingQueue<Object> replies=new ArrayBlockingQueue<>(1);
+        org.telegram.tgnet.ConnectionsManager.getInstance(account).sendRequest(req,(r,e)->replies.offer(r==null?Boolean.FALSE:r));
+        Object result=replies.poll(45,TimeUnit.SECONDS);
+        if(!(result instanceof TLObject))throw new IOException();
+        if(result instanceof TLRPC.Updates)MessagesController.getInstance(account).processUpdates((TLRPC.Updates)result,false);
+        return (TLObject)result;
     }
-    private void link(String url){
-        dialog("Share link").setMessage(url).setPositiveButton("Copy",(d,i)->AndroidUtilities.addToClipboard(url))
-            .setNeutralButton("Share",(d,i)->activity.startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,url),"Share link"))).show();
+    private TLRPC.User bot()throws Exception{
+        TLRPC.TL_contacts_resolveUsername query=new TLRPC.TL_contacts_resolveUsername();
+        query.username=BOT;
+        TLRPC.TL_contacts_resolvedPeer resolved=(TLRPC.TL_contacts_resolvedPeer)request(query);
+        for(TLRPC.User u:resolved.users)if(u.bot&&u.id==resolved.peer.user_id&&BOT.equalsIgnoreCase(u.username))return u;
+        throw new IOException();
+    }
+    private void command(TLRPC.User bot,String text)throws Exception{
+        TLRPC.TL_messages_sendMessage req=new TLRPC.TL_messages_sendMessage();
+        req.peer=MessagesController.getInputPeer(bot);req.random_id=Utilities.random.nextLong();
+        req.message=text;req.no_webpage=true;request(req);
+    }
+    private Runnable publish(String title,List<StorageItem> files,JSONArray users,String pin,long until,boolean download)throws Exception{
+        TLRPC.User bot=bot();
+        MessagesController controller=MessagesController.getInstance(account);
+        TLRPC.TL_channels_createChannel create=new TLRPC.TL_channels_createChannel();
+        create.broadcast=true;create.title=title;create.about="Private collection";
+        TLRPC.Updates updates=(TLRPC.Updates)request(create);
+        TLRPC.Chat channel=updates.chats.get(0);
+        if(!channel.creator||!channel.broadcast||!android.text.TextUtils.isEmpty(channel.username))throw new IOException();
+        TLRPC.InputPeer peer=MessagesController.getInputPeer(channel);
+        if(!download){
+            TLRPC.TL_messages_toggleNoForwards protect=new TLRPC.TL_messages_toggleNoForwards();
+            protect.peer=peer;protect.enabled=true;request(protect);
+        }
+        for(StorageItem file:files){
+            TLRPC.TL_inputMediaDocument media=new TLRPC.TL_inputMediaDocument();
+            media.id=controller.getInputDocument(resolve(file));
+            TLRPC.TL_messages_sendMedia post=new TLRPC.TL_messages_sendMedia();
+            post.peer=peer;post.media=media;post.message="";post.noforwards=!download;
+            post.random_id=Utilities.random.nextLong();post.silent=true;request(post);
+        }
+        TLRPC.TL_channels_editAdmin admin=new TLRPC.TL_channels_editAdmin();
+        admin.channel=MessagesController.getInputChannel(channel);
+        admin.user_id=controller.getInputUser(bot);admin.rank="";
+        admin.admin_rights=new TLRPC.TL_chatAdminRights();
+        admin.admin_rights.invite_users=true;admin.admin_rights.ban_users=true;
+        request(admin);
+        if(until!=0&&until<=System.currentTimeMillis())throw new IOException();
+        command(bot,"/csnew -100"+channel.id+" "+until/1000+" "+(pin.isEmpty()?"-":pin)+" "+users);
+        return ()->dialog("Collection posted").setMessage("Check @"+BOT+" for the confirmed link. The entire channel is visible to approved members.").show();
     }
     void manage(){
-        connect(()->work(()->{
-            JSONArray rows=new JSONArray(call("","GET",null));String[] labels=new String[rows.length()];
-            for(int i=0;i<labels.length;i++){
-                JSONObject r=rows.getJSONObject(i);
-                labels[i]=(r.getBoolean("live")?"Active · ":"Inactive · ")+r.getInt("count")+" · "+r.getString("name");
-            }
-            return ()->{
-                if(labels.length==0){toast("No links yet");return;}
-                dialog("Shared links").setItems(labels,(d,i)->{
-                    JSONObject row=rows.optJSONObject(i);String path="/"+row.optString("id");
-                    AlertDialog.Builder menu=dialog(labels[i]).setPositiveButton("History",(v,j)->work(()->{
-                        JSONArray events=new JSONArray(call(path,"GET",null));StringBuilder log=new StringBuilder();
-                        for(int k=0;k<events.length();k++){
-                            JSONObject event=events.getJSONObject(k);
-                            log.append(new Date(event.getLong("time"))).append(" · ").append(event.getString("uid")).append(" · ").append(event.getString("action")).append(" ").append(event.getString("file")).append("\n");
-                        }
-                        return ()->dialog("Last 100 access events").setMessage(log.length()==0?"No access yet":log.toString()).show();
-                    }));
-                    if(row.optBoolean("live"))menu.setNeutralButton("Link",(v,j)->link(row.optString("url")))
-                        .setNegativeButton("Revoke",(v,j)->dialog("Revoke this link?").setPositiveButton("Revoke",(x,y)->work(()->{
-                            call(path,"DELETE",null);return ()->toast("Access revoked");
-                        })).show());
-                    menu.show();
-                }).show();
-            };
-        }));
+        dialog("Shared Collections").setMessage("Request active links, access history and revocation controls from @"+BOT+"?")
+            .setPositiveButton("Request list",(d,i)->work(()->{
+                command(bot(),"/cslist");
+                return ()->toast("Check @"+BOT+" for your collections");
+            })).show();
     }
 }
