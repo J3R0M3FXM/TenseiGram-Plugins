@@ -17,6 +17,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import java.io.*;
+import org.telegram.ui.ActionBar.Theme;
 
 @RunWith(AndroidJUnit4.class)
 public class ColdStorageLayoutTest {
@@ -37,6 +38,7 @@ public class ColdStorageLayoutTest {
             Context context = new android.view.ContextThemeWrapper(runner.getTargetContext(), android.R.style.Theme_Material_Light_NoActionBar);
             float scale = context.getResources().getDisplayMetrics().density;
             for (boolean night : new boolean[]{false,true}) {
+                Theme.night = night;
                 ColdStorageSurface surface = new ColdStorageSurface(context,night);
                 String path = "My Files / Creator Collection / A very long folder name / a-very-long-video-filename-for-the-details-dialog.mp4";
                 LinearLayout details = surface.itemDetails("45.5 MB","Video",new String[]{"Location","SHA-256"},
@@ -61,7 +63,11 @@ public class ColdStorageLayoutTest {
 
     private void render(Context context, int width, boolean night, boolean grid) {
         float scale = context.getResources().getDisplayMetrics().density;
+        Theme.night = night;
         ColdStorageSurface s = new ColdStorageSurface(context,night);
+        assertEquals(Theme.getColor(Theme.key_windowBackgroundWhite),s.paper);
+        assertEquals(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText),s.blue);
+        assertEquals(Theme.getColor(Theme.key_actionBarDefault),s.header);
         s.totals("908.2 MB",38,1);
         s.state(0,grid,"All Types","Name",0,false);
         s.syncState(false,false);

@@ -8,6 +8,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 import androidx.core.graphics.PathParser;
+import org.telegram.ui.ActionBar.Theme;
 
 
 /** Native presentation shared by the file browser and Android layout checks. */
@@ -32,6 +33,7 @@ final class ColdStorageSurface extends LinearLayout {
     static final String[] TABS = {"Files","Recent","Starred","Transfers","Offline","Trash"};
 
     final int paper, ink, muted, blue, line, base, selected, green;
+    final int header, headerText, headerIcon, buttonText, error;
     final Typeface regular, bold, heading;
     final boolean dark;
     final EditText search;
@@ -113,7 +115,7 @@ final class ColdStorageSurface extends LinearLayout {
         v.setContentDescription(name);
         v.setScaleType(ImageView.ScaleType.CENTER);
         v.setImageDrawable(glyph(icon,color,21));
-        v.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x246499ff),null,panel(0xffffffff,4)));
+        v.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(selected),null,panel(Color.TRANSPARENT,4)));
         parent.addView(v,dp(44),dp(46));
         return v;
     }
@@ -121,14 +123,19 @@ final class ColdStorageSurface extends LinearLayout {
     ColdStorageSurface(Context c, boolean night) {
         super(c);
         dark = night;
-        base = dark ? 0xff111b29 : 0xfff2f5f9;
-        paper = dark ? 0xff1b293a : Color.WHITE;
-        ink = dark ? 0xffeef5ff : 0xff142b43;
-        muted = dark ? 0xffb0c2d8 : 0xff52677e;
-        blue = dark ? 0xff86bdff : 0xff115abd;
-        selected = dark ? 0xff20416a : 0xffe0efff;
-        green = dark ? 0xff70d9c3 : 0xff087765;
-        line = dark ? 0xff304257 : 0xffdce4ee;
+        base = Theme.getColor(Theme.key_windowBackgroundGray);
+        paper = Theme.getColor(Theme.key_windowBackgroundWhite);
+        ink = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
+        muted = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText);
+        blue = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText);
+        selected = Theme.getColor(Theme.key_listSelector);
+        green = Theme.getColor(Theme.key_windowBackgroundWhiteGreenText);
+        line = Theme.getColor(Theme.key_divider);
+        header = Theme.getColor(Theme.key_actionBarDefault);
+        headerText = Theme.getColor(Theme.key_actionBarDefaultTitle);
+        headerIcon = Theme.getColor(Theme.key_actionBarDefaultIcon);
+        buttonText = Theme.getColor(Theme.key_featuredStickers_buttonText);
+        error = Theme.getColor(Theme.key_text_RedRegular);
         regular = Typeface.createFromAsset(c.getAssets(),"fonts/Lato-Regular.ttf");
         bold = Typeface.createFromAsset(c.getAssets(),"fonts/Lato-Bold.ttf");
         heading = Typeface.createFromAsset(c.getAssets(),"fonts/RobotoCondensed-Variable.ttf");
@@ -136,31 +143,31 @@ final class ColdStorageSurface extends LinearLayout {
         setBackgroundColor(base);
 
         LinearLayout head = row();
-        head.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{NAVY,0xff123f68}));
+        head.setBackgroundColor(header);
         head.setPadding(dp(14),dp(6),dp(4),dp(10));
         LinearLayout usage = column();
         usage.setMinimumHeight(dp(48));
-        amount = text("",21,Color.WHITE,heading);
-        summary = text("",12,0xffc7def4,regular);
+        amount = text("",21,headerText,heading);
+        summary = text("",12,headerText,regular);
         LinearLayout sizeRow = row();
-        transferSpeed = text("↑ 0 B/s\n↓ 0 B/s",10,0xff89d7ff,regular);
+        transferSpeed = text("↑ 0 B/s\n↓ 0 B/s",10,headerIcon,regular);
         transferSpeed.setSingleLine(false);
         transferSpeed.setPadding(dp(6),0,0,0);
         sizeRow.addView(amount,fill());
         sizeRow.addView(transferSpeed);
         usage.addView(sizeRow);
         usage.addView(summary);
-        TextView logo = text("",12,Color.WHITE,regular);
-        logo.setCompoundDrawables(glyph(CLOUD,0xff74ddda,28),null,null,null);
+        TextView logo = text("",12,headerIcon,regular);
+        logo.setCompoundDrawables(glyph(CLOUD,headerIcon,28),null,null,null);
         head.addView(logo,dp(38),dp(48));
         head.addView(usage,fill());
-        tabs[3] = text("Transfers",13,Color.WHITE,bold);
-        tabs[3].setCompoundDrawables(glyph(ARROWS,0xff89d7ff,18),null,null,null);
+        tabs[3] = text("Transfers",13,headerText,bold);
+        tabs[3].setCompoundDrawables(glyph(ARROWS,headerIcon,18),null,null,null);
         tabs[3].setCompoundDrawablePadding(dp(4));
         inset(tabs[3],5,0);
         tabs[3].setMinHeight(dp(46));
         head.addView(tabs[3]);
-        sync = tool(head,CYCLE,"Sync Now",Color.WHITE);
+        sync = tool(head,CYCLE,"Sync Now",headerIcon);
         addView(head);
         commands = row();
         commands.setBackgroundColor(paper);
@@ -178,10 +185,10 @@ final class ColdStorageSurface extends LinearLayout {
         inset(search,10,0);
         commands.addView(search,new LayoutParams(0,dp(44),1));
         newFolder = tool(commands,FOLDER+" M12 10v7M8.5 13.5h7","New Folder",blue);
-        upload = text("Upload",14,Color.WHITE,bold);
-        upload.setCompoundDrawables(glyph(UP,Color.WHITE,18),null,null,null);
+        upload = text("Upload",14,buttonText,bold);
+        upload.setCompoundDrawables(glyph(UP,buttonText,18),null,null,null);
         upload.setCompoundDrawablePadding(dp(6));
-        upload.setBackground(panel(0xff135ec5,6));
+        upload.setBackground(panel(Theme.getColor(Theme.key_windowBackgroundWhiteBlueButton),6));
         inset(upload,12,0);
         commands.addView(upload,-2,dp(44));
         addView(commands);
@@ -236,7 +243,7 @@ final class ColdStorageSurface extends LinearLayout {
             tabTarget(i).setBackgroundColor(i==section ? selected : paper);
         }
         tabs[3].setText(transfers>0 ? "Transfers ("+transfers+")" : "Transfers");
-        tabs[3].setTextColor(failure ? 0xffffb8af : Color.WHITE);
+        tabs[3].setTextColor(failure ? error : headerText);
         filter.setContentDescription("Filter by Type, "+type);
         filter.setBackgroundColor("All Types".equals(type) ? Color.TRANSPARENT : selected);
         sort.setContentDescription("Sort by "+order);
@@ -249,7 +256,7 @@ final class ColdStorageSurface extends LinearLayout {
     void syncState(boolean active, boolean retry) {
         sync.setContentDescription(active ? "Syncing" : retry ? "Retry Sync" : "Sync Now");
         sync.setEnabled(!active);
-        sync.setImageDrawable(glyph(CYCLE,retry ? 0xffffb8af : Color.WHITE,21));
+        sync.setImageDrawable(glyph(CYCLE,retry ? error : headerIcon,21));
         sync.clearAnimation();
         if (active) {
             android.view.animation.RotateAnimation spin = new android.view.animation.RotateAnimation(0,360,1,.5f,1,.5f);
@@ -290,7 +297,7 @@ final class ColdStorageSurface extends LinearLayout {
                     super.onMeasure(width,height);
                 }
             };
-            tile.setBackgroundColor(folder ? Color.TRANSPARENT : dark ? 0xff253950 : 0xffe5edf7);
+            tile.setBackgroundColor(folder ? Color.TRANSPARENT : base);
             if (grid) root.addView(tile,-1,-2);
             else {
                 root.setPadding(dp(10),dp(8),dp(2),dp(8));
@@ -351,11 +358,11 @@ final class ColdStorageSurface extends LinearLayout {
             final Path back = PathParser.createPathFromPathData("M1 6Q1 3 4 3H9L12 6H21Q23 6 23 9V18Q23 21 20 21H4Q1 21 1 18Z");
             @Override protected void onDraw(Canvas c) {
                 c.scale(getWidth()/24f,getHeight()/24f);
-                paint.setColor(0xff1c61c6);
+                paint.setColor(blue);
                 c.drawPath(back,paint);
-                paint.setColor(0xff8cc8ff);
+                paint.setColor(selected);
                 c.drawRoundRect(3,8,21,17,1,1,paint);
-                paint.setColor(0xff4896f5);
+                paint.setColor(blue);
                 c.drawRoundRect(1,10,23,21,2,2,paint);
             }
         };

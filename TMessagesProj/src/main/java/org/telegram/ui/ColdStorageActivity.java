@@ -103,12 +103,12 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
     @Override
     public boolean isLightStatusBar() {
-        return false;
+        return androidx.core.graphics.ColorUtils.calculateLuminance(Theme.getColor(Theme.key_actionBarDefault)) > .7;
     }
 
     @Override
     public View createView(Context context) {
-        dark = TenseiTheme.isDark(context);
+        dark = Theme.isCurrentThemeDark();
         surface = new ColdStorageSurface(context, dark);
         card = surface.paper;
         titleColor = surface.ink;
@@ -137,9 +137,9 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setTitle("Cold Storage");
-        actionBar.setBackgroundColor(ColdStorageSurface.NAVY);
-        actionBar.setItemsColor(Color.WHITE, false);
-        actionBar.setTitleColor(Color.WHITE);
+        actionBar.setBackgroundColor(Theme.getColor(Theme.key_actionBarDefault));
+        actionBar.setItemsColor(Theme.getColor(Theme.key_actionBarDefaultIcon), false);
+        actionBar.setTitleColor(Theme.getColor(Theme.key_actionBarDefaultTitle));
         if (actionBar.getTitleTextView() != null) actionBar.getTitleTextView().setTypeface(heading);
         actionBar.setItemsBackgroundColor(Theme.getColor(Theme.key_actionBarDefaultSelector), false);
 
@@ -382,6 +382,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     };
 
     private void progress(StorageItem item, long done, long total) {
+        if (pausedTransfers.contains(item.id)) return;
         if (total <= 0 || done < 0 || item.trashed != 0) return;
         TextView label = statusViews.get(item);
         if (label == null) return;
@@ -1265,9 +1266,9 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
     private int statusColor(StorageItem item) {
         if (item.trashed > 0) return subtitleColor;
-        if (item.status == STATUS_FAILED) return dark ? 0xffff8b8b : 0xffc62828;
-        if (item.remoteId == 0 || active.contains(item.id)) return dark ? 0xffffcc66 : 0xff9a6400;
-        return dark ? 0xff65d79b : 0xff16794f;
+        if (item.status == STATUS_FAILED) return Theme.getColor(Theme.key_text_RedRegular);
+        if (item.remoteId == 0 || active.contains(item.id)) return accent;
+        return Theme.getColor(Theme.key_windowBackgroundWhiteGreenText);
     }
 
     private String statusLabel(StorageItem item) {
