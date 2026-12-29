@@ -1,11 +1,11 @@
 # OneGram sharing service
 
-Run one instance per owner with Node.js 24 and a persistent private volume. This is separate from the Shopfront. Use a dedicated Telegram bot with its Main Mini App configured in BotFather to the HTTPS root of this service. Do not point an existing storefront bot at this viewer.
+Run one instance per owner with Node.js 24 and a persistent private volume. This is separate from the Shopfront. In BotFather use /newapp with @PrimeNetworkPHbot, HTTPS viewer root and short name coldstorage. Leave the Main Mini App and webhook unchanged. Use the numeric bot ID only. Telegram Ed25519 signatures authenticate initData without a bot token.
 
 Run `node sharing/test.mjs` for isolated synthetic integration checks. Start with `node --env-file=/etc/onegram-share.env sharing/server.mjs`. Keep this environment file outside Git and readable only to the service user.
 
-    BOT_NAME=your_bot_username_without_at
-    BOT_TOKEN=botfather_token
+    BOT_NAME=PrimeNetworkPHbot
+    BOT_ID=numeric_bot_id
     OWNER_ID=numeric_telegram_id
     OWNER_KEY=independent_random_secret_from_openssl_rand_hex_32
     DATA_DIR=/var/lib/onegram-share

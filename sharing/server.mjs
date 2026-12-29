@@ -1,12 +1,12 @@
 import {createServer} from 'node:http'
 import {DatabaseSync} from 'node:sqlite'
-import {randomBytes,createHmac,timingSafeEqual} from 'node:crypto'
+import {randomBytes,createHmac,timingSafeEqual,verify,createPublicKey} from 'node:crypto'
 import {createReadStream,createWriteStream,mkdirSync,readFileSync,rmSync,statSync} from 'node:fs'
 import {pipeline} from 'node:stream/promises'
 import {Transform} from 'node:stream'
 import {join} from 'node:path'
-const {BOT_TOKEN,BOT_NAME,OWNER_KEY,OWNER_ID,DATA_DIR='private',PORT=8080}=process.env
-if(!BOT_TOKEN||!/^\w{5,32}$/.test(BOT_NAME||'')||!/^\d+$/.test(OWNER_ID||'')||!(OWNER_KEY?.length>=32))throw Error('Configure bot and owner credentials')
+const {BOT_ID,BOT_NAME="PrimeNetworkPHbot",OWNER_KEY,OWNER_ID,DATA_DIR='private',PORT=8080}=process.env
+if(!/^\d+$/.test(BOT_ID||"")||!/^\w{5,32}$/.test(BOT_NAME||'')||!/^\d+$/.test(OWNER_ID||'')||!(OWNER_KEY?.length>=32))throw Error('Configure bot and owner credentials')
 mkdirSync(DATA_DIR,{recursive:true,mode:0o700})
 const db=new DatabaseSync(join(DATA_DIR,'shares.db'))
 db.exec('CREATE TABLE IF NOT EXISTS shares(id TEXT PRIMARY KEY,data TEXT); CREATE TABLE IF NOT EXISTS events(id TEXT,uid TEXT,time INTEGER,action TEXT,file TEXT); CREATE TABLE IF NOT EXISTS attempts(id TEXT,uid TEXT,time INTEGER)')
@@ -34,11 +34,13 @@ function sweep(){
  db.prepare('DELETE FROM attempts WHERE time<?').run(Date.now()-900000)
 }
 sweep();setInterval(sweep,10000).unref()
+const telegramKey=createPublicKey({format:'der',type:'spki',key:Buffer.from('302a300506032b6570032100'+'e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d','hex')})
 function telegram(raw,id){
- const p=new URLSearchParams(raw),hash=p.get('hash')||''
- p.delete('hash');p.sort()
- const data=[...p].map(([k,v])=>k+'='+v).join('\n')
- check(same(mac(mac('WebAppData',BOT_TOKEN),data),Buffer.from(hash,'hex')))
+ const p=new URLSearchParams(raw),signature=p.get('signature')||''
+ check(new Set(p.keys()).size===p.size)
+ p.delete('hash');p.delete('signature');p.sort()
+ const data=BOT_ID+':WebAppData\n'+[...p].map(([k,v])=>k+'='+v).join('\n')
+ check(verify(null,Buffer.from(data),telegramKey,Buffer.from(signature,'base64url')))
  check(p.get('start_param')===id&&Math.abs(Date.now()/1000-Number(p.get('auth_date')))<300)
  const uid=String(JSON.parse(p.get('user'))?.id)
  check(/^\d+$/.test(uid));return uid
@@ -69,7 +71,7 @@ createServer(async(req,res)=>{
     check(Array.isArray(files)&&files.length&&files.length<=10000&&files.every(f=>typeof f.name==='string'&&f.name.length<=1024&&Number.isSafeInteger(f.size)&&f.size>0),400)
     check(Array.isArray(users)&&users.every(x=>/^\d{1,16}$/.test(x))&&(!pin||/^\d{6,12}$/.test(pin))&&Number.isSafeInteger(until)&&(!until||until>Date.now()),400)
     const token=key()
-    save({id:token,files,users,until,created:Date.now(),download:download===true,pin:pin?mac(OWNER_KEY,token+':'+pin).toString('hex'):null,url:'https://t.me/'+BOT_NAME+'?startapp='+token})
+    save({id:token,files,users,until,created:Date.now(),download:download===true,pin:pin?mac(OWNER_KEY,token+':'+pin).toString('hex'):null,url:'https://t.me/'+BOT_NAME+'/coldstorage?startapp='+token})
     return send({id:token})
    }
    const s=get(id);check(s)
