@@ -424,7 +424,21 @@ final class ColdStorageSurface extends LinearLayout {
                 buttons=row(); buttons.setOrientation(HORIZONTAL); buttons.setBaselineAligned(false);
                 body.addView(buttons,new LayoutParams(-1,dp(52)));
             }
-            TextView button=text(action,14,blue,bold);button.setGravity(Gravity.CENTER);
+            TextView button=new TextView(getContext()) {
+                @Override protected void onDraw(Canvas canvas) {
+                    // Weighted dialog rows can be measured at zero width before
+                    // their final pass. Paint the single-line label at the final
+                    // bounds rather than retaining that intermediate text layout.
+                    android.text.TextPaint paint=getPaint();
+                    paint.setColor(getCurrentTextColor());
+                    paint.setTypeface(getTypeface());
+                    String label=TextUtils.ellipsize(getText(),paint,Math.max(0,getWidth()-dp(16)),TextUtils.TruncateAt.END).toString();
+                    canvas.drawText(label,(getWidth()-paint.measureText(label))/2f,
+                            (getHeight()-paint.ascent()-paint.descent())/2f,paint);
+                }
+            };
+            button.setText(action); button.setTextSize(14); button.setTextColor(blue); button.setTypeface(bold);
+            button.setContentDescription(action); button.setGravity(Gravity.CENTER);
             button.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(selected),panel(base,8),null));
             LayoutParams size=new LayoutParams(0,dp(46),1f);size.setMargins(dp(3),dp(3),dp(3),dp(3));
             buttons.addView(button,size);button.setOnClickListener(v->choose.accept(action));count++;
