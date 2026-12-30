@@ -170,7 +170,7 @@ final class ColdStorageSurface extends LinearLayout {
         commands.setBackgroundColor(paper);
         inset(commands,12,8);
         search = new EditText(c);
-        search.setHint("Search files");
+        search.setHint("Search Files");
         search.setSingleLine(true);
         search.setTextSize(14);
         search.setTypeface(regular);
@@ -308,7 +308,7 @@ final class ColdStorageSurface extends LinearLayout {
             }
             detail = text(meta,grid ? 11 : 12,muted,regular);
             status = text(state,12,tint,bold);
-            if (grid && state.equals("Awaiting confirmation")) {
+            if (grid && state.equals("Awaiting Confirmation")) {
                 status.setText("Pending");
                 status.setContentDescription(state);
             }
@@ -411,7 +411,7 @@ final class ColdStorageSurface extends LinearLayout {
     LinearLayout actionPanel(java.util.List<String> options, java.util.function.Consumer<String> choose) {
         LinearLayout body=column(); inset(body,16,8); body.setBackgroundColor(paper);
         body.setGravity(Gravity.TOP);
-        java.util.ArrayList<String> more=new java.util.ArrayList<>();more.add("More options…");
+        java.util.ArrayList<String> more=new java.util.ArrayList<>();more.add("More Options…");
         LinearLayout buttons=null;int count=0;
         for(String action:options) {
             boolean main=action.startsWith("Pause ")||action.startsWith("Resume ")||action.startsWith("Cancel ")
@@ -538,12 +538,12 @@ final class ColdStorageSurface extends LinearLayout {
     LinearLayout audit(int matched,int missing,int unknown,String size,String checked) {
         int total=matched+missing+unknown;
         LinearLayout body=overview(count(total,"file"),"In Trash  ·  "+size,
-                new String[]{"Exact matches","No match found","Unverified"},
+                new String[]{"Exact Matches","No Match Found","Unverified"},
                 new long[]{matched,missing,unknown},
                 new String[]{""+matched,""+missing,""+unknown},
                 new int[]{0xff13a997,0xff3584ef,0xffe79533},true);
-        metric(body,"Match rate",total==0?"—":String.format(java.util.Locale.getDefault(),"%.1f%%",100d*matched/total),0);
-        metric(body,"Last check",checked,0);
+        metric(body,"Match Rate",total==0?"—":String.format(java.util.Locale.getDefault(),"%.1f%%",100d*matched/total),0);
+        metric(body,"Last Check",checked,0);
         rule(body);
         TextView note=text("Includes files inside folders. Matches use saved SHA-256 and byte size of synced files. Nothing was removed.",12,muted,regular);
         note.setSingleLine(false);
@@ -556,11 +556,11 @@ final class ColdStorageSurface extends LinearLayout {
                            String offline, String last, int synced, int pending, int failed) {
         LinearLayout body=overview(total,counts,labels,sizes,values,
                 new int[]{0xff3584ef,0xff13a997,0xff9763da,0xffe79533,0xff8295ac},false);
-        metric(body,"Available offline",offline,0);
+        metric(body,"Available Offline",offline,0);
         metric(body,"Synced",String.valueOf(synced),0);
         metric(body,"Pending",String.valueOf(pending),0);
         if (failed>0) metric(body,"Failed",String.valueOf(failed),0);
-        metric(body,"Last check",last,0);
+        metric(body,"Last Check",last,0);
         rule(body);
         TextView note = text("Folder changes, stars and Trash stay on this device. Copies share the original cloud file.",12,muted,regular);
         note.setSingleLine(false);

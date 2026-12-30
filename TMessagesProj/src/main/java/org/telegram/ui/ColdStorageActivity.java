@@ -810,7 +810,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                     item.sha256 = hash;
                     saveItems();
                     render();
-                    if (next.isEmpty() || next.equals("Keep Offline")) showNotice("Available offline");
+                    if (next.isEmpty() || next.equals("Keep Offline")) showNotice("Available Offline");
                     else if (item.trashed == 0 && (!isPaused() || next.equals("Download"))) deliver(item, next);
                     else finishDownload(item);
                 });
@@ -1062,13 +1062,13 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                 return;
             }
             android.widget.CheckBox repeat = new android.widget.CheckBox(getParentActivity());
-            repeat.setText("Apply to exact duplicates in this batch");
+            repeat.setText("Apply to Exact Duplicates in This Batch");
             repeat.setTextColor(titleColor);
             ColdStorageDialog duplicate = new ColdStorageDialog(surface)
-                    .setTitle("Exact duplicate")
+                    .setTitle("Exact Duplicate")
                     .setMessage(incoming.name + " matches " + existing.fullPath() + " (same size and SHA-256).")
                     .setView(repeat);
-            duplicate.setItems(new CharSequence[]{"Skip", "Keep both"}, (d, i) -> {
+            duplicate.setItems(new CharSequence[]{"Skip", "Keep Both"}, (d, i) -> {
                 ColdStorageBatch.Action choice = i == 0 ? ColdStorageBatch.Action.SKIP : ColdStorageBatch.Action.RENAME;
                 if (repeat.isChecked()) choices.duplicateChoice = choice;
                 applyConflict(choice, incoming, existing, target, path, decision);
@@ -1086,7 +1086,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             return;
         }
         android.widget.CheckBox all = new android.widget.CheckBox(getParentActivity());
-        all.setText("Apply to all files");
+        all.setText("Apply to All Files");
         all.setTextSize(16);
         all.setTextColor(titleColor);
         all.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));
@@ -1401,18 +1401,18 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
     private String statusLabel(StorageItem item) {
         if (item.trashed > 0) return trashAudit != null && trashAudit.matches.containsKey(item.id)
-                ? "Exact match" : trashAudit == null ? "In Trash"
-                : trashAudit.unverified.contains(item.id) ? "Unverified" : "No match found";
+                ? "Exact Match" : trashAudit == null ? "In Trash"
+                : trashAudit.unverified.contains(item.id) ? "Unverified" : "No Match Found";
         TextView view = statusViews.get(item);
         if (view != null && bars.get(item).getVisibility() == View.VISIBLE) return view.getText().toString();
         if (isTransferPaused(item)) return "Paused";
         if (active.contains(item.id)) return "Transferring…";
-        if (downloadControls.containsKey(item.id)) return "Download queued";
-        if (item.status == STATUS_UPLOADING) return "Preparing upload…";
+        if (downloadControls.containsKey(item.id)) return "Download Queued";
+        if (item.status == STATUS_UPLOADING) return "Preparing Upload…";
         if (item.status == STATUS_FAILED) {
-            return item.error.equals("Cancelled by user") ? "Upload cancelled" : item.error.startsWith("Shorten") ? "Shorten the file or folder name" : "Upload failed · Retry from menu";
+            return item.error.equals("Cancelled by user") ? "Upload Cancelled" : item.error.startsWith("Shorten") ? "Shorten the file or folder name" : "Upload Failed · Retry from Menu";
         }
-        return (item.remoteId > 0 ? "Synced" : "Awaiting confirmation")
+        return (item.remoteId > 0 ? "Synced" : "Awaiting Confirmation")
                 + (offline(item).isFile() ? "  ·  Offline" : "");
     }
 
@@ -1743,10 +1743,10 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         ArrayList<String> labels = new ArrayList<>(), values = new ArrayList<>();
         labels.add("Location"); values.add("My Files / " + item.fullPath());
         labels.add("Added"); values.add(android.text.format.DateFormat.format("MMM d, yyyy · h:mm a", item.created).toString());
-        labels.add("Available offline"); values.add(localBytes == 0 ? "0 B" : formatSize(localBytes));
+        labels.add("Available Offline"); values.add(localBytes == 0 ? "0 B" : formatSize(localBytes));
         if (!item.folder) {
             labels.add("Status"); values.add(statusLabel(item));
-            labels.add("SHA-256"); values.add(item.sha256.isEmpty() ? "Pending verification" : item.sha256);
+            labels.add("SHA-256"); values.add(item.sha256.isEmpty() ? "Pending Verification" : item.sha256);
         }
         if (item.trashed > 0) {
             if (trashAudit != null && trashAudit.matches.containsKey(item.id)) {
@@ -1989,7 +1989,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private String formatSize(long bytes) {
-        if (bytes <= 0) return "size unknown";
+        if (bytes <= 0) return "Size Unknown";
         if (bytes < 1024) return bytes + " B";
         if (bytes < 1024 * 1024) return new DecimalFormat("0.0").format(bytes / 1024.0) + " KB";
         if (bytes < 1024L * 1024L * 1024L) return new DecimalFormat("0.0").format(bytes / (1024.0 * 1024.0)) + " MB";
