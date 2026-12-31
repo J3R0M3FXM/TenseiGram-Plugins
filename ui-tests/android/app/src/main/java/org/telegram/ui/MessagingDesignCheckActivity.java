@@ -14,6 +14,8 @@ import org.telegram.ui.Components.composer.*;
 /** Offline fixtures for the actual production surfaces. No account login or network posting. */
 public class MessagingDesignCheckActivity extends Activity {
   public ComposerSurface composer;
+  public ComposerReport report;
+  public int selectedPost = -1;
   public ComposerTextTools textTools;
   public PublicationHistorySurface history;
   public ComposerScheduleView schedulePicker;
@@ -55,6 +57,25 @@ public class MessagingDesignCheckActivity extends Activity {
     setContentView(root);
     String mode = getIntent().getStringExtra("screen");
     boolean chat = "contacts".equals(mode);
+    if ("drafts".equals(mode)) {
+      TextView title = text(this, "Saved Composer Drafts", 19, true);
+      title.setTextColor(p.text);
+      title.setPadding(dp(this,20),dp(this,18),dp(this,20),dp(this,12));
+      root.addView(title);
+      ScrollView scroll = new ScrollView(this);
+      root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+      report = new ComposerReport(this, p.surface, p.text, p.muted, p.blue, p.line, 0xffe66060,
+          dark ? 0xff69d6a5 : 0xff19845c);
+      report.overview(3, 1);
+      report.setItems(new String[]{
+        "Video post · 24 MB\nDec 31, 2026 · 8:28 PM\nDraft · 12 recipients",
+        "Year-end offers are live!\nDec 31, 2026 · 6:42 PM\nSubmitted · 8 recipients · Story",
+        "Photo post · 584 KB\nDec 30, 2026 · 4:28 PM\nDraft · 3 recipients",
+        "Happy New Year from PRIME\nDec 29, 2026 · 9:15 AM\nDraft · 2 recipients"
+      }, index -> selectedPost = index);
+      scroll.addView(report);
+      return;
+    }
     if ("schedule".equals(mode)) {
       java.util.TimeZone zone = java.util.TimeZone.getTimeZone("Asia/Manila");
       java.util.Calendar initial = java.util.Calendar.getInstance(zone);

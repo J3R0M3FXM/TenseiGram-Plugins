@@ -208,6 +208,26 @@ public class MessagingDesignTest {
   }
 
   @Test
+  public void mixedDraftRowsPreserveSelectionAndFit() {
+    for (boolean dark : new boolean[]{false, true}) {
+      try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("drafts", dark, 1f)) {
+        scenario.onActivity(a -> {
+          assertTrue(hasText(a.report, "Submitted · 8 recipients · Story"));
+          screenshot(a, dark ? "drafts-dark" : "drafts-light");
+          int seen = 0;
+          for (int i = 0; i < a.report.getChildCount(); i++) {
+            View row = a.report.getChildAt(i);
+            if (!row.isClickable()) continue;
+            assertTrue(row.performClick());
+            assertEquals(seen++, a.selectedPost);
+          }
+          assertEquals(4, seen);
+        });
+      }
+    }
+  }
+
+  @Test
   public void publicationCardsAreReadableInBothThemesAndLargeText() {
     for (boolean dark : new boolean[] {false, true})
       try (ActivityScenario<MessagingDesignCheckActivity> scenario = open("history", dark, 1.4f)) {
@@ -217,6 +237,7 @@ public class MessagingDesignTest {
               assertTrue(hasText(a.history, "Scheduled For"));
               assertTrue(hasText(a.history, "4 min 0 sec late"));
               assertTrue(hasText(a.history, "23:34:00"));
+              assertEquals(a.history.filterButtons.get(0).getTop(), a.history.filterButtons.get(2).getTop());
               screenshot(a, dark ? "history-dark" : "history-light");
               a.history.filterButtons.get(2).performClick();
               assertTrue(hasText(a.history, "Needs Review"));

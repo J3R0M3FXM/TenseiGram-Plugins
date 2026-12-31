@@ -45,6 +45,7 @@ public final class PublicationHistorySurface extends LinearLayout {
     zoneLabel.setPadding(dp(c, 4), 0, dp(c, 4), dp(c, 12));
     addView(zoneLabel, new LayoutParams(-1, -2));
     filters = new LinearLayout(c);
+    filters.setBaselineAligned(false);
     addView(filters, new LayoutParams(-1, -2));
     String[] names = {"All", "Published", "Needs Review"};
     for (int i = 0; i < names.length; i++) {
@@ -185,6 +186,7 @@ public final class PublicationHistorySurface extends LinearLayout {
             : review(item) ? (dark ? 0xffffbd72 : 0xffb96516) : colors.blue;
     LinearLayout heading = new LinearLayout(c);
     heading.setGravity(Gravity.CENTER_VERTICAL);
+    heading.setBaselineAligned(false);
     heading.setPadding(0, 0, 0, dp(c, 6));
     android.view.View marker = new android.view.View(c);
     marker.setBackground(shape(c, tone, 0, 2));
@@ -249,6 +251,7 @@ public final class PublicationHistorySurface extends LinearLayout {
     Context c = getContext();
     LinearLayout metric = new LinearLayout(c);
     metric.setGravity(Gravity.CENTER_VERTICAL);
+    metric.setBaselineAligned(false);
     metric.setMinimumHeight(dp(c, 34));
     TextView label = reportText(c, title, 14, colors.muted, false);
     TextView data = reportText(c, value, 14, colors.text, true);
