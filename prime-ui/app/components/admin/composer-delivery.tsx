@@ -16,8 +16,11 @@ export default function ComposerDelivery({ post, done }: {
   const lock = useRef(false);
   const [progress, setProgress] = useState("");
   const [results, setResults] = useState<Record<string, string>>({});
+  const [retryAccess, setRetryAccess] = useState(false);
+  const blocked = (value?: string) => !!value && /^(Bot cannot reach|Check bot membership)/.test(value);
   const [error, setError] = useState("");
   const file = useRef<File | null>(null);
+  const video = useRef<Awaited<ReturnType<typeof uploadLibraryAsset>> | null>(null);
   const uploadedPhoto = useRef<string>("");
   const mediaPath = "/__composer/" + post.nonce;
   const complete = post.targets.every(peer => results[peer.id] === "Sent");
@@ -31,40 +34,58 @@ export default function ComposerDelivery({ post, done }: {
       if (!session.authenticated || !session.isAdmin || String(session.tgUserId) !== post.owner)
         throw Error("Open PRIME Admin with the same Telegram account as Composer.");
       let media = "";
-      if (post.mediaType !== "none") {
-        setProgress("Preparing attachment…");
-        if (!file.current) {
-          const response = await fetch(mediaPath, { cache: "no-store", redirect: "error" });
-          const blob = await response.blob();
-          if (!response.ok || !blob.size || !/^(image|video)\//.test(blob.type))
-            throw Error("Cannot read this attachment. Reopen the Composer draft.");
-          file.current = new File([blob], post.mediaType === "photo" ? "post.jpg" : "post.mp4", {type:blob.type});
-        }
-        if (post.mediaType === "photo") {
-          uploadedPhoto.current ||= await uploadStaffImage(file.current, "media-gallery");
-          media = uploadedPhoto.current;
-        } else {
-          media = await assetAccessUrl(await uploadLibraryAsset(file.current, percent => setProgress("Uploading " + percent + "%")));
-        }
-      }
       for (const [index, peer] of post.targets.entries()) {
         setProgress("Checking " + (index + 1) + " of " + post.targets.length);
         const operationKey = "composer_" + post.id + "_" + peer.id;
         const mark = (value: string) => setResults(old => ({ ...old, [peer.id]: value }));
+        if (results[peer.id] === "Sent") continue;
+        if (!retryAccess && blocked(results[peer.id])) continue;
+        let stage = "status";
         try {
           // Use the same durable key across retries, WebView reloads and app restarts.
           const previous = await callServerless<{status:string}>("sendSecretaryBroadcast", {action:"status", operationKey});
           if (previous.status === "sent") { mark("Sent"); continue; }
           if (previous.status !== "not_found") { mark("Unconfirmed · check Telegram"); continue; }
+          stage = "attachment";
+          if (!media && post.mediaType !== "none") {
+            setProgress("Preparing attachment…");
+            if (!file.current) {
+              const response = await fetch(mediaPath, { cache: "no-store", redirect: "error" });
+              const blob = await response.blob();
+              if (!response.ok || !blob.size || !/^(image|video)\//.test(blob.type))
+                throw Error("Cannot read this attachment. Reopen the Composer draft.");
+              file.current = new File([blob], post.mediaType === "photo" ? "post.jpg" : "post.mp4", {type:blob.type});
+            }
+            if (post.mediaType === "photo") {
+              uploadedPhoto.current ||= await uploadStaffImage(file.current, "media-gallery");
+              media = uploadedPhoto.current;
+            } else {
+              video.current ||= await uploadLibraryAsset(file.current, percent => setProgress("Uploading " + percent + "%"));
+              media = await assetAccessUrl(video.current);
+            }
+          }
+          stage = "send";
+          setProgress("Sending " + (index + 1) + " of " + post.targets.length);
           const result = await callServerless<{status:string}>("sendSecretaryBroadcast", {
             action:"composer", operationKey, target:peer.id, message:post.message,
             buttons:post.buttons, mediaType:post.mediaType, media,
           }, 60000);
           mark(result.status === "sent" ? "Sent" : "Unconfirmed · check Telegram");
-        } catch (e: any) { mark(e?.message || "Check Telegram before retrying."); }
+        } catch (e: any) {
+          if (stage === "attachment") throw e;
+          if (stage === "status") { mark("Status unavailable · no send attempted"); continue; }
+          if (/chat not found|bot was blocked|bot can't initiate/i.test(e?.message || "")) {
+            mark(peer.id.startsWith("-") ? "Check bot membership and posting rights" : "Bot cannot reach this chat · verify ID and bot access");
+            continue;
+          }
+          // A lost response can follow a successful send. Only read the receipt here.
+          const receipt = await callServerless<{status:string}>("sendSecretaryBroadcast", {action:"status", operationKey}).catch(() => null);
+          if (receipt?.status === "sent") mark("Sent");
+          else mark(receipt?.status === "not_found" ? (e?.message || "Send failed") + " · no receipt" : "Unconfirmed · check Telegram");
+        }
       }
     } catch (e: any) { setError(e?.message || "Could not prepare this post."); }
-    finally { lock.current = false; setProgress(""); }
+    finally { setRetryAccess(false); lock.current = false; setProgress(""); }
   }
 
   return <div className="space-y-3">
@@ -83,6 +104,7 @@ export default function ComposerDelivery({ post, done }: {
     </li>)}</ul>
     {Object.values(results).includes("Sent") && !complete &&
       <p>Sent destinations will be skipped on retry, even if this draft changes. Create a new draft for a new post.</p>}
+    {Object.values(results).some(blocked) && <label className="block"><input type="checkbox" disabled={!!progress} checked={retryAccess} onChange={event => setRetryAccess(event.target.checked)} /> Include inaccessible chats after fixing bot access</label>}
     {error && <p role="alert">{error}</p>}
     {progress && <p role="status">{progress}</p>}
     {complete ? <button className="control-mini w-full" onClick={() => done(true)}>Finish and continue in Composer</button>
