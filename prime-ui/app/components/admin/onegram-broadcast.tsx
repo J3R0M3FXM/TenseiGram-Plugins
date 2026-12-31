@@ -42,7 +42,9 @@ export default function OneGramBroadcast() {
     setPost(null);
   };
   return <dialog ref={dialog} aria-label="Post with inline buttons" onCancel={e => { if ("targets" in post) e.preventDefault(); }} onClose={() => setPost(null)}
-    className="mx-auto my-auto w-full max-w-[430px] max-h-[90dvh] overflow-y-auto bg-white text-slate-900 backdrop:bg-slate-950/80">
+    className={`mx-auto w-full max-w-[430px] overflow-y-auto overscroll-contain bg-white text-slate-900 backdrop:bg-slate-950/80 ${
+      "targets" in post ? "inset-0 my-0 h-full max-h-full p-0 border-0" : "my-auto max-h-[90dvh]"
+    }`}>
     <div className="secretary-configurator p-3">
       {"targets" in post ? <ComposerDelivery post={post} key={post.nonce} done={finish}/> : <>
       <button type="button" className="control-mini w-full" onClick={() => dialog.current?.close()}>Close broadcast</button>

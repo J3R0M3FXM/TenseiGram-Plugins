@@ -93,12 +93,14 @@ export default function ComposerDelivery({ post, done }: {
     <p>PRIME bot sends to each destination below. People must have started the bot. Groups and channels must allow the bot to post.</p>
     {post.mediaType === "photo" && <><img className="w-full max-h-48 object-contain" src={mediaPath} alt="Attached photo"/><p>Sending uploads this photo to the public PRIME media library.</p></>}
     {post.mediaType === "video" && <p>Sending uploads the attached video to PRIME storage for delivery.</p>}
-    <p className="whitespace-pre-wrap break-words">{post.message}</p>
-    {Array.from(new Set(post.buttons.map(button => button.row))).map(row =>
-      <div key={row} className="flex gap-2">{post.buttons.filter(button => button.row === row).map((button,j) =>
-        <div className="flex-1 min-w-0 text-center p-2 bg-slate-100 rounded-lg break-words" key={j}>
-          <strong>{button.text}</strong><div className="font-mono text-xs break-all">{button.url}</div>
-        </div>)}</div>)}
+    {post.message.trim() && <p className="whitespace-pre-wrap break-words">{post.message}</p>}
+    <div className="space-y-1">
+      {Array.from(new Set(post.buttons.map(button => button.row))).map(row =>
+        <div key={row} className="flex gap-2">{post.buttons.filter(button => button.row === row).map((button,j) =>
+          <div className="flex-1 min-w-0 text-center p-2 bg-slate-100 rounded-lg break-words" key={j}>
+            <strong>{button.text}</strong><div className="font-mono text-xs break-all">{button.url}</div>
+          </div>)}</div>)}
+    </div>
     <ul aria-live="polite">{post.targets.map(peer => <li key={peer.id} className="py-2 border-b break-words">
       {peer.name} <span className="font-mono">{peer.id}</span> · {results[peer.id] || "Ready"}
     </li>)}</ul>
