@@ -40,7 +40,7 @@ public final class ComposerLinks extends LinearLayout {
     next.leftMargin = dp(c, 8);
     actions.addView(add, next);
     addView(actions, new LayoutParams(-1, -2));
-    hint = text(c, "Two per row · Telegram links only · Sent by the PRIME bot to Chats, Groups and Channels. Post Now only.", 12, false);
+    hint = text(c, "Two per row · Sent by the PRIME bot to Chats, Groups and Channels. Post Now only.", 12, false);
     hint.setPadding(0, dp(c, 6), 0, 0);
     addView(hint);
     setColors(colors);

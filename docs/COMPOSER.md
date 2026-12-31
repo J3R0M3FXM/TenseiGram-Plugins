@@ -80,7 +80,7 @@ Without buttons, normal Telegram delivery and scheduling remain available.
 ## Saved inline buttons
 
 Choose **Saved buttons** and tap the links in the desired order, then tap **Add**.
-Open PRIME Core, Rewards & Points and View Media are built in. Use **Custom button**
+The built-ins are ORDER NOW, CHAT SUPPORT, SYSTEM ADMIN, FOLLOW US (the PRIME Core X profile) and GROUP CHAT. Use **Custom button**
 to enter a label and a Telegram deep link. Tap **Save** beside its label to reuse
 it on this device with the same Telegram account. **Saved buttons → Manage**
 removes custom presets without changing previously saved drafts.

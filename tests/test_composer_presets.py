@@ -21,18 +21,24 @@ public class PresetTest {
     assert custom.equals("Contact us\nhttps://t.me/prime_support?start=help");
     Set<String> saved = new HashSet<>(Collections.singleton(custom));
     Set<String> used = new HashSet<>();
+    assert DEFAULTS.equals(Arrays.asList(
+      "ORDER NOW\nhttps://t.me/primenetworkphbot?startapp=shop",
+      "CHAT SUPPORT\nhttps://t.me/PrimeCorePH?direct",
+      "SYSTEM ADMIN\nhttps://t.me/PrimoYelo",
+      "FOLLOW US\nhttps://x.com/PrimeCorePH",
+      "GROUP CHAT\nhttps://t.me/PrimeraClase"));
     for (String preset : DEFAULTS) {
       String[] pair = preset.split("\n", 2);
       assert key(pair[0], pair[1]).equals(preset);
     }
-    assert available(saved, used).size() == 4;
+    assert available(saved, used).size() == 6;
     used.add(DEFAULTS.get(0));
     used.add(custom);
-    assert available(saved, used).equals(DEFAULTS.subList(1, 3));
+    assert available(saved, used).equals(DEFAULTS.subList(1, 5));
     assert saved.contains(custom);
     assert available(saved, Collections.emptySet()).contains(custom);
     for (String bad : Arrays.asList("https://t.me.evil.com/x", "tg://settings",
-            "https://example.com", "https://t.me/foo bar", "")) {
+            "https://x.com/other", "https://x.com/PrimeCorePH?redirect=bad", "https://example.com", "https://t.me/foo bar", "")) {
       try { key("Contact", bad); throw new AssertionError(bad); }
       catch (IOException expected) {}
     }

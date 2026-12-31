@@ -8,18 +8,20 @@ import java.util.TreeSet;
 
 final class ComposerPresets {
   static final int LIMIT = 12;
-  private static final String BOT = "https://t.me/primenetworkphbot?startapp=";
   static final java.util.List<String> DEFAULTS = Arrays.asList(
-      "Open PRIME Core\n" + BOT + "shop",
-      "Rewards & Points\n" + BOT + "rewards",
-      "View Media\n" + BOT + "media");
+      "ORDER NOW\nhttps://t.me/primenetworkphbot?startapp=shop",
+      "CHAT SUPPORT\nhttps://t.me/PrimeCorePH?direct",
+      "SYSTEM ADMIN\nhttps://t.me/PrimoYelo",
+      "FOLLOW US\nhttps://x.com/PrimeCorePH",
+      "GROUP CHAT\nhttps://t.me/PrimeraClase");
 
   static String validate(String label, String url) throws IOException {
     if (label.isEmpty() || label.length() > 64 || label.contains("\n") || label.contains("\r")) throw new IOException("Enter a label or remove the empty button.");
     if (url.matches("(?i)tg://resolve[?]domain=[a-z0-9_]{3,64}(&(start|startapp|startgroup)=[a-z0-9_-]{1,512})?"))
       url = "https://t.me/" + url.substring("tg://resolve?domain=".length()).replace('&', '?');
+    if ("https://x.com/PrimeCorePH".equals(url)) return url;
     if (url.length() > 2048 || !url.matches("(?i)https://t[.]me/[a-z0-9_+][^\\s<>\"'\\\\]*"))
-      throw new IOException("Enter a Telegram deep link such as https://t.me/primenetworkphbot?startapp=shop");
+      throw new IOException("Use a Telegram deep link or https://x.com/PrimeCorePH.");
     return url;
   }
 
@@ -29,7 +31,7 @@ final class ComposerPresets {
 
   static ArrayList<String> available(Set<String> saved, Set<String> used) {
     ArrayList<String> result = new ArrayList<>(DEFAULTS);
-    result.addAll(new TreeSet<>(saved));
+    for (String key : new TreeSet<>(saved)) if (!DEFAULTS.contains(key)) result.add(key);
     result.removeAll(used);
     return result;
   }
