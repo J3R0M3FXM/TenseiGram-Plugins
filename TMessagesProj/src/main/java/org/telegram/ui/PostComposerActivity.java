@@ -212,6 +212,7 @@ public class PostComposerActivity extends BaseFragment {
                         .create());
               }
             });
+    surface.links.bindOwner(owner);
     myStory = surface.myStory;
     xPost = surface.xPost;
     audience = surface.audience;
@@ -1196,7 +1197,7 @@ public class PostComposerActivity extends BaseFragment {
         && !submitted
         && !discarded
         && owns()
-        && (draftId != null || caption.length() > 0 || media != null || surface.links.getChildCount() > 2)) save(true);
+        && (draftId != null || caption.length() > 0 || media != null || surface.links.hasButtons())) save(true);
     super.onPause();
   }
 

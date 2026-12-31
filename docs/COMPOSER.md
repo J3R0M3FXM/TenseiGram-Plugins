@@ -76,3 +76,15 @@ public PRIME media library and videos use PRIME asset storage. Review the
 per-destination results before continuing to My Story or X. Each destination
 is claimed once per draft. Use a new draft for a separate post.
 Without buttons, normal Telegram delivery and scheduling remain available.
+
+## Saved inline buttons
+
+Choose **Saved buttons** and tap the links in the desired order, then tap **Add**.
+Open PRIME Core, Rewards & Points and View Media are built in. Use **Custom button**
+to enter a label and a Telegram deep link. Tap **Save** beside its label to reuse
+it on this device with the same Telegram account. **Saved buttons → Manage**
+removes custom presets without changing previously saved drafts.
+
+Each draft keeps its own editable copies. Telegram receives up to six rows of
+two buttons each. A single button occupies its own row. Use **Post Now** for
+posts with buttons to chats, groups or channels.

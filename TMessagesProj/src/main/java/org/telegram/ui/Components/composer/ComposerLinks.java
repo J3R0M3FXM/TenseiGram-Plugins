@@ -2,7 +2,12 @@ package org.telegram.ui.Components.composer;
 
 import static org.telegram.ui.Components.composer.MessagingUi.*;
 
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.widget.Toast;
+import java.util.HashSet;
+import java.util.TreeSet;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.widget.EditText;
@@ -17,7 +22,9 @@ import org.json.JSONObject;
 /** Optional URL buttons for the Telegram destinations of a Composer draft. */
 public final class ComposerLinks extends LinearLayout {
   private final ArrayList<Row> rows = new ArrayList<>();
-  private final TextView add, hint;
+  private final TextView add, hint, presets;
+  private final LinearLayout actions;
+  private SharedPreferences preferences;
   private Colors palette;
 
   public ComposerLinks(Context c, Colors colors) {
@@ -25,7 +32,14 @@ public final class ComposerLinks extends LinearLayout {
     setOrientation(VERTICAL);
     add = action(c, "+ Inline button", null, colors, false);
     add.setOnClickListener(v -> append("", ""));
-    addView(add, new LayoutParams(-1, -2));
+    actions = new LinearLayout(c);
+    presets = action(c, "Saved buttons", null, colors, true);
+    presets.setOnClickListener(v -> choose());
+    actions.addView(presets, new LayoutParams(0, -2, 1));
+    LayoutParams next = new LayoutParams(0, -2, 1);
+    next.leftMargin = dp(c, 8);
+    actions.addView(add, next);
+    addView(actions, new LayoutParams(-1, -2));
     hint = text(c, "Two per row · Telegram links only · Sent by the PRIME bot to Chats, Groups and Channels. Post Now only.", 12, false);
     hint.setPadding(0, dp(c, 6), 0, 0);
     addView(hint);
@@ -33,8 +47,92 @@ public final class ComposerLinks extends LinearLayout {
     refresh();
   }
 
+  public void bindOwner(long owner) {
+    preferences = getContext().getSharedPreferences("composer_buttons_" + owner, Context.MODE_PRIVATE);
+  }
+
+  public boolean hasButtons() {
+    return !rows.isEmpty();
+  }
+
+  private TreeSet<String> saved() {
+    return new TreeSet<>(preferences.getStringSet("links", new HashSet<>()));
+  }
+
+  private void notice(String message) {
+    Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+  }
+
+  private void savePreset(Row row) {
+    try {
+      String key = row.key();
+      TreeSet<String> saved = saved();
+      if (ComposerPresets.DEFAULTS.contains(key) || !saved.add(key)) {
+        notice("Already saved");
+        return;
+      }
+      preferences.edit().putStringSet("links", saved).apply();
+      notice("Button saved");
+    } catch (IOException e) {
+      notice(e.getMessage());
+    }
+  }
+
+  private void choose() {
+    HashSet<String> used = new HashSet<>();
+    for (Row row : rows) {
+      try {
+        used.add(row.key());
+      } catch (IOException ignored) {
+        // Incomplete custom buttons stay in the draft.
+      }
+    }
+    TreeSet<String> saved = saved();
+    ArrayList<String> options = ComposerPresets.available(saved, used);
+    ArrayList<String> selected = new ArrayList<>();
+    int remaining = ComposerPresets.LIMIT - rows.size();
+    AlertDialog.Builder picker = new AlertDialog.Builder(getContext())
+        .setTitle("Saved buttons")
+        .setNegativeButton("Cancel", null);
+    if (options.isEmpty()) {
+      picker.setMessage("All saved buttons are in this post.");
+    } else {
+      picker.setMultiChoiceItems(options.toArray(new String[0]), null, (dialog, index, checked) -> {
+        String key = options.get(index);
+        if (!checked) selected.remove(key);
+        else if (selected.size() < remaining) selected.add(key);
+        else {
+          ((AlertDialog) dialog).getListView().setItemChecked(index, false);
+          notice("Up to 12 buttons per post");
+        }
+      }).setPositiveButton("Add", (dialog, which) -> {
+        for (String key : selected) {
+          String[] parts = key.split("\n", 2);
+          append(parts[0], parts[1]);
+        }
+      });
+    }
+    if (!saved.isEmpty()) picker.setNeutralButton("Manage", (dialog, which) -> manage());
+    picker.show();
+  }
+
+  private void manage() {
+    String[] options = saved().toArray(new String[0]);
+    new AlertDialog.Builder(getContext()).setTitle("Remove a saved button")
+        .setItems(options, (dialog, index) -> new AlertDialog.Builder(getContext())
+            .setTitle("Remove from saved buttons?").setMessage(options[index])
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Remove", (confirm, which) -> {
+              TreeSet<String> saved = saved();
+              saved.remove(options[index]);
+              preferences.edit().putStringSet("links", saved).apply();
+            }).show())
+        .setNegativeButton("Cancel", null).show();
+  }
+
   void setColors(Colors colors) {
     palette = colors;
+    presets.setBackground(ripple(getContext(), colors.blue, 0, 12, colors.blue));
     add.setTextColor(colors.blue);
     add.setBackground(ripple(getContext(), colors.surface, colors.line, 12, colors.blue));
     hint.setTextColor(colors.muted);
@@ -44,17 +142,17 @@ public final class ComposerLinks extends LinearLayout {
   private void refresh() {
     for (int i = 0; i < rows.size(); i++) {
       Row row = rows.get(i);
-      row.label.setHint("Button " + (i + 1) + " · Row " + (i / 2 + 1));
+      row.label.setHint("Button " + (i + 1) + " · Row " + ComposerPresets.row(i));
       row.remove.setContentDescription("Remove button " + (i + 1));
     }
     hint.setVisibility(rows.isEmpty() ? GONE : VISIBLE);
-    add.setVisibility(rows.size() >= 12 ? GONE : VISIBLE);
-    add.setText(rows.isEmpty() ? "+ Inline button" : "+ Add another button");
+    actions.setVisibility(rows.size() >= ComposerPresets.LIMIT ? GONE : VISIBLE);
+    add.setText("+ Custom button");
   }
 
   private final class Row extends LinearLayout {
     final EditText label, url;
-    final TextView remove;
+    final TextView remove, save;
 
     Row(Context c) {
       super(c);
@@ -67,6 +165,12 @@ public final class ComposerLinks extends LinearLayout {
       label.setSingleLine();
       label.setFilters(new InputFilter[] {new InputFilter.LengthFilter(64)});
       header.addView(label, new LayoutParams(0, -2, 1));
+      save = text(c, "Save", 14, true);
+      save.setMinHeight(dp(c, 44));
+      save.setPadding(pad, 0, pad * 2, 0);
+      save.setContentDescription("Save for future posts");
+      save.setOnClickListener(v -> savePreset(this));
+      header.addView(save);
       remove = text(c, "Remove", 14, true);
       remove.setMinHeight(dp(c, 44));
       remove.setOnClickListener(v -> {
@@ -84,7 +188,12 @@ public final class ComposerLinks extends LinearLayout {
       tint();
     }
 
+    String key() throws IOException {
+      return ComposerPresets.key(label.getText().toString().trim(), url.getText().toString().trim());
+    }
+
     void tint() {
+      save.setTextColor(palette.blue);
       setBackground(shape(getContext(), palette.surface, palette.line, 12));
       remove.setTextColor(palette.blue);
       for (EditText field : new EditText[] {label, url}) {
@@ -122,14 +231,10 @@ public final class ComposerLinks extends LinearLayout {
       String label = row.label.getText().toString().trim();
       String url = row.url.getText().toString().trim();
       if (sending) {
-        if (label.isEmpty()) throw new IOException("Enter a label or remove the empty button.");
-        if (url.matches("(?i)tg://resolve[?]domain=[a-z0-9_]{3,64}(&(start|startapp|startgroup)=[a-z0-9_-]{1,512})?"))
-          url = "https://t.me/" + url.substring("tg://resolve?domain=".length()).replace('&', '?');
-        if (url.length() > 2048 || !url.matches("(?i)https://t[.]me/[a-z0-9_+][^\\s<>\"'\\\\]*"))
-          throw new IOException("Enter a Telegram deep link such as https://t.me/primenetworkphbot?startapp=shop");
+        url = ComposerPresets.validate(label, url);
       }
       try {
-        result.put(new JSONObject().put("text", label).put("url", url).put("row", result.length() / 2 + 1));
+        result.put(new JSONObject().put("text", label).put("url", url).put("row", ComposerPresets.row(result.length())));
       } catch (JSONException e) {
         throw new IOException("Cannot save inline button", e);
       }
