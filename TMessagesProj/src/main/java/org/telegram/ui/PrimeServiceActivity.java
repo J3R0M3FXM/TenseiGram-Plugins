@@ -348,9 +348,12 @@ public class PrimeServiceActivity extends BaseFragment {
   private volatile String composerNonce;
   private Runnable composerComplete;
 
-  void setComposerPost(JSONObject post, java.io.File file, Runnable complete) throws org.json.JSONException {
+  private boolean temporaryComposerMedia;
+
+  void setComposerPost(JSONObject post, java.io.File file, boolean temporary, Runnable complete) throws org.json.JSONException {
     composerNonce = java.util.UUID.randomUUID().toString();
     composerMedia = file;
+    temporaryComposerMedia = temporary;
     composerComplete = complete;
     composerPost = post.put("nonce", composerNonce);
   }
@@ -371,6 +374,8 @@ public class PrimeServiceActivity extends BaseFragment {
   private void clearComposer() {
     composerPost = null;
     composerNonce = null;
+    if (temporaryComposerMedia && composerMedia != null) composerMedia.delete();
+    temporaryComposerMedia = false;
     composerMedia = null;
     composerComplete = null;
   }

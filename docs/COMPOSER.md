@@ -89,3 +89,13 @@ Each draft keeps its own editable copies. Telegram receives up to six rows of
 two buttons each. ORDER NOW always takes the full first row when selected.
 The remaining five rows fit ten buttons in selection order. Use **Post Now** for
 posts with buttons to chats, groups or channels.
+
+For bot posts, Composer accepts original MP4s within the 128 MiB draft limit.
+Videos above 50 MiB are compressed locally into a temporary copy before review.
+The original stays in the draft. If conversion cannot fit the clip or preserve
+its audio and duration, shorten the video or select a smaller export.
+Photos still have a 10 MiB limit.
+
+On new bot posts the ORDER NOW preset opens ADMIN CHAT and PRIME APP.
+BACK TO MAIN MENU restores the original buttons. The server also queues a
+restore after 15 seconds. The keyboard is shared in groups and channels.

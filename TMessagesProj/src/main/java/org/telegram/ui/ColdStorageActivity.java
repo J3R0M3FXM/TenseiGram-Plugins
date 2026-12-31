@@ -103,12 +103,12 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
     @Override
     public boolean isLightStatusBar() {
-        return false;
+        return androidx.core.graphics.ColorUtils.calculateLuminance(Theme.getColor(Theme.key_actionBarDefault)) > .7;
     }
 
     @Override
     public View createView(Context context) {
-        dark = TenseiTheme.isDark(context);
+        dark = Theme.isCurrentThemeDark();
         surface = new ColdStorageSurface(context, dark);
         card = surface.paper;
         titleColor = surface.ink;
@@ -137,9 +137,9 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setTitle("Cold Storage");
-        actionBar.setBackgroundColor(ColdStorageSurface.NAVY);
-        actionBar.setItemsColor(Color.WHITE, false);
-        actionBar.setTitleColor(Color.WHITE);
+        actionBar.setBackgroundColor(Theme.getColor(Theme.key_actionBarDefault));
+        actionBar.setItemsColor(Theme.getColor(Theme.key_actionBarDefaultIcon), false);
+        actionBar.setTitleColor(Theme.getColor(Theme.key_actionBarDefaultTitle));
         if (actionBar.getTitleTextView() != null) actionBar.getTitleTextView().setTypeface(heading);
         actionBar.setItemsBackgroundColor(Theme.getColor(Theme.key_actionBarDefaultSelector), false);
 
@@ -159,6 +159,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         ((View) surface.summary.getParent()).setOnClickListener(v -> storageDetails());
         surface.sync.setOnClickListener(v -> sync(0));
         surface.syncState(syncing, false);
+        surface.shared.setOnClickListener(v -> sharing().manage());
         surface.upload.setOnClickListener(v -> pickFiles());
         surface.newFolder.setOnClickListener(v -> createFolder());
         searchView = surface.search;
@@ -176,7 +177,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             @Override public void afterTextChanged(Editable s) {}
         });
         surface.filter.setOnClickListener(v -> chooseType());
-        surface.sort.setOnClickListener(v -> showDialog(new AlertDialog.Builder(getParentActivity())
+        surface.sort.setOnClickListener(v -> showDialog(new ColdStorageDialog(surface)
                 .setTitle("Sort by").setItems(SORTS, (d, which) -> {
                     sort = which;
                     preferences.edit().putInt("storage_sort", sort).apply();
@@ -194,9 +195,14 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         selectionInfo.setContentDescription("Cancel Selection");
         button(selectionBar, "Select All", this::selectAllVisible);
         button(selectionBar, "Actions", () -> options(new ArrayList<>(selectedItems))).setTextColor(accent);
+        shareButton=button(selectionBar,"Share",()->{
+            if(section!=5 && !selectedItems.isEmpty()) sharing().share(new ArrayList<>(selectedItems),items);
+        });
+        ((TextView)shareButton).setTextColor(accent);
         surface.addView(selectionBar);
         fragmentView = surface;
         render();
+        surface.post(speedTick);
         sync(0);
         return surface;
     }
@@ -251,7 +257,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             }
             labels[i] += "  ·  " + count + (bytes > 0 ? "  ·  " + formatSize(bytes) : "");
         }
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Filter by Type")
+        showDialog(new ColdStorageDialog(surface).setTitle("Filter by Type")
                 .setItems(labels, (d, which) -> { categoryFilter = KEYS[which]; refresh(); }).create());
     }
 
@@ -283,10 +289,14 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private final java.util.HashMap<String, DownloadBatch> destinations = new java.util.HashMap<>();
+    private final java.util.Set<String> localWorkers = new java.util.HashSet<>();
+    private final java.util.Map<String, ColdStorageTransfer> downloadControls = new java.util.HashMap<>();
+    private final java.util.Map<String, Runnable> downloadCallbacks = new java.util.HashMap<>();
+    private final java.util.Map<String, ColdStorageSurface.Entry> rowControls = new java.util.HashMap<>();
     private final java.util.ArrayDeque<Runnable> pendingDownloads = new java.util.ArrayDeque<>();
 
     private void chooseDestination(ArrayList<StorageItem> selection) {
-        exportItems = selection;
+        exportItems = new ArrayList<>(selection);
         try {
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), EXPORT);
         } catch (Exception error) {
@@ -296,11 +306,17 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private void drainDownloads() {
-        while (attached() && destinations.size() < 10 && !pendingDownloads.isEmpty())
+        int remaining = pendingDownloads.size();
+        while (attached() && destinations.size() < 10 && !pendingDownloads.isEmpty() && remaining-- > 0)
             pendingDownloads.removeFirst().run();
     }
 
     private void finishDownload(StorageItem item) {
+        localWorkers.remove(item.id);
+        downloadControls.remove(item.id);
+        downloadCallbacks.remove(item.id);
+        active.remove(item.id);
+        pausedTransfers.remove(item.id);
         if (destinations.remove(item.id) != null)
             AndroidUtilities.runOnUIThread(this::drainDownloads, 0);
     }
@@ -314,10 +330,15 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     @Override public void onFragmentDestroy() {
+        AndroidUtilities.cancelRunOnUIThread(redraw);
+        AndroidUtilities.cancelRunOnUIThread(flushChanges);
+        if (dirty || syncChanged) persistItems();
         closed = true;
         if (player != null) player.dismiss();
         player = null;
         for (int event : events) getNotificationCenter().removeObserver(this, event);
+        if (surface != null) surface.removeCallbacks(speedTick);
+        for (ColdStorageTransfer transfer : downloadControls.values()) transfer.cancel();
         downloads.clear();
         previews.close();
         previewMessages.clear();
@@ -340,14 +361,27 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         else if (lower.matches(".*[.](mp4|mov|mkv|webm)")) kind = "video";
         TLRPC.Message message = previewMessages.get(item.remoteId);
         boolean local = kind.equals("image") || kind.equals("video") || kind.equals("pdf");
-        previews.bind(tile, item.id, kind, local ? source(item) : null, message, currentAccount);
+        previews.bind(tile, item.id + ":" + item.size + ":" + item.created, kind,
+                local ? source(item) : null, message, currentAccount, owner);
     }
 
     private void watchUpload(TLRPC.Message message) {
         if (message.message == null || !message.message.startsWith(MARKER) || message.id >= 0) return;
         String path = message.message.substring(MARKER.length());
         pending.put(message.id, path);
+        for (StorageItem item : items)
+            if (item.remoteId == 0 && path.equals(item.remotePath)) {
+                item.status = STATUS_UPLOADED;
+                if (getFileLoader().isStorageTransferPaused(message.attachPath, true)) pausedTransfers.add(item.id);
+            }
         if (!TextUtils.isEmpty(message.attachPath)) uploadPaths.put(path, message.attachPath);
+    }
+
+    private void refreshControls() {
+        for (StorageItem item : visible) {
+            ColdStorageSurface.Entry row = rowControls.get(item.id);
+            if (row != null && !item.folder) refreshControl(item, row);
+        }
     }
 
     private void trackTransfers() {
@@ -358,9 +392,24 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             long[] bytes = org.telegram.messenger.ImageLoader.getInstance().getFileProgressSizes(location);
             if (bytes != null && bytes.length >= 2) progress(item, bytes[0], bytes[1]);
         }
+        refreshControls();
     }
 
+    private final java.util.Set<String> pausedTransfers = new java.util.HashSet<>();
+    private String speedLabel(long bytes) { return bytes <= 0 ? "0 B" : formatSize(bytes); }
+    private final ColdStorageSpeed transferSpeed = new ColdStorageSpeed();
+    private final Runnable speedTick = new Runnable() {
+        public void run() {
+            if (!attached() || surface == null) return;
+            long now = android.os.SystemClock.elapsedRealtime();
+            surface.transferSpeed.setText("↑ " + speedLabel(transferSpeed.rate(true, now)) + "/s    ·    ↓ "
+                    + speedLabel(transferSpeed.rate(false, now)) + "/s");
+            surface.postDelayed(this, 1000);
+        }
+    };
+
     private void progress(StorageItem item, long done, long total) {
+        if (pausedTransfers.contains(item.id)) return;
         if (total <= 0 || done < 0 || item.trashed != 0) return;
         TextView label = statusViews.get(item);
         if (label == null) return;
@@ -386,7 +435,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private final java.util.Map<Integer, String> pending = new java.util.HashMap<>();
-    private final int[] events = { NotificationCenter.messageReceivedByServer,
+    private final int[] events = { NotificationCenter.coldStoragePreparationFailed, NotificationCenter.messageReceivedByServer,
             NotificationCenter.didReceiveNewMessages, NotificationCenter.messageSendError,
             NotificationCenter.fileLoaded, NotificationCenter.fileLoadFailed,
             NotificationCenter.sendingMessagesChanged, NotificationCenter.fileUploadProgressChanged,
@@ -394,6 +443,17 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
     @Override public void didReceivedNotification(int event, int account, Object... args) {
         if (account != currentAccount || !attached() || preferences == null) return;
+        if (event == NotificationCenter.coldStoragePreparationFailed) {
+            if (args.length == 0 || !(args[0] instanceof String)) return;
+            String caption = (String) args[0];
+            for (StorageItem item : items) {
+                if (item.remoteId == 0 && (MARKER + item.remotePath).equals(caption)) {
+                    item.status = STATUS_FAILED;
+                    item.error = "Unable to prepare the source file";
+                }
+            }
+            saveItems(); render(); return;
+        }
         if (event == NotificationCenter.sendingMessagesChanged) {
             trackTransfers();
             return;
@@ -405,7 +465,10 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             for (StorageItem item : statusViews.keySet()) {
                 if (upload == active.contains(item.id)) continue;
                 String location = upload ? uploadPaths.get(item.remotePath) : downloadNames.get(item.id);
-                if (args[0].equals(location)) progress(item, ((Number) args[1]).longValue(), ((Number) args[2]).longValue());
+                if (args[0].equals(location)) {
+                    transferSpeed.update(upload, location, ((Number) args[1]).longValue(), android.os.SystemClock.elapsedRealtime());
+                    if (!pausedTransfers.contains(item.id)) progress(item, ((Number) args[1]).longValue(), ((Number) args[2]).longValue());
+                }
             }
             return;
         }
@@ -415,6 +478,9 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                     if (!(value instanceof MessageObject)) continue;
                     MessageObject object = (MessageObject) value;
                     watchUpload(object.messageOwner);
+                    if (object.messageOwner.id < 0 && pending.containsKey(object.messageOwner.id)) render();
+                    if (merge(object.messageOwner)) { saveItems(); render(); }
+
                 }
             }
             return;
@@ -443,6 +509,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         if (waiting != null) for (Runnable callback : waiting) callback.run();
     }
 
+    private boolean syncChanged;
     private void sync(int offset) {
         if (!attached() || (offset == 0 && syncing)) return;
         syncing = true;
@@ -465,14 +532,30 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                             changed |= merge(message);
                             last = message.id;
                         }
-                        if (changed) { saveItems(); render(); }
+                        syncChanged |= changed;
                         if (last > 0 && (offset == 0 || last < offset) && page.messages.size() >= search.limit) {
                             sync(last);
                             return;
                         }
+                        java.util.HashSet<String> live = new java.util.HashSet<>();
+                        for (TLRPC.Message message : getSendMessagesHelper().getActiveUploadsForDialog(owner))
+                            if (message.message != null) live.add(message.message);
+                        boolean repaired = false;
+                        for (StorageItem item : items) {
+                            if (!item.folder && item.remoteId == 0 && item.status != STATUS_FAILED
+                                    && System.currentTimeMillis() - item.created > 300000
+                                    && !live.contains(MARKER + item.remotePath)
+                                    && !org.telegram.messenger.ColdStorageUploadFiles.isPreparing(MARKER + item.remotePath)) {
+                                item.status = STATUS_FAILED;
+                                item.error = "No active upload or cloud confirmation found";
+                                repaired = true;
+                            }
+                        }
+                        syncChanged |= repaired;
                         preferences.edit().putLong("checked", System.currentTimeMillis()).apply();
                         surface.syncState(false, false);
                     } else surface.syncState(false, true);
+                    if (syncChanged) { syncChanged = false; saveItems(); render(); }
                     syncing = false;
                 }));
         getConnectionsManager().bindRequestToGuid(request, classGuid);
@@ -488,12 +571,12 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         String path = key.replaceFirst("\\n#[0-9a-f-]{36}$", "");
         if (path.isEmpty() || path.length() > 1024 || path.endsWith("/") || path.contains("//")
                 || path.startsWith("/") || path.split("/").length > 64) return false;
-        boolean previewAdded = !document.thumbs.isEmpty() && previewMessages.put(message.id, message) == null;
+        boolean previewAdded = previewMessages.put(message.id, message) == null;
         StorageItem match = null;
         for (StorageItem item : items) {
-            if (item.remoteId == message.id) return previewAdded;
+            if (item.remoteId == message.id) match = item;
             if (!item.folder && item.remoteId == 0 && key.equals(item.remotePath)
-                    && (item.size <= 0 || item.size == document.size)
+                    && (key.endsWith("#" + item.id) || item.size <= 0 || item.size == document.size)
                     && (match == null || Math.abs(item.created - message.date * 1000L)
                     < Math.abs(match.created - message.date * 1000L))) match = item;
         }
@@ -509,8 +592,13 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         for (StorageItem item : items) {
             if (item == match || (item.remoteId == 0 && !item.folder && key.equals(item.remotePath) && !key.equals(path))) {
                 uploadPaths.remove(item.remotePath);
+                pausedTransfers.remove(item.id);
                 item.remoteId = message.id;
                 item.status = STATUS_UPLOADED;
+                if (item.size != document.size) {
+                    item.sha256 = "";
+                    item.replaceId = "";
+                }
                 item.size = document.size;
                 item.error = "";
                 if (document.mime_type != null) item.mime = document.mime_type;
@@ -587,6 +675,9 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private void access(StorageItem item, String action) {
+        if ((action.equals("Download") || action.equals("Keep Offline")) && item.remoteId <= 0) {
+            showNotice("Wait for upload confirmation before downloading."); return;
+        }
         if (action.equals("Open") && ColdStoragePlaylist.playable(item)) {
             openPlayer(item);
             return;
@@ -596,9 +687,12 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             return;
         }
         if (active.contains(item.id)) { showNotice("Transfer in progress"); return; }
+        ColdStorageTransfer transfer = downloadControls.get(item.id);
+        if (transfer == null) { transfer = new ColdStorageTransfer(); downloadControls.put(item.id, transfer); }
+        final ColdStorageTransfer control = transfer;
         if (!action.equals("Verify") && (!action.equals("Download") || item.remoteId <= 0 || offline(item).isFile()) && hasLocalSource(item)) {
             if (action.equals("Keep Offline")) copy(item, source(item), "");
-            else deliver(item, action);
+            else { if (!action.equals("Download")) finishDownload(item); deliver(item, action); }
             return;
         }
         if (item.remoteId <= 0) {
@@ -613,7 +707,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         request.id.add(item.remoteId);
         int token = getConnectionsManager().sendRequest(request, (result, error) ->
                 AndroidUtilities.runOnUIThread(() -> {
-                    if (!attached()) return;
+                    if (!attached() || downloadControls.get(item.id) != control || control.cancelled) return;
                     if (result instanceof TLRPC.messages_Messages) {
                         for (TLRPC.Message m : ((TLRPC.messages_Messages) result).messages) {
                             TLRPC.Document doc = MessageObject.getDocument(m);
@@ -621,7 +715,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                                     || !(MARKER + item.remotePath).equals(m.message)) continue;
                             Runnable verify = hashReady.remove(item.id);
                             if (verify != null) {
-                                active.remove(item.id);
+                                finishDownload(item);
                                 render();
                                 int account = currentAccount;
                                 hashInput(item, () -> new androidx.media3.datasource.DataSourceInputStream(
@@ -629,12 +723,13 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                                         new androidx.media3.datasource.DataSpec(Uri.parse("memory://verify/" + item.id))), verify);
                                 return;
                             }
+                            previewMessages.put(item.remoteId, m);
                             File file = getFileLoader().getPathToAttach(doc);
                             Runnable ready = () -> {
+                                if (downloadControls.get(item.id) != control || control.cancelled) return;
                                 if (!file.isFile() || file.length() != doc.size) {
                                     transferFailed(item);
                                 } else if (action.equals("Download")) {
-                                    active.remove(item.id);
                                     downloadNames.remove(item.id);
                                     render();
                                     checkDownload(item, destinations.get(item.id), Uri.fromFile(file));
@@ -647,8 +742,12 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                                 ArrayList<Runnable> listeners = downloads.get(name);
                                 if (listeners == null) downloads.put(name, listeners = new ArrayList<>());
                                 listeners.add(ready);
+                                downloadCallbacks.put(item.id, ready);
+                                getFileLoader().setStorageTransferPaused(name, false, control.paused);
                                 getFileLoader().loadFile(doc, new MessageObject(currentAccount, m, false, false),
                                         FileLoader.PRIORITY_HIGH, 0);
+                                if (control.paused) getFileLoader().setStorageTransferPaused(name, false, true);
+                                refreshControls();
                             }
                             return;
                         }
@@ -668,6 +767,8 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private void copy(StorageItem item, Uri input, String next) {
+        final ColdStorageTransfer control = downloadControls.computeIfAbsent(item.id, id -> new ColdStorageTransfer());
+        localWorkers.add(item.id);
         active.add(item.id);
         render();
         File dest = offline(item);
@@ -678,7 +779,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                 dest.getParentFile().mkdirs();
                 java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
                 long total = 0, lastUpdate = 0;
-                try (java.io.InputStream in = resolver.openInputStream(input);
+                try (java.io.InputStream in = control.wrap(resolver.openInputStream(input));
                      java.io.OutputStream out = new java.io.FileOutputStream(temp)) {
                     byte[] buffer = new byte[65536];
                     int read;
@@ -699,22 +800,23 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                 if (item.size > 0 && total != item.size) throw new java.io.IOException();
                 String hash = ColdStorageHashes.hex(digest.digest());
                 if (!item.sha256.isEmpty() && !hash.equals(item.sha256)) throw new java.io.IOException();
+                control.check();
                 if (!temp.renameTo(dest)) throw new java.io.IOException();
                 AndroidUtilities.runOnUIThread(() -> {
                     if (!attached()) return;
-                    active.remove(item.id);
+                    finishDownload(item);
                     downloadNames.remove(item.id);
                     if (!items.contains(item)) { finishDownload(item); dest.delete(); return; }
                     item.sha256 = hash;
                     saveItems();
                     render();
-                    if (next.isEmpty() || next.equals("Keep Offline")) showNotice("Available offline");
+                    if (next.isEmpty() || next.equals("Keep Offline")) showNotice("Available Offline");
                     else if (item.trashed == 0 && (!isPaused() || next.equals("Download"))) deliver(item, next);
                     else finishDownload(item);
                 });
             } catch (Exception error) {
                 temp.delete();
-                AndroidUtilities.runOnUIThread(() -> { if (attached()) transferFailed(item); });
+                AndroidUtilities.runOnUIThread(() -> { if (attached()) { if (control.cancelled) { finishDownload(item); render(); } else transferFailed(item); } });
             }
         }, "ColdStorageCopy").start();
     }
@@ -761,11 +863,20 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             exportItems = null;
             if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null && batch != null && attached()) {
                 DownloadBatch destination = new DownloadBatch(data.getData());
-                for (StorageItem file : batch) pendingDownloads.add(() -> {
-                    if (file.folder || file.trashed != 0 || active.contains(file.id) || destinations.containsKey(file.id)) return;
-                    destinations.put(file.id, destination);
-                    access(file, "Download");
-                });
+                for (StorageItem file : batch) {
+                    if (file.folder || file.remoteId <= 0 || file.trashed != 0 || downloadControls.containsKey(file.id)) continue;
+                    ColdStorageTransfer control = new ColdStorageTransfer();
+                    downloadControls.put(file.id, control);
+                    pendingDownloads.add(new Runnable() {
+                        public void run() {
+                            if (control.cancelled || downloadControls.get(file.id) != control) return;
+                            if (control.paused) { pendingDownloads.addLast(this); return; }
+                            destinations.put(file.id, destination);
+                            access(file, "Download");
+                        }
+                    });
+                }
+                render();
                 drainDownloads();
             }
             return;
@@ -819,6 +930,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         if (checkingDownload != null) {
             finishDownload(checkingDownload);
             checkingDownload = null;
+            render();
         }
         checks.removeFirst();
         if (!checks.isEmpty()) AndroidUtilities.runOnUIThread(this::runCheck, 180);
@@ -834,8 +946,10 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             } catch (Exception e) {
                 AndroidUtilities.runOnUIThread(() -> {
                     if (!attached()) return;
-                    showNotice(failure);
+                    ColdStorageTransfer control = checkingDownload == null ? null : downloadControls.get(checkingDownload.id);
+                    if (control == null || !control.cancelled) showNotice(failure);
                     finishCheck();
+                    render();
                 });
             }
         }, "ColdStorageSHA256").start();
@@ -886,7 +1000,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             finishCheck();
             return;
         }
-        StorageItem existing = ColdStorageHashes.conflict(index, incoming);
+        StorageItem existing = ColdStorageHashes.uploadConflict(index, incoming);
         if (existing == null) queueUpload(incoming, incoming.name, null);
         else resolveConflict(incoming, existing, index, incoming.path, choices,
                 (name, replace) -> queueUpload(incoming, name, replace));
@@ -895,7 +1009,15 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     private void checkUpload(StorageItem item, ColdStorageBatch choices) {
         enqueueCheck(() -> {
             showNotice("Checking " + item.name);
-            hashFile(item, Uri.parse(item.uri), () -> fillHashes(item, choices));
+            // Uploads use known hashes only. Backfilling missing hashes can read
+            // every same-size cloud file in full before sending a single byte.
+            // Keep that work in the explicit Generate Hashes action.
+            hashFile(item, Uri.parse(item.uri), () -> {
+                StorageItem existing = ColdStorageHashes.uploadConflict(index, item);
+                if (existing == null) queueUpload(item, item.name, null);
+                else resolveConflict(item, existing, index, item.path, choices,
+                        (name, replace) -> queueUpload(item, name, replace));
+            });
         });
     }
 
@@ -907,7 +1029,12 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             return;
         }
         item.replaceId = replace == null ? "" : replace.id;
-        if (replace != null) item.path = replace.path;
+        if (replace != null && (!item.path.equals(replace.path) || !item.name.equalsIgnoreCase(replace.name)
+                || replace.remoteId <= 0 || ColdStorageHashes.identical(item, replace))) {
+            item.replaceId = "";
+            finishCheck();
+            return;
+        }
         item.name = replace == null ? name : index.unique(item.path, name, false);
         item.remotePath = (replace == null ? item.fullPath() : replace.fullPath()) + "\n#" + item.id;
         item.status = STATUS_UPLOADING;
@@ -927,14 +1054,39 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
     private void resolveConflict(StorageItem incoming, StorageItem existing, ColdStorageIndex target,
                                  String path, ColdStorageBatch choices, Decision decision) {
-        boolean same = incoming.sha256.equals(existing.sha256);
+        boolean same = target == index ? ColdStorageHashes.identical(incoming, existing)
+                : !incoming.sha256.isEmpty() && incoming.sha256.equals(existing.sha256);
+        if (target == index && same) {
+            if (choices.duplicateChoice != null) {
+                applyConflict(choices.duplicateChoice, incoming, existing, target, path, decision);
+                return;
+            }
+            android.widget.CheckBox repeat = new android.widget.CheckBox(getParentActivity());
+            repeat.setText("Apply to Exact Duplicates in This Batch");
+            repeat.setTextColor(titleColor);
+            ColdStorageDialog duplicate = new ColdStorageDialog(surface)
+                    .setTitle("Exact Duplicate")
+                    .setMessage(incoming.name + " matches " + existing.fullPath() + " (same size and SHA-256).")
+                    .setView(repeat);
+            duplicate.setItems(new CharSequence[]{"Skip", "Keep Both"}, (d, i) -> {
+                ColdStorageBatch.Action choice = i == 0 ? ColdStorageBatch.Action.SKIP : ColdStorageBatch.Action.RENAME;
+                if (repeat.isChecked()) choices.duplicateChoice = choice;
+                applyConflict(choice, incoming, existing, target, path, decision);
+            }).setOnCancelListener(d -> finishCheck());
+            if (showDialog(duplicate.create()) == null) finishCheck();
+            return;
+        }
+        if (target == index && existing.remoteId <= 0) {
+            decision.save(target.unique(path, incoming.name, false), null);
+            return;
+        }
         ColdStorageBatch.Action remembered = choices.remembered(same);
         if (remembered != null) {
             applyConflict(remembered, incoming, existing, target, path, decision);
             return;
         }
         android.widget.CheckBox all = new android.widget.CheckBox(getParentActivity());
-        all.setText("Apply to all files");
+        all.setText("Apply to All Files");
         all.setTextSize(16);
         all.setTextColor(titleColor);
         all.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));
@@ -942,10 +1094,10 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         LinearLayout row = new LinearLayout(getParentActivity());
         row.setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16), AndroidUtilities.dp(8));
         row.addView(all, new LinearLayout.LayoutParams(-1, -2));
-        AlertDialog.Builder prompt = new AlertDialog.Builder(getParentActivity())
+        ColdStorageDialog prompt = new ColdStorageDialog(surface)
                 .setTitle(same ? "Duplicate File" : "File Name in Use")
-                .setMessage(incoming.name + (same ? " has the same SHA-256 as " : " has different contents from ")
-                        + existing.fullPath() + ".").setView(row);
+                .setMessage(incoming.name + (same ? " has the same SHA-256 as " : existing.sha256.isEmpty() ? " has the same name as " : " has different contents from ")
+                        + existing.fullPath() + (existing.sha256.isEmpty() ? " (contents not yet verified)." : ".")).setView(row);
         prompt.setItems(new CharSequence[]{"Overwrite Existing", "Rename New File", "Skip"}, (d, i) -> {
             ColdStorageBatch.Action action = ColdStorageBatch.Action.values()[i];
             if (all.isChecked()) choices.remember(action, same);
@@ -958,14 +1110,20 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                                ColdStorageIndex target, String path, Decision decision) {
         switch (action) {
             case OVERWRITE: decision.save(existing.name, existing); break;
-            case RENAME: decision.save(ColdStorageBatch.copyName(target, path, incoming.name), null); break;
+            case RENAME: decision.save(target == index && target.find(path, incoming.name, false) == null
+                    ? incoming.name : ColdStorageBatch.copyName(target, path, incoming.name), null); break;
             case SKIP: finishCheck(); break;
         }
     }
 
     private void checkDownload(StorageItem item, DownloadBatch destination, Uri input) {
+        if (destination == null) { finishDownload(item); return; }
+        final ColdStorageTransfer control = downloadControls.computeIfAbsent(item.id, id -> new ColdStorageTransfer());
+        localWorkers.add(item.id);
+        active.add(item.id);
         enqueueCheck(() -> {
             checkingDownload = item;
+            if (control.cancelled) { finishCheck(); render(); return; }
             showNotice("Checking the destination folder");
             StorageItem result = new StorageItem();
             ColdStorageDestination[] folder = new ColdStorageDestination[1];
@@ -973,14 +1131,16 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             background(() -> {
                 android.content.ContentResolver resolver = ApplicationLoader.applicationContext.getContentResolver();
                 result.name = item.name;
-                result.sha256 = ColdStorageHashes.read(resolver.openInputStream(input), null, result);
+                result.sha256 = ColdStorageHashes.read(control.wrap(resolver.openInputStream(input)), null, result);
                 if (!item.sha256.isEmpty() && !item.sha256.equals(result.sha256)) throw new java.io.IOException();
                 folder[0] = new ColdStorageDestination(resolver, destination.tree);
+                folder[0].gate = control::check;
                 match[0] = folder[0].scan(result);
             }, () -> {
                 item.sha256 = result.sha256;
                 saveItems();
                 Decision save = (name, replace) -> {
+                    if (control.cancelled) { finishCheck(); render(); return; }
                     showNotice("Saving " + name);
                     background(() -> folder[0].save(item, input, name, replace), () -> {
                         showNotice("Download saved");
@@ -1040,7 +1200,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                 try {
                     SendMessagesHelper.prepareSendingDocuments(account, null, null, one, marker, null, self,
                             null, null, null, null, null, true, 0, null, null, 0, false, 0);
-                    item.status = STATUS_UPLOADED;
+                    item.status = STATUS_UPLOADING;
                     item.error = "";
                     queued++;
                 } catch (Exception e) {
@@ -1076,7 +1236,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         LinearLayout box = new LinearLayout(getParentActivity());
         box.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(4), AndroidUtilities.dp(20), 0);
         box.addView(input, new LinearLayout.LayoutParams(-1, -2));
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("New Folder").setView(box)
+        showDialog(new ColdStorageDialog(surface).setTitle("New Folder").setView(box)
                 .setPositiveButton("Create", (dialog, which) -> {
                     String name = input.getText().toString().trim().replace("/", "_");
                     if (TextUtils.isEmpty(name)) return;
@@ -1101,12 +1261,39 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         if (section == 0 && query.isEmpty() && !currentPath.equals(item.path)) return false;
         if (section == 1 && item.folder) return false;
         if (section == 2 && !item.starred) return false;
-        if (section == 3 && (item.folder || (item.remoteId > 0 && !active.contains(item.id)))) return false;
+        if (section == 3 && (item.folder || (item.remoteId > 0 && !active.contains(item.id) && !downloadControls.containsKey(item.id)))) return false;
         if (!type.isEmpty() && !type.equals(item.folder ? "folder" : categoryKey(item))) return false;
         return query.isEmpty() || item.fullPath().toLowerCase().contains(query);
     }
 
+    private boolean redrawPending;
+    private final Runnable redraw = () -> {
+        redrawPending = false;
+        renderNow();
+    };
+
     private void render() {
+        if (!redrawPending && attached()) {
+            redrawPending = true;
+            AndroidUtilities.runOnUIThread(redraw, 32);
+        }
+    }
+
+    private ColdStorageHashes.Audit trashAudit;
+
+    private void showTrashAudit() {
+        if (trashAudit == null) return;
+        long bytes=0;
+        for(StorageItem item:items)if(item.trashed!=0&&!item.folder)bytes+=Math.max(0,item.size);
+        String checked=android.text.format.DateFormat.format("MMM d, h:mm a",System.currentTimeMillis()).toString();
+        ScrollView report=new ScrollView(getParentActivity());
+        report.addView(surface.audit(trashAudit.matches.size(),trashAudit.unmatched,trashAudit.unknown,
+                bytes==0?"0 B":formatSize(bytes),checked));
+        showDialog(new ColdStorageDialog(surface).setTitle("Trash Audit").setView(report)
+                .setPositiveButton("Done",null).create());
+    }
+
+    private void renderNow() {
         if (list == null || !attached()) return;
         int files = 0, folders = 0, failed = 0, transfers = 0;
         long bytes = 0;
@@ -1116,7 +1303,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                 files++;
                 bytes += Math.max(0, item.size);
                 if (item.status == STATUS_FAILED) failed++;
-                if (item.remoteId == 0 || active.contains(item.id)) transfers++;
+                if (item.remoteId == 0 || active.contains(item.id) || downloadControls.containsKey(item.id)) transfers++;
             }
             if (item.folder && item.trashed == 0) folders++;
             if (matches(item, categoryFilter)) results.add(item);
@@ -1128,8 +1315,11 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         surface.state(section, gridMode, type, SORTS[order], transfers, failed > 0);
         boolean filtered = !categoryFilter.isEmpty() || !query.isEmpty();
         String location = filtered ? "Clear Filters" : currentPath.isEmpty() ? (section == 0 ? "My Files" : TABS[section]) : "‹  " + currentPath.replace("/", "  /  ");
+        trashAudit = section == 5 ? new ColdStorageHashes.Audit(index) : null;
+        if (trashAudit != null && !filtered) location = "Trash Audit  ›";
         pathView.setText(location);
-        if (!filtered && currentPath.isEmpty()) pathView.setOnClickListener(v -> storageDetails());
+        if (trashAudit != null && !filtered) pathView.setOnClickListener(v -> showTrashAudit());
+        else if (!filtered && currentPath.isEmpty()) pathView.setOnClickListener(v -> storageDetails());
         else pathView.setOnClickListener(v -> { if (filtered) navigate(section,currentPath); else up(); });
         pathView.setTextColor(filtered || !currentPath.isEmpty() ? accent : titleColor);
         Collections.sort(results, (a, b) -> ColdStoragePlaylist.compare(a, b, order, gridMode));
@@ -1138,6 +1328,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         selectedItems.retainAll(visible);
         updateSelectionBar();
         previews.reset();
+        rowControls.clear();
         statusViews.clear();
         bars.clear();
         list.removeAllViews();
@@ -1175,8 +1366,8 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         if (!grid && item.created > 0) meta += "  ·  " + android.text.format.DateFormat.format("MMM d, yyyy", item.created);
         if (!grid && !item.path.isEmpty() && (section != 0 || !query.isEmpty())) meta += "  ·  " + item.path;
         String state = item.folder ? "" : statusLabel(item);
-        if (grid && item.status == STATUS_FAILED) state = "Failed";
-        if (grid && item.remoteId > 0 && !active.contains(item.id) && item.trashed == 0 && offline(item).isFile()) state = "Offline";
+        if (grid && item.trashed == 0 && item.status == STATUS_FAILED) state = "Failed";
+        if (grid && item.remoteId > 0 && !active.contains(item.id) && !downloadControls.containsKey(item.id) && item.trashed == 0 && offline(item).isFile()) state = "Offline";
         ColdStorageSurface.Entry view = surface.new Entry(grid, item.folder, selectionMode,
                 selectedItems.contains(item), item.starred, item.name, meta, state, statusColor(item), section != 5);
         if (item.folder) surface.folderIcon(view.tile);
@@ -1185,9 +1376,8 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                     new FrameLayout.LayoutParams(AndroidUtilities.dp(26), AndroidUtilities.dp(26), Gravity.CENTER));
             bindPreview(item, view.tile);
             bindProgress(item, view.status, (LinearLayout) view.status.getParent());
-            view.download.setEnabled(!active.contains(item.id));
-            view.download.setAlpha(active.contains(item.id) ? 0.45f : 1f);
-            view.download.setOnClickListener(v -> access(item, "Download"));
+            rowControls.put(item.id, view);
+
         }
         view.more.setOnClickListener(v -> {
             if (selectionMode) toggleSelection(item); else showItemMenu(item);
@@ -1204,21 +1394,25 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
 
     private int statusColor(StorageItem item) {
         if (item.trashed > 0) return subtitleColor;
-        if (item.status == STATUS_FAILED) return dark ? 0xffff8b8b : 0xffc62828;
-        if (item.remoteId == 0 || active.contains(item.id)) return dark ? 0xffffcc66 : 0xff9a6400;
-        return dark ? 0xff65d79b : 0xff16794f;
+        if (item.status == STATUS_FAILED) return Theme.getColor(Theme.key_text_RedRegular);
+        if (item.remoteId == 0 || active.contains(item.id)) return accent;
+        return Theme.getColor(Theme.key_windowBackgroundWhiteGreenText);
     }
 
     private String statusLabel(StorageItem item) {
-        if (item.trashed > 0) return "In Trash";
+        if (item.trashed > 0) return trashAudit != null && trashAudit.matches.containsKey(item.id)
+                ? "Exact Match" : trashAudit == null ? "In Trash"
+                : trashAudit.unverified.contains(item.id) ? "Unverified" : "No Match Found";
         TextView view = statusViews.get(item);
         if (view != null && bars.get(item).getVisibility() == View.VISIBLE) return view.getText().toString();
+        if (isTransferPaused(item)) return "Paused";
         if (active.contains(item.id)) return "Transferring…";
-        if (item.status == STATUS_UPLOADING) return "Preparing upload…";
+        if (downloadControls.containsKey(item.id)) return "Download Queued";
+        if (item.status == STATUS_UPLOADING) return "Preparing Upload…";
         if (item.status == STATUS_FAILED) {
-            return item.error.startsWith("Shorten") ? "Shorten the file or folder name" : "Upload failed · Retry from menu";
+            return item.error.equals("Cancelled by user") ? "Upload Cancelled" : item.error.startsWith("Shorten") ? "Shorten the file or folder name" : "Upload Failed · Retry from Menu";
         }
-        return (item.remoteId > 0 ? "Synced" : "Awaiting confirmation")
+        return (item.remoteId > 0 ? "Synced" : "Awaiting Confirmation")
                 + (offline(item).isFile() ? "  ·  Offline" : "");
     }
 
@@ -1233,13 +1427,16 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         if (selectedItems.contains(item)) selectedItems.remove(item);
         else selectedItems.add(item);
         if (selectedItems.isEmpty()) {
+            if(sharing!=null)sharing.cancelAdd();
             selectionMode = false;
         }
         updateSelectionBar();
         render();
     }
 
+    private View shareButton;
     private void updateSelectionBar() {
+        if(shareButton!=null)shareButton.setVisibility(section==5?View.GONE:View.VISIBLE);
         if (selectionBar == null) return;
         actions.setVisibility(selectionMode ? View.GONE : View.VISIBLE);
         surface.commands.setVisibility(selectionMode ? View.GONE : View.VISIBLE);
@@ -1249,6 +1446,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private void exitSelection() {
+        if(sharing!=null)sharing.cancelAdd();
         selectionMode = false;
         selectedItems.clear();
         updateSelectionBar();
@@ -1286,16 +1484,131 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     private interface Choice { void accept(String label); }
 
     private void menu(String title, ArrayList<String> labels, Choice choice) {
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(title)
+        showDialog(new ColdStorageDialog(surface).setTitle(title)
                 .setItems(labels.toArray(new CharSequence[0]), (d, which) -> choice.accept(labels.get(which)))
                 .setNegativeButton("Cancel", null).create());
+    }
+
+    private void compactMenu(String title, ArrayList<String> labels, Choice choice) {
+        AlertDialog[] dialog = new AlertDialog[1];
+        View body = surface.actionPanel(labels, action -> {
+            if (dialog[0] != null) dialog[0].dismiss();
+            choice.accept(action);
+        });
+        dialog[0] = new ColdStorageDialog(surface).setTitle(title).setView(body)
+                .setNegativeButton("Close", null).create();
+        showDialog(dialog[0]);
+    }
+
+    private boolean uploadRunning(StorageItem item) {
+        return item.remoteId == 0 && item.status != STATUS_FAILED &&
+                (item.status == STATUS_UPLOADING || uploadPaths.containsKey(item.remotePath)
+                || org.telegram.messenger.ColdStorageUploadFiles.isPreparing(MARKER + item.remotePath));
+    }
+
+    private boolean isTransferPaused(StorageItem item) {
+        String path = transferLocation(item);
+        ColdStorageTransfer control = downloadControls.get(item.id);
+        return pausedTransfers.contains(item.id) || (control != null && control.paused)
+                || (item.remoteId == 0 && org.telegram.messenger.ColdStorageUploadFiles.isPaused(MARKER + item.remotePath))
+                || (path != null && getFileLoader().isStorageTransferPaused(path, item.remoteId == 0));
+    }
+
+    private ArrayList<String> fileActions(StorageItem item) {
+        return ColdStorageActions.forFile(item.remoteId > 0, !TextUtils.isEmpty(item.uri) || offline(item).isFile(), uploadRunning(item),
+                downloadControls.containsKey(item.id) || active.contains(item.id) || transferLocation(item) != null && item.remoteId > 0,
+                isTransferPaused(item), item.status == STATUS_FAILED, offline(item).isFile());
+    }
+
+    private void refreshControl(StorageItem item, ColdStorageSurface.Entry row) {
+        if (item.trashed != 0) { row.download.setVisibility(View.GONE); return; }
+        boolean upload = item.remoteId == 0;
+        boolean running = upload ? uploadRunning(item) : downloadControls.containsKey(item.id)
+                || active.contains(item.id) || transferLocation(item) != null;
+        boolean paused = running && isTransferPaused(item);
+        String title = running ? (paused ? "Resume " : "Pause ") + (upload ? "Upload" : "Download")
+                : !upload ? "Download" : TextUtils.isEmpty(item.uri) ? "Check Confirmation"
+                : item.status == STATUS_FAILED ? "Retry Upload" : "Upload";
+        if (title.equals(row.download.getTag())) return;
+        row.download.setTag(title);
+        if (running) surface.transferControl(row, upload, paused, () -> setTransferPaused(item, !isTransferPaused(item)));
+        else if (!upload) surface.fileControl(row, title, ColdStorageSurface.DOWN, () -> access(item, "Download"));
+        else if (TextUtils.isEmpty(item.uri)) surface.fileControl(row, title, ColdStorageSurface.CYCLE, () -> sync(0));
+        else surface.fileControl(row, title, ColdStorageSurface.UP, () -> retryUpload(item));
+    }
+
+    private void setTransferPaused(StorageItem item, boolean pause) {
+        if (pause) pausedTransfers.add(item.id); else pausedTransfers.remove(item.id);
+        if (item.remoteId == 0) org.telegram.messenger.ColdStorageUploadFiles.setPaused(MARKER + item.remotePath, pause);
+        ColdStorageTransfer control = downloadControls.get(item.id);
+        if (control != null) control.pause(pause);
+        String transfer = transferLocation(item);
+        if (transfer != null) getFileLoader().setStorageTransferPaused(transfer, item.remoteId == 0, pause);
+        if (!pause && item.remoteId > 0 && control == null && !active.contains(item.id)) {
+            chooseDestination(new ArrayList<>(java.util.Collections.singletonList(item)));
+        }
+        if (!pause) drainDownloads();
+        render();
+    }
+
+    private void cancelTransfer(StorageItem item) {
+        if (item.remoteId == 0) {
+            org.telegram.messenger.ColdStorageUploadFiles.cancel(MARKER + item.remotePath);
+            pending.entrySet().removeIf(entry -> item.remotePath.equals(entry.getValue()));
+            for (TLRPC.Message message : getSendMessagesHelper().getActiveUploadsForDialog(owner)) {
+                if ((MARKER + item.remotePath).equals(message.message))
+                    getSendMessagesHelper().cancelSendingMessage(new MessageObject(currentAccount, message, false, false));
+            }
+            String uploadPath = uploadPaths.remove(item.remotePath);
+            if (uploadPath != null) getFileLoader().setStorageTransferPaused(uploadPath, true, false);
+            item.status = STATUS_FAILED;
+            item.error = "Cancelled by user";
+            pausedTransfers.remove(item.id);
+            saveItems();
+        } else {
+            ColdStorageTransfer control = downloadControls.get(item.id);
+            if (control != null) control.cancel();
+            String name = transferLocation(item);
+            downloadNames.remove(item.id);
+            Runnable callback = downloadCallbacks.remove(item.id);
+            ArrayList<Runnable> listeners = downloads.get(name);
+            if (listeners != null) listeners.remove(callback);
+            if (name != null && (listeners == null || listeners.isEmpty())) {
+                downloads.remove(name);
+                TLRPC.Message message = previewMessages.get(item.remoteId);
+                TLRPC.Document doc = message == null ? null : MessageObject.getDocument(message);
+                if (doc != null) getFileLoader().cancelLoadFile(doc, false);
+                getFileLoader().setStorageTransferPaused(name, false, false);
+            }
+            // Copy/export workers retain their token until their finally block completes.
+            if (!localWorkers.contains(item.id)) finishDownload(item);
+        }
+        render();
+    }
+
+    private String transferLocation(StorageItem item) {
+        if (active.contains(item.id)) return downloadNames.get(item.id);
+        if (item.remoteId == 0) return uploadPaths.get(item.remotePath);
+        TLRPC.Message message = previewMessages.get(item.remoteId);
+        TLRPC.Document document = message == null ? null : MessageObject.getDocument(message);
+        String path = document == null ? null : FileLoader.getAttachFileName(document);
+        return getFileLoader().isStorageTransferPaused(path, false) ? path : null;
     }
 
     private void showItemMenu(StorageItem item) {
         options(new ArrayList<>(java.util.Collections.singletonList(item)));
     }
 
-    private void options(ArrayList<StorageItem> selection) {
+    private ColdStorageSharing sharing;
+    private ColdStorageSharing sharing() {
+        if (sharing == null) sharing = new ColdStorageSharing(getParentActivity(), currentAccount, owner, this::attached, surface,
+                () -> { navigate(0,""); selectionMode=true; render(); showNotice("Select media, then tap Share"); },
+                id -> { android.os.Bundle args=new android.os.Bundle(); args.putLong("chat_id",id); presentFragment(new ChatActivity(args)); });
+        return sharing;
+    }
+
+    private void options(ArrayList<StorageItem> selected) {
+        final ArrayList<StorageItem> selection = new ArrayList<>(selected);
         if (selection.isEmpty()) { showNotice("Select at least one item"); return; }
         StorageItem first = selection.get(0);
         boolean single = selection.size() == 1;
@@ -1304,18 +1617,15 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             labels.add("Restore");
             labels.add("Remove from Library");
         } else {
-            if (!single) {
-                boolean filesOnly = true;
-                for (StorageItem file : selection) if (file.folder) filesOnly = false;
-                if (filesOnly) labels.add("Download");
+            for (StorageItem file : selection) {
+                if (file.folder) continue;
+                for (String action : fileActions(file)) {
+                    if (!single && (action.equals("Open") || action.equals("Share") || action.equals("Remove Offline Copy"))) continue;
+                    if (!labels.contains(action)) labels.add(action);
+                }
             }
-            if (single && !first.folder) {
-                labels.add("Open");
-                labels.add("Share");
-                labels.add("Download");
-                labels.add(offline(first).isFile() ? "Remove Offline Copy" : "Keep Offline");
-                if (first.status == STATUS_FAILED) labels.add("Retry Upload");
-            }
+            labels.add("Create Collection");
+            labels.add("Shared Collections");
             labels.add("Move to Folder");
             labels.add("Make a Copy");
             if (single) labels.add("Rename");
@@ -1324,8 +1634,30 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
             labels.add("Move to Trash");
         }
         if (single) labels.add("Details");
-        menu(single ? first.name : selection.size() + " Selected", labels, action -> {
+        compactMenu(single ? first.name : selection.size() + " Selected", labels, action -> {
+            if (action.startsWith("Pause ") || action.startsWith("Resume ") || action.startsWith("Cancel ")) {
+                for (StorageItem item : selection) if (!item.folder && fileActions(item).contains(action)) {
+                    if (action.startsWith("Cancel ")) cancelTransfer(item);
+                    else setTransferPaused(item, action.startsWith("Pause "));
+                }
+                return;
+            }
+            if (action.equals("Upload") || action.equals("Retry Upload")) {
+                for (StorageItem item : selection) if (!item.folder && fileActions(item).contains(action)) retryUpload(item);
+                return;
+            }
+            if (action.equals("Save Offline") || action.equals("Download")) {
+                ArrayList<StorageItem> eligible = new ArrayList<>();
+                for (StorageItem item : selection) if (!item.folder && fileActions(item).contains(action)) eligible.add(item);
+                exitSelection();
+                if (action.equals("Download")) chooseDestination(eligible);
+                else for (StorageItem item : eligible) access(item, "Keep Offline");
+                return;
+            }
             switch (action) {
+                case "Create Collection": sharing().share(selection, items); return;
+                case "Shared Collections": sharing().manage(); return;
+                case "Check Confirmation": sync(0); return;
                 case "Move to Folder":
                 case "Make a Copy":
                     chooseFolder(selection, action.equals("Make a Copy"));
@@ -1344,11 +1676,6 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
                     return;
                 case "Details": details(first); return;
                 case "Rename": rename(first); return;
-                case "Download":
-                    exitSelection();
-                    chooseDestination(selection);
-                    return;
-                case "Retry Upload": retryUpload(first); return;
                 case "Remove Offline Copy":
                     if (first.remoteId == 0 && TextUtils.isEmpty(first.uri)) {
                         showNotice("Sync before removing the only available copy.");
@@ -1382,7 +1709,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private void confirmRemoval(ArrayList<StorageItem> selection, boolean purge) {
-        showDialog(new AlertDialog.Builder(getParentActivity())
+        showDialog(new ColdStorageDialog(surface)
                 .setTitle(purge ? "Remove from Library?" : "Move to Trash?")
                 .setMessage(purge ? "Remove these entries and their offline copies on this device. Cloud originals are retained. This cannot be undone."
                         : "Selected items and folder contents can be restored from Trash on this device.")
@@ -1403,14 +1730,36 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private void details(StorageItem item) {
-        String detail = (item.folder ? folderCount(item) + " items" : fileType(item) + "  ·  " + formatSize(item.size))
-                + "\nMy Files / " + item.fullPath()
-                + "\nAdded " + android.text.format.DateFormat.format("MMM d, yyyy · h:mm a", item.created);
-        if (!item.folder) detail += "\n" + statusLabel(item) + "\n\nSHA-256\n"
-                + (item.sha256.isEmpty() ? "Pending verification" : item.sha256);
-        if (item.trashed > 0) detail += "\nTrashed " + android.text.format.DateFormat.format("MMM d, yyyy", item.trashed);
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(item.name)
-                .setMessage(detail).setPositiveButton("Done", null).create());
+        long bytes = Math.max(0,item.size), localBytes = offline(item).length();
+        int files = 0, folders = 0;
+        if (item.folder) {
+            bytes = 0; localBytes = 0;
+            for (StorageItem child : items) {
+                if (!item.contains(child) || child.trashed != 0) continue;
+                if (child.folder) folders++;
+                else { files++; bytes += Math.max(0,child.size); localBytes += offline(child).length(); }
+            }
+        }
+        ArrayList<String> labels = new ArrayList<>(), values = new ArrayList<>();
+        labels.add("Location"); values.add("My Files / " + item.fullPath());
+        labels.add("Added"); values.add(android.text.format.DateFormat.format("MMM d, yyyy · h:mm a", item.created).toString());
+        labels.add("Available Offline"); values.add(localBytes == 0 ? "0 B" : formatSize(localBytes));
+        if (!item.folder) {
+            labels.add("Status"); values.add(statusLabel(item));
+            labels.add("SHA-256"); values.add(item.sha256.isEmpty() ? "Pending Verification" : item.sha256);
+        }
+        if (item.trashed > 0) {
+            if (trashAudit != null && trashAudit.matches.containsKey(item.id)) {
+                labels.add("Matches"); values.add(trashAudit.matches.get(item.id).fullPath());
+            }
+            labels.add("Trashed"); values.add(android.text.format.DateFormat.format("MMM d, yyyy", item.trashed).toString());
+        }
+        ScrollView scroll = new ScrollView(getParentActivity());
+        scroll.addView(surface.itemDetails(bytes == 0 ? "0 B" : formatSize(bytes),
+                item.folder ? ColdStorageSurface.count(files,"file") + "  ·  " + ColdStorageSurface.count(folders,"folder") : fileType(item),
+                labels.toArray(new String[0]), values.toArray(new String[0])));
+        showDialog(new ColdStorageDialog(surface).setTitle(item.name)
+                .setView(scroll).setPositiveButton("Done", null).create());
     }
 
     private void storageDetails() {
@@ -1441,18 +1790,23 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         long checked = preferences.getLong("checked", 0);
         String last = checked == 0 ? "Pending" : android.text.format.DateFormat.format("MMM d, h:mm a", checked).toString();
         String counts = ColdStorageSurface.count(files, "file") + "  ·  " + ColdStorageSurface.count(folders, "folder");
-        View report = surface.breakdown(bytes == 0 ? "0 B" : formatSize(bytes), counts,
+        LinearLayout report = surface.breakdown(bytes == 0 ? "0 B" : formatSize(bytes), counts,
                 new String[]{"Videos", "Images", "Audio", "Documents", "Other"}, sizes, values,
                 offlineBytes == 0 ? "0 B" : formatSize(offlineBytes), last, synced, pendingCount, failed);
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Storage Details")
+        TextView sharedLink=surface.dialogText("Shared Collections  ›",true);
+        sharedLink.setPadding(0,0,0,0);
+        report.addView(sharedLink,-1,-2);
+        AlertDialog storageDialog=new ColdStorageDialog(surface).setTitle("Storage Details")
                 .setView(report).setNeutralButton("Generate Hashes", (dialog, which) ->
                         AndroidUtilities.runOnUIThread(() -> {
-                            if (attached()) showDialog(new AlertDialog.Builder(getParentActivity())
+                            if (attached()) showDialog(new ColdStorageDialog(surface)
                                     .setTitle("Generate SHA-256 Hashes")
                                     .setMessage("Checking older files may require downloading them. Continue?")
                                     .setPositiveButton("Continue", (d, i) -> enqueueCheck(() -> fillHashes(null, new ColdStorageBatch())))
                                     .setNegativeButton("Cancel", null).create());
-                        }, 180)).setPositiveButton("Done", null).create());
+                        }, 180)).setPositiveButton("Done", null).create();
+        sharedLink.setOnClickListener(v->{storageDialog.dismiss();sharing().manage();});
+        showDialog(storageDialog);
     }
 
     private void retryUpload(StorageItem item) {
@@ -1484,7 +1838,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         LinearLayout box = new LinearLayout(getParentActivity());
         box.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(4), AndroidUtilities.dp(20), 0);
         box.addView(input, new LinearLayout.LayoutParams(-1, -2));
-        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Rename").setView(box)
+        showDialog(new ColdStorageDialog(surface).setTitle("Rename").setView(box)
                 .setPositiveButton("Save", (dialog, which) -> {
                     String name = input.getText().toString().trim().replace("/", "_");
                     if (TextUtils.isEmpty(name) || name.equals(item.name)) return;
@@ -1550,7 +1904,18 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
         }
     }
 
+    private boolean dirty;
+    private final Runnable flushChanges = this::persistItems;
+
     private void saveItems() {
+        if (!dirty) {
+            dirty = true;
+            AndroidUtilities.runOnUIThread(flushChanges, 250);
+        }
+    }
+
+    private void persistItems() {
+        dirty = false;
         JSONArray array = new JSONArray();
         try {
             for (StorageItem item : items) {
@@ -1624,7 +1989,7 @@ public class ColdStorageActivity extends BaseFragment implements NotificationCen
     }
 
     private String formatSize(long bytes) {
-        if (bytes <= 0) return "size unknown";
+        if (bytes <= 0) return "Size Unknown";
         if (bytes < 1024) return bytes + " B";
         if (bytes < 1024 * 1024) return new DecimalFormat("0.0").format(bytes / 1024.0) + " KB";
         if (bytes < 1024L * 1024L * 1024L) return new DecimalFormat("0.0").format(bytes / (1024.0 * 1024.0)) + " MB";

@@ -30591,9 +30591,41 @@ public class TLRPC {
     }
 
     @Keep
+    public static class TL_updateBotChatInviteRequester extends Update {
+        public static final int constructor = 0x7cb34d79;
+        public int flags, date, qts;
+        public long user_id, query_id;
+        public Peer peer;
+        public String about;
+        public ExportedChatInvite invite;
+        public void readParams(InputSerializedData in, boolean e) {
+            flags = in.readInt32(e);
+            peer = Peer.TLdeserialize(in, in.readInt32(e), e);
+            date = in.readInt32(e);
+            user_id = in.readInt64(e);
+            about = in.readString(e);
+            invite = ExportedChatInvite.TLdeserialize(in, in.readInt32(e), e);
+            qts = in.readInt32(e);
+            if ((flags & 1) != 0) query_id = in.readInt64(e);
+        }
+        public void serializeToStream(OutputSerializedData out) {
+            out.writeInt32(constructor);
+            out.writeInt32(flags);
+            peer.serializeToStream(out);
+            out.writeInt32(date);
+            out.writeInt64(user_id);
+            out.writeString(about);
+            invite.serializeToStream(out);
+            out.writeInt32(qts);
+            if ((flags & 1) != 0) out.writeInt64(query_id);
+        }
+    }
+
     public static abstract class Update extends TLObject {
         public static TLRPC.Update fromConstructor(int constructor) {
             switch (constructor) {
+                case TL_updateBotChatInviteRequester.constructor:
+                    return new TL_updateBotChatInviteRequester();
                 case TL_update.TL_updateBotMessageReaction.constructor:
                     return new TL_update.TL_updateBotMessageReaction();
                 case TL_update.TL_updateBotMessageReactions.constructor:

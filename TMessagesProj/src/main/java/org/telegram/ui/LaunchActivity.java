@@ -408,6 +408,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
         instance = this;
         ApplicationLoader.postInitApplication();
+        if (org.telegram.messenger.TenseiConfig.foregroundKeepAlive) {
+            org.telegram.messenger.TenseiKeepAliveService.start(this);
+        }
         AndroidUtilities.checkDisplaySize(this, getResources().getConfiguration());
         currentAccount = UserConfig.selectedAccount;
         registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));

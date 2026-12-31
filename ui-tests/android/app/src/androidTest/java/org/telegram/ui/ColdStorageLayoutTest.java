@@ -17,6 +17,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import java.io.*;
+import org.telegram.ui.ActionBar.Theme;
 
 @RunWith(AndroidJUnit4.class)
 public class ColdStorageLayoutTest {
@@ -31,6 +32,84 @@ public class ColdStorageLayoutTest {
         });
     }
 
+    @Test public void itemDetailsWrapPathsAndHashesAtPhoneWidths() {
+        var runner = InstrumentationRegistry.getInstrumentation();
+        runner.runOnMainSync(() -> {
+            Context context = new android.view.ContextThemeWrapper(runner.getTargetContext(), android.R.style.Theme_Material_Light_NoActionBar);
+            float scale = context.getResources().getDisplayMetrics().density;
+            for (boolean night : new boolean[]{false,true}) {
+                Theme.night = night;
+                ColdStorageSurface surface = new ColdStorageSurface(context,night);
+                LinearLayout audit = surface.audit(12,0,0,"122 MB","Dec 30, 2:08 am");
+                measure(audit,280,560,scale);
+                assertEquals("12 files",((TextView)audit.getChildAt(0)).getText().toString());
+                assertEquals(1,((LinearLayout)audit.getChildAt(2)).getChildCount());
+                screenshot(context,audit,night?"trash-audit-dark":"trash-audit-light");
+                LinearLayout empty = surface.audit(0,0,0,"0 B","Now");
+                measure(empty,280,560,scale);
+                assertEquals(0,((LinearLayout)empty.getChildAt(2)).getChildCount());
+                LinearLayout summary = surface.overview("12 collections","Access overview",
+                        new String[]{"Active","Expired","Revoked"},new long[]{7,3,2},
+                        new String[]{"7","3","2"},new int[]{0xff13a997,0xffe79533,0xffdb5860},true);
+                measure(summary,280,560,scale);
+                screenshot(context,summary,night?"collection-summary-dark":"collection-summary-light");
+                String path = "My Files / Creator Collection / A very long folder name / a-very-long-video-filename-for-the-details-dialog.mp4";
+                LinearLayout details = surface.itemDetails("45.5 MB","Video",new String[]{"Location","SHA-256"},
+                        new String[]{path,"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"});
+                measure(details,280,700,scale);
+                TextView location = (TextView) details.getChildAt(4);
+                TextView hash = (TextView) details.getChildAt(6);
+                assertEquals(path,location.getText().toString());
+                assertTrue(location.getLineCount()>1);
+                assertTrue(hash.getLineCount()>1);
+                assertEquals(null,location.getEllipsize());
+                screenshot(context,details,night?"file-details-dark":"file-details-light");
+            }
+        });
+    }
+
+    @Test public void compactActionsAndSpeedStripAtPhoneWidths() {
+        var runner = InstrumentationRegistry.getInstrumentation();
+        runner.runOnMainSync(() -> {
+            Context c = new android.view.ContextThemeWrapper(runner.getTargetContext(), android.R.style.Theme_Material_Light_NoActionBar);
+            float density = c.getResources().getDisplayMetrics().density;
+            for (int width : new int[]{320,412,430}) {
+                ColdStorageSurface surface = new ColdStorageSurface(c,false);
+                surface.totals("45.5 GB",3183,22);
+                surface.transferSpeed.setText("↑ 12.5 MB/s    ·    ↓ 12.5 MB/s");
+                measure(surface,width,720,density);
+                Rect size = bounds(surface,surface.amount), speed = bounds(surface,surface.transferSpeed);
+                assertTrue(speed.top >= size.bottom);
+                assertEquals((int)(width*density+0.5f),surface.transferSpeed.getWidth());
+                assertEquals(1,surface.transferSpeed.getLineCount());
+                java.util.ArrayList<String> picked = new java.util.ArrayList<>();
+                LinearLayout panel=surface.actionPanel(java.util.Arrays.asList("Pause Upload","Resume Download","Cancel Upload","Retry Upload","Download","Save Offline","Move to Folder","Rename","Star","Details"),picked::add);
+                panel.measure(View.MeasureSpec.makeMeasureSpec(Math.round((width-40)*density),View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(Math.round(600*density),View.MeasureSpec.AT_MOST));
+                panel.layout(0,0,panel.getMeasuredWidth(),panel.getMeasuredHeight());
+                assertTrue(panel.getMeasuredHeight() < 300*density);
+                assertEquals(4,panel.getChildCount());
+                TextView firstButton = (TextView)((LinearLayout)panel.getChildAt(0)).getChildAt(0);
+                assertTrue("Primary button must have a visible width",firstButton.getWidth() > 50*density);
+                assertTrue("Primary button must have a visible height",firstButton.getHeight() > 40*density);
+                Bitmap painted=Bitmap.createBitmap(panel.getWidth(),panel.getHeight(),Bitmap.Config.ARGB_8888);
+                panel.draw(new Canvas(painted));
+                int bluePixels=0;
+                for(int y=0;y<Math.min(painted.getHeight(),Math.round(52*density));y++)
+                    for(int x=0;x<painted.getWidth();x++) {
+                        int pixel=painted.getPixel(x,y);
+                        if(Color.blue(pixel)>Color.red(pixel)+50 && Color.blue(pixel)>Color.green(pixel)+20)bluePixels++;
+                    }
+                painted.recycle();
+                assertTrue("Primary action labels must be painted",bluePixels>10);
+                firstButton.performClick();
+                assertEquals(java.util.Arrays.asList("Pause Upload"),picked);
+                assertTrue(panel.getChildAt(3) instanceof android.widget.Spinner);
+                screenshot(c,panel,"compact-actions-"+width);
+            }
+        });
+    }
+
     private Rect bounds(LinearLayout root, View child) {
         Rect r = new Rect(0,0,child.getWidth(),child.getHeight());
         root.offsetDescendantRectToMyCoords(child,r);
@@ -39,7 +118,11 @@ public class ColdStorageLayoutTest {
 
     private void render(Context context, int width, boolean night, boolean grid) {
         float scale = context.getResources().getDisplayMetrics().density;
+        Theme.night = night;
         ColdStorageSurface s = new ColdStorageSurface(context,night);
+        assertEquals(Theme.getColor(Theme.key_windowBackgroundWhite),s.paper);
+        assertEquals(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText),s.blue);
+        assertEquals(Theme.getColor(Theme.key_actionBarDefault),s.header);
         s.totals("908.2 MB",38,1);
         s.state(0,grid,"All Types","Name",0,false);
         s.syncState(false,false);

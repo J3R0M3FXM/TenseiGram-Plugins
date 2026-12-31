@@ -4,6 +4,7 @@ package org.telegram.ui;
 final class ColdStorageBatch {
     enum Action { OVERWRITE, RENAME, SKIP }
 
+    Action duplicateChoice;
     private Action action;
     private boolean overwriteDifferent;
 

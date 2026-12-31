@@ -44,8 +44,7 @@ jobs:
           ram-size: 2048M
           disable-animations: true
           script: |
-            bash ./gradlew -p ui-tests/android :app:connectedDebugAndroidTest --no-daemon --max-workers=2
-            adb pull /sdcard/Download/OneGramUiChecks ui-tests/android/app/build/reports/androidTests/connected/screenshots
+            bash -c 'trap "mkdir -p ui-tests/android/app/build/reports/androidTests/connected; adb pull /sdcard/Download/OneGramUiChecks ui-tests/android/app/build/reports/androidTests/connected/screenshots || true" EXIT; bash ./gradlew -p ui-tests/android :app:connectedDebugAndroidTest --no-daemon --max-workers=2'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

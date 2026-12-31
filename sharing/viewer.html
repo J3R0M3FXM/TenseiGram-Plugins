@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shared with you</title>
+<style>
+body{background:var(--tg-theme-bg-color,#fff);color:var(--tg-theme-text-color,#142536);font:16px system-ui;margin:20px auto;padding:0 16px;max-width:760px}h1{font-size:24px}small{color:var(--tg-theme-hint-color,#647487)}button,input,a{display:block;box-sizing:border-box;border:none;border-radius:12px;padding:14px;width:100%;margin:8px 0;font:inherit;overflow-wrap:anywhere;background:var(--tg-theme-secondary-bg-color,#eef4fa);color:inherit;text-align:left}a,button.primary{background:var(--tg-theme-button-color,#2481cc);color:var(--tg-theme-button-text-color,white);text-align:center;text-decoration:none}video,img,audio{width:100%;max-height:52vh;border-radius:12px}
+</style>
+<small>ONEGRAM · COLD STORAGE</small><h1>Shared with you</h1><div id="status" role="status">Checking access…</div>
+<form hidden><input type="password" inputmode="numeric" required maxlength="12" placeholder="Access PIN" aria-label="Access PIN"><button class="primary">Unlock</button></form>
+<section></section><main></main>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+const app=window.Telegram?.WebApp, id=app?.initDataUnsafe?.start_param
+const $=s=>document.querySelector(s),msg=$('#status'),form=$('form'),player=$('section')
+app?.ready()
+async function openShare(pin=''){
+ if(!app?.initData||!/^[-\w]{32}$/.test(id)){msg.textContent='Open the original link in Telegram.';return}
+ try{
+ const r=await fetch('/open/'+id,{method:'POST',body:JSON.stringify({init:app.initData,pin})})
+ if(!r.ok){msg.textContent=r.status===429?'Too many attempts. Try again in 15 minutes.':'Check your access or PIN, or reopen the original link.';return}
+ const info=await r.json()
+ form.hidden=!info.pin
+ if(info.pin){msg.textContent='Enter the PIN from the sender.';return}
+ $('input').value=''
+ msg.textContent=info.files.length+' files · '+(info.until?'Expires '+new Date(info.until).toLocaleString():'No expiry')
+ function show(i){
+ player.replaceChildren()
+ const name=info.files[i],tag=/\.(png|webp|jpe?g)$/i.test(name)?'img':/\.(mp3|ogg|m4a)$/i.test(name)?'audio':'video'
+ const media=document.createElement(tag)
+ media.controls=true;media.playsInline=true;media.setAttribute('controlslist','nodownload')
+ media.onerror=()=>media.replaceWith(document.createTextNode('Preview unavailable. Check file compatibility or access.'))
+ media.src='/stream/'+id+'/'+i;player.append(media)
+ if(info.download){const a=document.createElement('a');a.href='/download/'+id+'/'+i;a.textContent='Download';a.download='';player.append(a)}
+ player.scrollIntoView()
+ }
+ info.files.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>show(i);$('main').append(b)})
+ if(info.files.length===1)show(0)
+ }catch{msg.textContent='Connection failed. Reopen this link.'}
+}
+form.onsubmit=e=>{e.preventDefault();openShare($('input').value)}
+openShare()
+</script></html>

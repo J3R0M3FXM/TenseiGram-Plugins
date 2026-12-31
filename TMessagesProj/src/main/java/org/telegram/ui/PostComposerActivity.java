@@ -15,6 +15,7 @@ import org.telegram.ui.Components.EditTextCaption;
 import org.telegram.ui.Components.URLSpanReplacement;
 import org.telegram.ui.Components.composer.ComposerScheduleView;
 import org.telegram.ui.Components.composer.ComposerSurface;
+import org.telegram.ui.Components.composer.ComposerVideo;
 import org.telegram.ui.Components.composer.ComposerTextTools;
 import org.telegram.ui.Components.composer.MessagingUi;
 import org.telegram.ui.Stories.recorder.StoryEntry;
@@ -843,9 +844,9 @@ public class PostComposerActivity extends BaseFragment {
           throw new IOException("Enter a message for the buttons.");
         if (caption.length() > (media == null ? 4096 : 1024))
           throw new IOException("Bot posts allow 4096 characters or 1024 with media.");
-        if (media != null && new File(media.path).length() > (media.isVideo ? 50L : 10L) * 1024 * 1024)
-          throw new IOException("For bot posts use a photo up to 10 MiB or an MP4 up to 50 MiB.");
-        if (media != null && media.videoEditedInfo != null && media.videoEditedInfo.needConvert())
+        if (media != null && !media.isVideo && new File(media.path).length() > 10L * 1024 * 1024)
+          throw new IOException("Bot photos must be 10 MiB or smaller.");
+        if (media != null && hasVideoEdits(media.videoEditedInfo))
           throw new IOException("Choose an original video for a bot post.");
       }
       if (destinations.isEmpty() && !myStory.isChecked() && !xPost.isChecked())
@@ -896,10 +897,11 @@ public class PostComposerActivity extends BaseFragment {
           "Queue "
               + destinations.size()
               + (buttons == 0 ? " Telegram chat/group/channel messages "
-                  : " plain-text Telegram posts via the PRIME bot with " + buttons + " deep-link button(s) ")
+                  : " Telegram posts via the PRIME bot with " + buttons + " inline button(s) ")
               + when
               + (myStory.isChecked() ? ", plus My Story (" + audience.getSelectedItem() + ")" : "")
               + "?"
+              + (buttons > 0 && needsBotCopy() ? " A smaller video copy will be prepared for Telegram. Your original stays unchanged." : "")
               + (buttons > 0 ? " Review delivery in PRIME Admin. Story and X run only after all bot posts are confirmed." : "")
               + (date > 0 && myStory.isChecked()
                   ? " Android may delay scheduled story publication."
@@ -1046,7 +1048,80 @@ public class PostComposerActivity extends BaseFragment {
         });
   }
 
-  private void reviewBotPost(LinkedHashSet<Long> destinations, StoryEntry story) throws Exception {
+  // needConvert() also returns true for unedited, non-round gallery videos.
+  private static boolean hasVideoEdits(VideoEditedInfo info) {
+    return info != null && (info.muted || info.volume != 1f || info.roundVideo
+        || !info.mixedSoundInfos.isEmpty() || info.mediaEntities != null || info.paintPath != null
+        || info.blurPath != null || info.filterState != null || info.cropState != null
+        || info.startTime > 0 || (info.endTime > 0 && info.endTime != info.estimatedDuration
+        && info.endTime != info.originalDuration));
+  }
+
+  private boolean needsBotCopy() {
+    return media != null && media.isVideo && new File(media.path).length() > ComposerVideo.MAX_UPLOAD;
+  }
+
+  private volatile boolean cancelBotCopy;
+
+  @Override
+  public void onFragmentDestroy() {
+    cancelBotCopy = true;
+    super.onFragmentDestroy();
+  }
+
+  private void prepareBotPost(LinkedHashSet<Long> destinations, StoryEntry story) throws Exception {
+    File source = media == null ? null : new File(media.path);
+    if (!needsBotCopy()) {
+      reviewBotPost(destinations, story, source, false);
+      return;
+    }
+    String expected = draftId;
+    File cache = getContext().getCacheDir();
+    busy = true;
+    surface.links.setVisibility(View.GONE);
+    caption.setEnabled(false);
+    myStory.setEnabled(false);
+    xPost.setEnabled(false);
+    audience.setEnabled(false);
+    status.setText("Compressing video for Telegram…");
+    new Thread(() -> {
+      File result = null;
+      Exception failure = null;
+      try {
+        result = ComposerVideo.prepare(source, cache, new MediaController.VideoConvertorListener() {
+          public boolean checkConversionCanceled() { return cancelBotCopy; }
+          public void didWriteData(long size, float progress) {}
+        });
+      } catch (Exception e) {
+        failure = e;
+      }
+      File copy = result;
+      Exception problem = failure;
+      AndroidUtilities.runOnUIThread(() -> {
+        busy = false;
+        if (cancelBotCopy || !owns() || !expected.equals(draftId) || submitted || getParentActivity() == null) {
+          if (copy != null) copy.delete();
+          return;
+        }
+        surface.links.setVisibility(View.VISIBLE);
+        caption.setEnabled(true);
+        myStory.setEnabled(true);
+        xPost.setEnabled(true);
+        audience.setEnabled(true);
+        status.setText("");
+        try {
+          if (problem != null) throw problem;
+          reviewBotPost(destinations, story, copy, true);
+        } catch (Exception e) {
+          if (copy != null) copy.delete();
+          error(e);
+        }
+      });
+    }, "ComposerVideo").start();
+  }
+
+  private void reviewBotPost(LinkedHashSet<Long> destinations, StoryEntry story,
+      File attachment, boolean temporary) throws Exception {
     org.json.JSONArray peers = new org.json.JSONArray();
     for (long id : destinations) {
       TLRPC.Chat chat = id < 0 ? getMessagesController().getChat(-id) : null;
@@ -1067,7 +1142,7 @@ public class PostComposerActivity extends BaseFragment {
     PrimeServiceActivity review = new PrimeServiceActivity(args);
     review.setCurrentAccount(currentAccount);
     String expected = draftId;
-    review.setComposerPost(post, media == null ? null : new File(media.path), () -> {
+    review.setComposerPost(post, attachment, temporary, () -> {
       if (!owns() || !expected.equals(draftId) || submitted) return;
       busy = true;
       afterBotDelivery = () -> {
@@ -1087,7 +1162,7 @@ public class PostComposerActivity extends BaseFragment {
             "The selected time is too close or has passed. Choose a new schedule before posting.");
       freeze();
       if (!destinations.isEmpty() && surface.links.collect(true).length() > 0) {
-        reviewBotPost(destinations, story);
+        prepareBotPost(destinations, story);
         return;
       }
       record.setProperty("state", "submitted — check native queues");

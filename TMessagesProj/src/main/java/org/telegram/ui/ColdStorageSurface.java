@@ -8,6 +8,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 import androidx.core.graphics.PathParser;
+import org.telegram.ui.ActionBar.Theme;
 
 
 /** Native presentation shared by the file browser and Android layout checks. */
@@ -32,11 +33,12 @@ final class ColdStorageSurface extends LinearLayout {
     static final String[] TABS = {"Files","Recent","Starred","Transfers","Offline","Trash"};
 
     final int paper, ink, muted, blue, line, base, selected, green;
+    final int header, headerText, headerIcon, buttonText, error;
     final Typeface regular, bold, heading;
     final boolean dark;
     final EditText search;
-    final TextView summary, amount, path, upload;
-    final ImageView sync, sort, filter, viewMode, select, newFolder;
+    final TextView summary, amount, path, upload, transferSpeed;
+    final ImageView shared, sync, sort, filter, viewMode, select, newFolder;
     final ImageView[] navIcons = new ImageView[6];
     final TextView[] tabs = new TextView[6];
     final LinearLayout list, nav, commands;
@@ -113,7 +115,7 @@ final class ColdStorageSurface extends LinearLayout {
         v.setContentDescription(name);
         v.setScaleType(ImageView.ScaleType.CENTER);
         v.setImageDrawable(glyph(icon,color,21));
-        v.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x246499ff),null,panel(0xffffffff,4)));
+        v.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(selected),null,panel(Color.TRANSPARENT,4)));
         parent.addView(v,dp(44),dp(46));
         return v;
     }
@@ -121,14 +123,19 @@ final class ColdStorageSurface extends LinearLayout {
     ColdStorageSurface(Context c, boolean night) {
         super(c);
         dark = night;
-        base = dark ? 0xff111b29 : 0xfff2f5f9;
-        paper = dark ? 0xff1b293a : Color.WHITE;
-        ink = dark ? 0xffeef5ff : 0xff142b43;
-        muted = dark ? 0xffb0c2d8 : 0xff52677e;
-        blue = dark ? 0xff86bdff : 0xff115abd;
-        selected = dark ? 0xff20416a : 0xffe0efff;
-        green = dark ? 0xff70d9c3 : 0xff087765;
-        line = dark ? 0xff304257 : 0xffdce4ee;
+        base = Theme.getColor(Theme.key_windowBackgroundGray);
+        paper = Theme.getColor(Theme.key_windowBackgroundWhite);
+        ink = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
+        muted = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText);
+        blue = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText);
+        selected = Theme.getColor(Theme.key_listSelector);
+        green = Theme.getColor(Theme.key_windowBackgroundWhiteGreenText);
+        line = Theme.getColor(Theme.key_divider);
+        header = Theme.getColor(Theme.key_actionBarDefault);
+        headerText = Theme.getColor(Theme.key_actionBarDefaultTitle);
+        headerIcon = Theme.getColor(Theme.key_actionBarDefaultIcon);
+        buttonText = Theme.getColor(Theme.key_featuredStickers_buttonText);
+        error = Theme.getColor(Theme.key_text_RedRegular);
         regular = Typeface.createFromAsset(c.getAssets(),"fonts/Lato-Regular.ttf");
         bold = Typeface.createFromAsset(c.getAssets(),"fonts/Lato-Bold.ttf");
         heading = Typeface.createFromAsset(c.getAssets(),"fonts/RobotoCondensed-Variable.ttf");
@@ -136,31 +143,34 @@ final class ColdStorageSurface extends LinearLayout {
         setBackgroundColor(base);
 
         LinearLayout head = row();
-        head.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{NAVY,0xff123f68}));
+        head.setBackgroundColor(header);
         head.setPadding(dp(14),dp(6),dp(4),dp(10));
         LinearLayout usage = column();
         usage.setMinimumHeight(dp(48));
-        amount = text("",21,Color.WHITE,heading);
-        summary = text("",12,0xffc7def4,regular);
+        amount = text("",21,headerText,heading);
+        summary = text("",12,headerText,regular);
+        transferSpeed = text("↑ 0 B/s    ·    ↓ 0 B/s",12,headerIcon,regular);
+        transferSpeed.setBackgroundColor(header);
+        transferSpeed.setPadding(dp(14),0,dp(14),0);
+        transferSpeed.setGravity(Gravity.CENTER_VERTICAL);
         usage.addView(amount);
         usage.addView(summary);
-        TextView logo = text("",12,Color.WHITE,regular);
-        logo.setCompoundDrawables(glyph(CLOUD,0xff74ddda,28),null,null,null);
-        head.addView(logo,dp(38),dp(48));
+        shared = tool(head,"M8 11l8-5M8 13l8 5M5 9a3 3 0 1 0 .1 0M18 2a3 3 0 1 0 .1 0M18 16a3 3 0 1 0 .1 0","Shared Collections",headerIcon);
         head.addView(usage,fill());
-        tabs[3] = text("Transfers",13,Color.WHITE,bold);
-        tabs[3].setCompoundDrawables(glyph(ARROWS,0xff89d7ff,18),null,null,null);
+        tabs[3] = text("Transfers",13,headerText,bold);
+        tabs[3].setCompoundDrawables(glyph(ARROWS,headerIcon,18),null,null,null);
         tabs[3].setCompoundDrawablePadding(dp(4));
         inset(tabs[3],5,0);
         tabs[3].setMinHeight(dp(46));
         head.addView(tabs[3]);
-        sync = tool(head,CYCLE,"Sync Now",Color.WHITE);
+        sync = tool(head,CYCLE,"Sync Now",headerIcon);
         addView(head);
+        addView(transferSpeed,new LayoutParams(-1,dp(26)));
         commands = row();
         commands.setBackgroundColor(paper);
         inset(commands,12,8);
         search = new EditText(c);
-        search.setHint("Search files");
+        search.setHint("Search Files");
         search.setSingleLine(true);
         search.setTextSize(14);
         search.setTypeface(regular);
@@ -172,10 +182,10 @@ final class ColdStorageSurface extends LinearLayout {
         inset(search,10,0);
         commands.addView(search,new LayoutParams(0,dp(44),1));
         newFolder = tool(commands,FOLDER+" M12 10v7M8.5 13.5h7","New Folder",blue);
-        upload = text("Upload",14,Color.WHITE,bold);
-        upload.setCompoundDrawables(glyph(UP,Color.WHITE,18),null,null,null);
+        upload = text("Upload",14,buttonText,bold);
+        upload.setCompoundDrawables(glyph(UP,buttonText,18),null,null,null);
         upload.setCompoundDrawablePadding(dp(6));
-        upload.setBackground(panel(0xff135ec5,6));
+        upload.setBackground(panel(Theme.getColor(Theme.key_windowBackgroundWhiteBlueButton),6));
         inset(upload,12,0);
         commands.addView(upload,-2,dp(44));
         addView(commands);
@@ -230,7 +240,7 @@ final class ColdStorageSurface extends LinearLayout {
             tabTarget(i).setBackgroundColor(i==section ? selected : paper);
         }
         tabs[3].setText(transfers>0 ? "Transfers ("+transfers+")" : "Transfers");
-        tabs[3].setTextColor(failure ? 0xffffb8af : Color.WHITE);
+        tabs[3].setTextColor(failure ? error : headerText);
         filter.setContentDescription("Filter by Type, "+type);
         filter.setBackgroundColor("All Types".equals(type) ? Color.TRANSPARENT : selected);
         sort.setContentDescription("Sort by "+order);
@@ -243,7 +253,7 @@ final class ColdStorageSurface extends LinearLayout {
     void syncState(boolean active, boolean retry) {
         sync.setContentDescription(active ? "Syncing" : retry ? "Retry Sync" : "Sync Now");
         sync.setEnabled(!active);
-        sync.setImageDrawable(glyph(CYCLE,retry ? 0xffffb8af : Color.WHITE,21));
+        sync.setImageDrawable(glyph(CYCLE,retry ? error : headerIcon,21));
         sync.clearAnimation();
         if (active) {
             android.view.animation.RotateAnimation spin = new android.view.animation.RotateAnimation(0,360,1,.5f,1,.5f);
@@ -253,7 +263,7 @@ final class ColdStorageSurface extends LinearLayout {
         }
     }
 
-    private void rule(LinearLayout parent) {
+    void rule(LinearLayout parent) {
         View v = new View(getContext());
         v.setBackgroundColor(line);
         parent.addView(v,-1,Math.max(1,dp(1)));
@@ -284,7 +294,7 @@ final class ColdStorageSurface extends LinearLayout {
                     super.onMeasure(width,height);
                 }
             };
-            tile.setBackgroundColor(folder ? Color.TRANSPARENT : dark ? 0xff253950 : 0xffe5edf7);
+            tile.setBackgroundColor(folder ? Color.TRANSPARENT : base);
             if (grid) root.addView(tile,-1,-2);
             else {
                 root.setPadding(dp(10),dp(8),dp(2),dp(8));
@@ -298,7 +308,7 @@ final class ColdStorageSurface extends LinearLayout {
             }
             detail = text(meta,grid ? 11 : 12,muted,regular);
             status = text(state,12,tint,bold);
-            if (grid && state.equals("Awaiting confirmation")) {
+            if (grid && state.equals("Awaiting Confirmation")) {
                 status.setText("Pending");
                 status.setContentDescription(state);
             }
@@ -345,11 +355,11 @@ final class ColdStorageSurface extends LinearLayout {
             final Path back = PathParser.createPathFromPathData("M1 6Q1 3 4 3H9L12 6H21Q23 6 23 9V18Q23 21 20 21H4Q1 21 1 18Z");
             @Override protected void onDraw(Canvas c) {
                 c.scale(getWidth()/24f,getHeight()/24f);
-                paint.setColor(0xff1c61c6);
+                paint.setColor(blue);
                 c.drawPath(back,paint);
-                paint.setColor(0xff8cc8ff);
+                paint.setColor(selected);
                 c.drawRoundRect(3,8,21,17,1,1,paint);
-                paint.setColor(0xff4896f5);
+                paint.setColor(blue);
                 c.drawRoundRect(1,10,23,21,2,2,paint);
             }
         };
@@ -389,33 +399,168 @@ final class ColdStorageSurface extends LinearLayout {
         parent.addView(r);
     }
 
-    LinearLayout breakdown(String total, String counts, String[] labels, long[] sizes, String[] values,
-                           String offline, String last, int synced, int pending, int failed) {
+    void fileControl(Entry entry,String title,String symbol,Runnable action) {
+        entry.download.setVisibility(View.VISIBLE);
+        entry.download.setEnabled(true);
+        entry.download.setAlpha(1f);
+        entry.download.setContentDescription(title);
+        entry.download.setImageDrawable(glyph(symbol,blue,21));
+        entry.download.setOnClickListener(v -> action.run());
+    }
+
+    LinearLayout actionPanel(java.util.List<String> options, java.util.function.Consumer<String> choose) {
+        LinearLayout body=column(); inset(body,16,8); body.setBackgroundColor(paper);
+        body.setGravity(Gravity.TOP);
+        java.util.ArrayList<String> more=new java.util.ArrayList<>();more.add("More Options…");
+        LinearLayout buttons=null;int count=0;
+        for(String action:options) {
+            boolean main=action.startsWith("Pause ")||action.startsWith("Resume ")||action.startsWith("Cancel ")
+                    ||action.equals("Download")||action.equals("Save Offline")||action.equals("Upload")
+                    ||action.equals("Retry Upload")||action.equals("Open")||action.equals("Play");
+            if(!main || count>=6){more.add(action);continue;}
+            if(count%2==0){
+                buttons=row(); buttons.setOrientation(HORIZONTAL); buttons.setBaselineAligned(false);
+                body.addView(buttons,new LayoutParams(-1,dp(52)));
+            }
+            TextView button=new TextView(getContext()) {
+                @Override protected void onDraw(Canvas canvas) {
+                    // Weighted dialog rows can be measured at zero width before
+                    // their final pass. Paint the single-line label at the final
+                    // bounds rather than retaining that intermediate text layout.
+                    android.text.TextPaint paint=getPaint();
+                    paint.setColor(getCurrentTextColor());
+                    paint.setTypeface(getTypeface());
+                    String label=TextUtils.ellipsize(getText(),paint,Math.max(0,getWidth()-dp(16)),TextUtils.TruncateAt.END).toString();
+                    canvas.drawText(label,(getWidth()-paint.measureText(label))/2f,
+                            (getHeight()-paint.ascent()-paint.descent())/2f,paint);
+                }
+            };
+            button.setText(action); button.setTextSize(14); button.setTextColor(blue); button.setTypeface(bold);
+            button.setContentDescription(action); button.setGravity(Gravity.CENTER);
+            button.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(selected),panel(base,8),null));
+            LayoutParams size=new LayoutParams(0,dp(46),1f);size.setMargins(dp(3),dp(3),dp(3),dp(3));
+            buttons.addView(button,size);button.setOnClickListener(v->choose.accept(action));count++;
+        }
+        if(more.size()>1){
+            Spinner menu=new Spinner(getContext(),Spinner.MODE_DROPDOWN);
+            menu.setAdapter(new ArrayAdapter<String>(getContext(),android.R.layout.simple_spinner_dropdown_item,more) {
+                private View themed(View view) {
+                    TextView label = (TextView) view;
+                    label.setTextColor(ink); label.setBackgroundColor(paper);
+                    label.setTextSize(14); label.setTypeface(regular);
+                    label.setMinHeight(dp(44));
+                    return label;
+                }
+                @Override public View getView(int position, View convert, android.view.ViewGroup parent) {
+                    return themed(super.getView(position,convert,parent));
+                }
+                @Override public View getDropDownView(int position, View convert, android.view.ViewGroup parent) {
+                    return themed(super.getDropDownView(position,convert,parent));
+                }
+            });
+            menu.setContentDescription("More file actions");
+            menu.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+                public void onNothingSelected(AdapterView<?> parent){}
+                public void onItemSelected(AdapterView<?> parent,View view,int position,long id){if(position>0)choose.accept(more.get(position));}
+            });body.addView(menu,new LayoutParams(-1,dp(48)));
+        }
+        return body;
+    }
+
+    void transferControl(Entry entry, boolean upload, boolean paused, Runnable action) {
+        entry.download.setEnabled(true);
+        entry.download.setAlpha(1f);
+        entry.download.setContentDescription((paused ? "Resume " : "Pause ") + (upload ? "Upload" : "Download"));
+        entry.download.setImageDrawable(glyph(paused ? "M8 5l11 7-11 7Z" : "M8 5v14M16 5v14",blue,21));
+        entry.download.setOnClickListener(v -> action.run());
+    }
+
+    LinearLayout itemDetails(String size, String type, String[] labels, String[] values) {
+        LinearLayout body = column();
+        body.setGravity(Gravity.TOP);
+        inset(body,20,8);
+        body.setBackgroundColor(paper);
+        body.addView(text(size,29,ink,heading));
+        body.addView(text(type,14,muted,regular));
+        rule(body);
+        for (int i=0;i<labels.length;i++) {
+            TextView label = text(labels[i],12,muted,regular);
+            label.setPadding(0,dp(10),0,dp(4));
+            body.addView(label);
+            TextView value = text(values[i],14,ink,bold);
+            value.setSingleLine(false);
+            value.setEllipsize(null);
+            value.setTextIsSelectable(true);
+            body.addView(value);
+        }
+        rule(body);
+        return body;
+    }
+
+    TextView dialogText(String value, boolean option) {
+        TextView v=text(value,14,option?blue:ink,option?bold:regular);
+        v.setSingleLine(false);
+        v.setEllipsize(null);
+        inset(v,20,10);
+        if(option){
+            v.setMinHeight(dp(48));
+            v.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(selected),panel(paper,0),null));
+        }
+        return v;
+    }
+
+    LinearLayout overview(String total,String counts,String[] labels,long[] sizes,String[] values,int[] colors,boolean includeZero) {
         LinearLayout body = column();
         body.setGravity(Gravity.TOP);
         inset(body,20,8);
         body.setBackgroundColor(paper);
         body.addView(text(total,29,ink,heading));
-        body.addView(text(counts,14,muted,regular));
-        int[] colors = {0xff3584ef,0xff13a997,0xff9763da,0xffe79533,0xff8295ac};
+        TextView caption=text(counts,14,muted,regular);
+        caption.setSingleLine(false);
+        body.addView(caption);
         LinearLayout bar = row();
         bar.setBackgroundColor(line);
         LayoutParams lp = new LayoutParams(-1,dp(9));
         lp.setMargins(0,dp(16),0,dp(8));
         body.addView(bar,lp);
         for (int i=0;i<sizes.length;i++) {
-            if (sizes[i]<=0) continue;
-            View segment = new View(getContext());
-            segment.setBackgroundColor(colors[i]);
-            bar.addView(segment,new LayoutParams(0,-1,(float)sizes[i]));
-            metric(body,labels[i],values[i],colors[i]);
+            if (sizes[i]>0) {
+                View segment = new View(getContext());
+                segment.setBackgroundColor(colors[i]);
+                bar.addView(segment,new LayoutParams(0,-1,(float)sizes[i]));
+            }
+            if(includeZero||sizes[i]>0)metric(body,labels[i],values[i],colors[i]);
         }
         rule(body);
-        metric(body,"Available offline",offline,0);
+        return body;
+    }
+
+    LinearLayout audit(int matched,int missing,int unknown,String size,String checked) {
+        int total=matched+missing+unknown;
+        LinearLayout body=overview(count(total,"file"),"In Trash  ·  "+size,
+                new String[]{"Exact Matches","No Match Found","Unverified"},
+                new long[]{matched,missing,unknown},
+                new String[]{""+matched,""+missing,""+unknown},
+                new int[]{0xff13a997,0xff3584ef,0xffe79533},true);
+        metric(body,"Match Rate",total==0?"—":String.format(java.util.Locale.getDefault(),"%.1f%%",100d*matched/total),0);
+        metric(body,"Last Check",checked,0);
+        rule(body);
+        TextView note=text("Includes files inside folders. Matches use saved SHA-256 and byte size of synced files. Nothing was removed.",12,muted,regular);
+        note.setSingleLine(false);
+        note.setPadding(0,dp(10),0,0);
+        body.addView(note);
+        return body;
+    }
+
+    LinearLayout breakdown(String total, String counts, String[] labels, long[] sizes, String[] values,
+                           String offline, String last, int synced, int pending, int failed) {
+        LinearLayout body=overview(total,counts,labels,sizes,values,
+                new int[]{0xff3584ef,0xff13a997,0xff9763da,0xffe79533,0xff8295ac},false);
+        metric(body,"Available Offline",offline,0);
         metric(body,"Synced",String.valueOf(synced),0);
         metric(body,"Pending",String.valueOf(pending),0);
         if (failed>0) metric(body,"Failed",String.valueOf(failed),0);
-        metric(body,"Last check",last,0);
+        metric(body,"Last Check",last,0);
         rule(body);
         TextView note = text("Folder changes, stars and Trash stay on this device. Copies share the original cloud file.",12,muted,regular);
         note.setSingleLine(false);

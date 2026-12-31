@@ -50,7 +50,7 @@ public class FileUploadOperation {
     private ArrayList<byte[]> freeRequestIvs;
     private int requestNum;
     private String uploadingFilePath;
-    private int state;
+    private volatile int state;
     private byte[] readBuffer;
     private FileUploadOperationDelegate delegate;
     public final SparseIntArray requestTokens = new SparseIntArray();
@@ -92,6 +92,11 @@ public class FileUploadOperation {
         void didChangedUploadProgress(FileUploadOperation operation, long uploadedSize, long totalSize);
     }
 
+    private static boolean validResumeOffset(long uploadedSize, long totalFileSize, int uploadChunkSize) {
+        return uploadChunkSize > 0 && uploadedSize > 0 && uploadedSize < totalFileSize
+                && uploadedSize % uploadChunkSize == 0;
+    }
+
     public FileUploadOperation(int instance, String location, boolean encrypted, long estimated, int type) {
         currentAccount = instance;
         uploadingFilePath = location;
@@ -109,13 +114,36 @@ public class FileUploadOperation {
         delegate = fileUploadOperationDelegate;
     }
 
+    private static final java.util.HashMap<Integer, DispatchQueue> uploadQueues = new java.util.HashMap<>();
+    private DispatchQueue uploadQueue() {
+        synchronized (uploadQueues) {
+            DispatchQueue queue = uploadQueues.get(currentAccount);
+            if (queue == null) {
+                queue = new DispatchQueue("fileUpload" + currentAccount);
+                uploadQueues.put(currentAccount, queue);
+            }
+            return queue;
+        }
+    }
+
+    private volatile boolean userPaused;
+
+    public void setUserPaused(boolean paused) {
+        uploadQueue().postRunnable(() -> {
+            userPaused = paused;
+            if (!paused && state == 1) {
+                for (int i = currentUploadRequetsCount; i < maxRequestsCount; i++) startUploadRequest();
+            }
+        });
+    }
+
     public void start() {
         if (state != 0) {
             return;
         }
         state = 1;
         AutoDeleteMediaTask.lockFile(uploadingFilePath);
-        Utilities.stageQueue.postRunnable(() -> {
+        uploadQueue().postRunnable(() -> {
             preferences = ApplicationLoader.applicationContext.getSharedPreferences("uploadinfo", Activity.MODE_PRIVATE);
             slowNetwork = ApplicationLoader.isConnectionSlow();
             if (BuildVars.LOGS_ENABLED) {
@@ -131,7 +159,7 @@ public class FileUploadOperation {
         if (state != 1) {
             return;
         }
-        Utilities.stageQueue.postRunnable(() -> {
+        uploadQueue().postRunnable(() -> {
             if (slowNetwork != slow) {
                 slowNetwork = slow;
                 if (BuildVars.LOGS_ENABLED) {
@@ -171,7 +199,7 @@ public class FileUploadOperation {
             return;
         }
         state = 2;
-        Utilities.stageQueue.postRunnable(() -> {
+        uploadQueue().postRunnable(() -> {
             for (int a = 0; a < requestTokens.size(); a++) {
                 ConnectionsManager.getInstance(currentAccount).cancelRequest(requestTokens.valueAt(a), true);
             }
@@ -204,7 +232,7 @@ public class FileUploadOperation {
     }
 
     protected void checkNewDataAvailable(final long newAvailableSize, final long finalSize, final Float progress) {
-        Utilities.stageQueue.postRunnable(() -> {
+        uploadQueue().postRunnable(() -> {
             if (progress != null && estimatedSize != 0 && finalSize == 0) {
                 boolean needRecalculation = false;
                 if (progress > 0.75f && !recalculatedEstimatedSize[0]) {
@@ -266,7 +294,7 @@ public class FileUploadOperation {
     }
 
     private void startUploadRequest() {
-        if (state != 1) {
+        if (userPaused || state != 1) {
             return;
         }
 
@@ -343,6 +371,7 @@ public class FileUploadOperation {
                     currentFileId = preferences.getLong(fileKey + "_id", 0);
                     int date = preferences.getInt(fileKey + "_time", 0);
                     long uploadedSize = preferences.getLong(fileKey + "_uploaded", 0);
+                    if (currentFileId == 0 || !validResumeOffset(uploadedSize, totalFileSize, uploadChunkSize)) rewrite = true;
                     if (isEncrypted) {
                         String ivString = preferences.getString(fileKey + "_iv", null);
                         String keyString = preferences.getString(fileKey + "_key", null);
@@ -540,7 +569,7 @@ public class FileUploadOperation {
         currentPartNum++;
         currentUploadRequetsCount++;
         final int requestNumFinal = requestNum++;
-        final long currentRequestBytesOffset = currentRequestPartNum + currentRequestBytes;
+        final long currentRequestBytesOffset = (long) currentRequestPartNum * uploadChunkSize + currentRequestBytes;
         final int requestSize = finalRequest.getObjectSize() + 4;
         final int currentOperationGuid = operationGuid;
 
@@ -553,13 +582,17 @@ public class FileUploadOperation {
         long time = System.currentTimeMillis();
         int[] requestToken = new int[1];
         requestToken[0] = ConnectionsManager.getInstance(currentAccount).sendRequest(finalRequest, (response, error) -> {
+            // Snapshot response primitives before ConnectionsManager releases it.
+            final boolean accepted = response instanceof TLRPC.TL_boolTrue;
+            final int responseNetwork = response != null ? response.networkType : ApplicationLoader.getCurrentNetworkType();
+            uploadQueue().postRunnable(() -> {
             if (currentOperationGuid != operationGuid) {
                 return;
             }
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("debug_uploading: " + " response reqId " + requestToken[0] + " time" + uploadingFilePath);
             }
-            int networkType = response != null ? response.networkType : ApplicationLoader.getCurrentNetworkType();
+            int networkType = responseNetwork;
             if (currentType == ConnectionsManager.FileTypeAudio) {
                 StatsController.getInstance(currentAccount).incrementSentBytesCount(networkType, StatsController.TYPE_AUDIOS, requestSize);
             } else if (currentType == ConnectionsManager.FileTypeVideo) {
@@ -578,7 +611,7 @@ public class FileUploadOperation {
             }
             requestTokens.delete(requestNumFinal);
             AndroidUtilities.runOnUIThread(() -> uiRequestTokens.remove((Integer) requestToken[0]));
-            if (response instanceof TLRPC.TL_boolTrue) {
+            if (accepted) {
                 if (state != 1) {
                     return;
                 }
@@ -675,7 +708,8 @@ public class FileUploadOperation {
                 delegate.didFailedUploadingFile(FileUploadOperation.this);
                 cleanup();
             }
-        }, null, () -> Utilities.stageQueue.postRunnable(() -> {
+            });
+        }, null, () -> uploadQueue().postRunnable(() -> {
             if (currentUploadRequetsCount < maxRequestsCount) {
                 startUploadRequest();
             }

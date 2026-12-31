@@ -259,7 +259,7 @@ public class FileLoader extends BaseController {
         storageDownloads = new FileLoaderPriorityQueue(instance, "Cold Storage", FileLoaderPriorityQueue.TYPE_LARGE, fileLoaderQueue) {
             @Override public void checkLoadingOperations(boolean immediate) {
                 for (FileLoadOperation op : new java.util.ArrayList<>(allOperations))
-                    storageTransfers.submit(op, op::start);
+                    if (!op.userPaused) storageTransfers.submit(op, op::start);
             }
 
             @Override public boolean remove(FileLoadOperation op) {
@@ -454,6 +454,7 @@ public class FileLoader extends BaseController {
                 }
             }
             FileUploadOperation operation = new FileUploadOperation(currentAccount, location, encrypted, esimated, type);
+            if (storage && isStorageTransferPaused(location, true)) operation.setUserPaused(true);
             if (delegate != null && estimatedSize != 0) {
                 delegate.fileUploadProgressChanged(operation, location, 0, estimatedSize, encrypted);
             }
@@ -503,6 +504,7 @@ public class FileLoader extends BaseController {
 
                 @Override
                 public void didFailedUploadingFile(final FileUploadOperation operation) {
+                    ColdStorageUploadFiles.release(location);
                     fileLoaderQueue.postRunnable(() -> {
                         if (encrypted) {
                             uploadOperationPathsEnc.remove(location);
@@ -544,7 +546,7 @@ public class FileLoader extends BaseController {
                 }
             });
             if (storage) {
-                storageTransfers.submit(operation, operation::start);
+                if (!isStorageTransferPaused(location, true)) storageTransfers.submit(operation, operation::start);
             } else if (small) {
                 if (currentUploadSmallOperationsCount < 1) {
                     currentUploadSmallOperationsCount++;
@@ -558,6 +560,32 @@ public class FileLoader extends BaseController {
                     operation.start();
                 } else {
                     uploadOperationQueue.add(operation);
+                }
+            }
+        });
+    }
+
+    private final java.util.concurrent.ConcurrentHashMap<String, Boolean> storagePaused = new java.util.concurrent.ConcurrentHashMap<>();
+    public boolean isStorageTransferPaused(String location, boolean upload) {
+        return location != null && Boolean.TRUE.equals(storagePaused.get((upload ? "u:" : "d:") + location));
+    }
+    public void setStorageTransferPaused(String location, boolean upload, boolean paused) {
+        if (location == null) return;
+        if (paused) storagePaused.put((upload ? "u:" : "d:") + location, true);
+        else storagePaused.remove((upload ? "u:" : "d:") + location);
+        fileLoaderQueue.postRunnable(() -> {
+            if (upload) {
+                FileUploadOperation operation = uploadOperationPaths.get(location);
+                if (operation != null) {
+                    if (paused) { operation.setUserPaused(true); storageTransfers.release(operation); }
+                    else storageTransfers.submit(operation, () -> { operation.setUserPaused(false); operation.start(); });
+                }
+            } else {
+                FileLoadOperation operation = loadOperationPaths.get(location);
+                if (operation != null) {
+                    operation.userPaused = paused;
+                    if (paused) { operation.pause(); storageTransfers.release(operation); }
+                    operation.getQueue().checkLoadingOperations();
                 }
             }
         });

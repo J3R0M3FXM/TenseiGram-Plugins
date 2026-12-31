@@ -20,7 +20,11 @@ public class BundledUiTest {
    scenario.onActivity(PrimeCheckActivity::bundled);
    until("document.querySelector('[data-prime-splash]')");
    assertEquals("true",js("!document.querySelector('[data-prime-splash]')||!document.querySelector('.prime-shopfront-bottom-nav')||getComputedStyle(document.querySelector('.prime-shopfront-bottom-nav')).visibility==='hidden'"));
-   until("document.querySelectorAll('.prime-shopfront-product-card').length===60&&!document.querySelector('[data-prime-splash]')");
+   until("document.querySelectorAll('.prime-shopfront-product-card').length===6&&!document.querySelector('[data-prime-splash]')");
+   assertEquals("true",js("document.querySelector('.prime-shopfront-bottom-nav [aria-current=page]').textContent.trim()==='Home'"));
+   js("Array.from(document.querySelectorAll('.prime-shopfront-bottom-nav button')).find(b=>b.textContent.trim()==='Shop').click()");
+   until("document.querySelectorAll('.prime-shopfront-product-card').length===60");
+   assertEquals("true",js("document.querySelector('.prime-shopfront-bottom-nav [aria-current=page]').textContent.trim()==='Shop'"));
    assertEquals("true",js("Telegram.WebApp.initData === "+JSONObject.quote(PrimeCheckActivity.RAW_DATA)));
    assertEquals("false",js("/Admin mode active|Back to Admin Panel|Admin Panel/i.test(document.body.innerText)"));
    assertEquals("6",js("document.querySelectorAll('.prime-shopfront-bottom-nav button').length"));
