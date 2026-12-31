@@ -6,6 +6,8 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.widget.Toast;
+import android.widget.CheckBox;
+import android.widget.ScrollView;
 import java.util.HashSet;
 import java.util.TreeSet;
 import android.text.InputFilter;
@@ -101,23 +103,50 @@ public final class ComposerLinks extends LinearLayout {
     ArrayList<String> selected = new ArrayList<>();
     boolean solo = soloFirst();
     AlertDialog.Builder picker = new AlertDialog.Builder(getContext())
-        .setTitle("Saved buttons")
+        .setTitle("Saved Buttons")
         .setNegativeButton("Cancel", null);
     if (options.isEmpty()) {
       picker.setMessage("All saved buttons are in this post.");
     } else {
-      picker.setMultiChoiceItems(options.toArray(new String[0]), null, (dialog, index, checked) -> {
-        String key = options.get(index);
-        if (!checked) selected.remove(key);
-        else if (rows.size() + selected.size() < ComposerPresets.limit(
-            solo || selected.contains(ComposerPresets.ORDER_NOW) || ComposerPresets.ORDER_NOW.equals(key))) {
-          selected.add(key);
-        }
-        else {
-          ((AlertDialog) dialog).getListView().setItemChecked(index, false);
-          notice("Up to six rows. ORDER NOW uses its own row.");
-        }
-      }).setPositiveButton("Add", (dialog, which) -> {
+      ScrollView scroll = new ScrollView(getContext());
+      LinearLayout list = new LinearLayout(getContext());
+      list.setOrientation(VERTICAL);
+      list.setBackgroundColor(palette.surface);
+      scroll.addView(list);
+      int pad = dp(getContext(), 20);
+      for (String key : options) {
+        String[] parts = key.split("\n", 2);
+        LinearLayout row = new LinearLayout(getContext());
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(pad, dp(getContext(), 10), pad, dp(getContext(), 10));
+        row.setMinimumHeight(dp(getContext(), 48));
+        row.setBackground(ripple(getContext(), palette.surface, 0, 0, palette.blue));
+        LinearLayout copy = new LinearLayout(getContext());
+        copy.setOrientation(VERTICAL);
+        copy.addView(reportText(getContext(), parts[0], 14, palette.text, true));
+        if (parts.length > 1) copy.addView(reportText(getContext(), parts[1], 12, palette.muted, false));
+        row.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+        CheckBox check = new CheckBox(getContext());
+        check.setButtonTintList(android.content.res.ColorStateList.valueOf(palette.blue));
+        check.setContentDescription(parts[0]);
+        row.addView(check);
+        check.setOnCheckedChangeListener((button, checked) -> {
+          if (!checked) selected.remove(key);
+          else if (rows.size() + selected.size() < ComposerPresets.limit(
+              solo || selected.contains(ComposerPresets.ORDER_NOW) || ComposerPresets.ORDER_NOW.equals(key))) {
+            selected.add(key);
+          } else {
+            button.setChecked(false);
+            notice("Up to six rows. ORDER NOW uses its own row.");
+          }
+        });
+        row.setOnClickListener(v -> check.toggle());
+        list.addView(row, -1, -2);
+        android.view.View line = new android.view.View(getContext());
+        line.setBackgroundColor(palette.line);
+        list.addView(line, -1, dp(getContext(), 1));
+      }
+      picker.setView(scroll).setPositiveButton("Add", (dialog, which) -> {
         for (String key : selected) {
           String[] parts = key.split("\n", 2);
           append(parts[0], parts[1]);
@@ -130,8 +159,17 @@ public final class ComposerLinks extends LinearLayout {
 
   private void manage() {
     String[] options = saved().toArray(new String[0]);
-    new AlertDialog.Builder(getContext()).setTitle("Remove a saved button")
-        .setItems(options, (dialog, index) -> new AlertDialog.Builder(getContext())
+    new AlertDialog.Builder(getContext()).setTitle("Saved Buttons")
+        .setAdapter(new android.widget.ArrayAdapter<String>(getContext(), android.R.layout.simple_list_item_1, options) {
+          @Override public android.view.View getView(int position, android.view.View old, android.view.ViewGroup parent) {
+            TextView row = reportText(getContext(), options[position], 14, palette.text, true);
+            int pad = dp(getContext(), 10);
+            row.setPadding(2 * pad, pad, 2 * pad, pad);
+            row.setMinHeight(dp(getContext(), 48));
+            row.setBackground(ripple(getContext(), palette.surface, 0, 0, palette.blue));
+            return row;
+          }
+        }, (dialog, index) -> new AlertDialog.Builder(getContext())
             .setTitle("Remove from saved buttons?").setMessage(options[index])
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Remove", (confirm, which) -> {

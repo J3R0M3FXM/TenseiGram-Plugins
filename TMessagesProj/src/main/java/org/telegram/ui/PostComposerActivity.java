@@ -89,7 +89,7 @@ public class PostComposerActivity extends BaseFragment {
             if (id == -1) onBackPressed(true);
             else if (id == 1 && !busy && owns())
               showDialog(
-                  new AlertDialog.Builder(getContext())
+                  new ComposerDialog(getContext())
                       .setTitle("Posts and Drafts")
                       .setItems(
                           new String[] {"Saved Drafts", "Scheduled Stories", "Publication History"},
@@ -186,7 +186,7 @@ public class PostComposerActivity extends BaseFragment {
               public void audience() {
                 if (!allowed()) return;
                 showDialog(
-                    new AlertDialog.Builder(getContext())
+                    new ComposerDialog(getContext())
                         .setTitle("Story Audience")
                         .setItems(
                             new String[] {
@@ -252,8 +252,11 @@ public class PostComposerActivity extends BaseFragment {
     Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
     ArrayList<String> items = new ArrayList<>();
     items.add("Save Current Selection");
-    items.addAll(names);
-    showDialog(new AlertDialog.Builder(getContext())
+    for (String name : names) {
+      RecipientGroup saved = new RecipientGroup(recipientStore().getString(name, ";;"));
+      items.add(name + "\n" + saved.counts());
+    }
+    showDialog(new ComposerDialog(getContext())
         .setTitle("Recipient Groups")
         .setItems(items.toArray(new String[0]), (dialog, which) -> {
           if (!canManageRecipients()) return;
@@ -271,6 +274,7 @@ public class PostComposerActivity extends BaseFragment {
     }
     EditText field = new EditText(getContext());
     field.setSingleLine(true);
+    field.setTypeface(MessagingUi.reportFont(getContext(), false, false));
     field.setHint("Group name");
     field.setHintTextColor(palette().muted);
     field.setTextColor(palette().text);
@@ -283,7 +287,7 @@ public class PostComposerActivity extends BaseFragment {
     int pad = AndroidUtilities.dp(20);
     box.setPadding(pad, 0, pad, 0);
     box.addView(field, new LinearLayout.LayoutParams(-1, -2));
-    showDialog(new AlertDialog.Builder(getContext())
+    showDialog(new ComposerDialog(getContext())
         .setTitle(previous == null ? "Save Recipient Group" : "Rename Recipient Group")
         .setView(box).setNegativeButton("Cancel", null)
         .setPositiveButton("Save", (dialog, which) -> {
@@ -309,7 +313,7 @@ public class PostComposerActivity extends BaseFragment {
 
   private void manageRecipients(String name) {
     RecipientGroup group = new RecipientGroup(recipientStore().getString(name, ";;"));
-    showDialog(new AlertDialog.Builder(getContext()).setTitle(name)
+    showDialog(new ComposerDialog(getContext()).setTitle(name)
         .setMessage(group.counts())
         .setItems(new String[]{"Add to Selection", "Replace Selection", "Update from Selection", "Rename", "Delete"},
             (dialog, which) -> {
@@ -340,7 +344,7 @@ public class PostComposerActivity extends BaseFragment {
                 recipientNotice("Select recipients before updating this group");
                 return;
               }
-              showDialog(new AlertDialog.Builder(getContext()).setTitle(name)
+              showDialog(new ComposerDialog(getContext()).setTitle(name)
                   .setMessage(delete ? "Delete this saved group? Your current selection will stay unchanged."
                       : "Replace saved recipients with " + new RecipientGroup(data).counts() + "?")
                   .setNegativeButton("Cancel", null)
@@ -445,7 +449,7 @@ public class PostComposerActivity extends BaseFragment {
       "Remove Link"
     };
     showDialog(
-        new AlertDialog.Builder(getContext())
+        new ComposerDialog(getContext())
             .setTitle("Format Selected Text")
             .setItems(
                 names,
@@ -496,7 +500,7 @@ public class PostComposerActivity extends BaseFragment {
       return;
     }
     showDialog(
-        new AlertDialog.Builder(getContext())
+        new ComposerDialog(getContext())
             .setTitle("Hyperlink")
             .setItems(
                 new String[] {"Edit Link", "Remove Link"},
@@ -536,7 +540,7 @@ public class PostComposerActivity extends BaseFragment {
     if (submitted) return;
     if (media != null) {
       showDialog(
-          new AlertDialog.Builder(getContext())
+          new ComposerDialog(getContext())
               .setTitle("Media")
               .setItems(
                   new String[] {"Replace", "Remove"},
@@ -778,40 +782,63 @@ public class PostComposerActivity extends BaseFragment {
       return;
     }
     ArrayList<CharSequence> names = new ArrayList<>();
+    ArrayList<Boolean> editable = new ArrayList<>();
+    int drafts = 0;
     for (String id : ids)
       try {
         Properties p = store.read(id, owner);
-        String title = p.getProperty("caption", "").replace('\n', ' ');
-        names.add(
-            p.getProperty("state")
-                + " · "
-                + (title.isEmpty()
-                    ? "Media draft"
-                    : title.substring(0, Math.min(48, title.length()))));
+        String title = p.getProperty("caption", "").replaceAll("\\s+", " ").trim();
+        String type = p.getProperty("media", "").isEmpty() ? "Text"
+            : Boolean.parseBoolean(p.getProperty("video")) ? "Video" : "Photo";
+        if (title.isEmpty()) {
+          String path = p.getProperty("media", "");
+          long size = path.isEmpty() ? 0 : new File(path).length();
+          title = type + " post" + (size > 0 ? " · " + android.text.format.Formatter.formatShortFileSize(getContext(), size) : "");
+        }
+        if (title.codePointCount(0, title.length()) > 96)
+          title = title.substring(0, title.offsetByCodePoints(0, 96)) + "…";
+        int count = 0;
+        for (int kind = 0; kind < 3; kind++) {
+          String bucket = p.getProperty("targets" + kind, "");
+          if (!bucket.isEmpty()) count += bucket.split(",").length;
+        }
+        boolean draft = "draft".equals(p.getProperty("state"));
+        editable.add(draft);
+        if (draft) drafts++;
+        String state = draft ? "Draft" : "Submitted";
+        String date = android.text.format.DateFormat.format("MMM d, yyyy · h:mm a", store.modifiedAt(id)).toString();
+        String info = state + " · " + count + (count == 1 ? " recipient" : " recipients");
+        if (Boolean.parseBoolean(p.getProperty("story"))) info += " · Story";
+        if (Boolean.parseBoolean(p.getProperty("x"))) info += " · X";
+        names.add(title + "\n" + date + "\n" + info);
       } catch (Exception e) {
         error(e);
         return;
       }
     showDialog(
-        new AlertDialog.Builder(getContext())
+        new ComposerDialog(getContext())
+            .overview(drafts, ids.size() - drafts)
             .setTitle("Saved Composer Drafts")
+            .setNegativeButton("Close", null)
             .setItems(
                 names.toArray(new CharSequence[0]),
                 (d, n) -> {
                   String id = ids.get(n);
                   showDialog(
-                      new AlertDialog.Builder(getContext())
-                          .setTitle("Composer Draft")
+                      new ComposerDialog(getContext())
+                          .setTitle("Post Details")
+                          .setMessage(names.get(n) + (editable.get(n) ? "" :
+                              "\n\nCheck the native queues for delivery. Clearing this record won’t cancel a post."))
                           .setItems(
-                              new String[] {"Open", "Delete / Clear Record"},
+                              editable.get(n) ? new String[] {"Open Draft", "Delete Draft"} : new String[] {"Clear Record"},
                               (a, b) -> {
-                                if (b == 0) load(id);
+                                if (editable.get(n) && b == 0) load(id);
                                 else
                                   try {
                                     if (!"draft"
                                         .equals(store.read(id, owner).getProperty("state"))) {
                                       showDialog(
-                                          new AlertDialog.Builder(getContext())
+                                          new ComposerDialog(getContext())
                                               .setTitle("Clear Completed Record?")
                                               .setMessage(
                                                   "Only clear this after all Telegram uploads and"
@@ -929,7 +956,7 @@ public class PostComposerActivity extends BaseFragment {
                 : System.currentTimeMillis() + 5 * 60000,
             TimeZone.getTimeZone(scheduleZone));
     showDialog(
-        new AlertDialog.Builder(getContext())
+        new ComposerDialog(getContext())
             .setTitle("Schedule Post")
             .setView(fields)
             .setPositiveButton(
@@ -1032,7 +1059,7 @@ public class PostComposerActivity extends BaseFragment {
                   ? " X will prepare a draft now; review and tap Post yourself."
                   : "");
       showDialog(
-          new AlertDialog.Builder(getContext())
+          new ComposerDialog(getContext())
               .setTitle(date == 0 ? "Post Now?" : "Schedule Post?")
               .setMessage(message)
               .setPositiveButton(
@@ -1377,7 +1404,7 @@ public class PostComposerActivity extends BaseFragment {
     FileLog.e(e);
     if (getParentActivity() != null)
       showDialog(
-          new AlertDialog.Builder(getContext())
+          new ComposerDialog(getContext())
               .setTitle("Composer")
               .setMessage(
                   e.getMessage() == null
@@ -1410,7 +1437,7 @@ public class PostComposerActivity extends BaseFragment {
       return false;
     }
     showDialog(
-        new AlertDialog.Builder(getContext())
+        new ComposerDialog(getContext())
             .setTitle("Keep This Draft?")
             .setPositiveButton(
                 "Save Draft",

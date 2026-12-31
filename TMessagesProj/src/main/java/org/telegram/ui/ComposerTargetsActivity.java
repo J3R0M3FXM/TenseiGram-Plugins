@@ -315,7 +315,7 @@ public class ComposerTargetsActivity extends BaseFragment
       } catch (Exception ignored) {
       }
       showDialog(
-          new AlertDialog.Builder(getContext())
+          new ComposerDialog(getContext())
               .setTitle("User ID Not Found")
               .setMessage(
                   "Telegram cannot resolve an unknown user by ID alone. Enter their @handle or"

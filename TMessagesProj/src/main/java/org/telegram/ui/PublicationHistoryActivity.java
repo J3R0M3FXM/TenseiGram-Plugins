@@ -85,7 +85,7 @@ public final class PublicationHistoryActivity extends BaseFragment {
 
   private void clear() {
     showDialog(
-        new AlertDialog.Builder(getContext())
+        new ComposerDialog(getContext())
             .setTitle("Clear Publication History?")
             .setMessage("Remove this account’s history? Queued stories will remain scheduled.")
             .setPositiveButton(

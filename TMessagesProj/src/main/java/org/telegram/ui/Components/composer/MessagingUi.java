@@ -48,6 +48,32 @@ public final class MessagingUi {
         shape(c, Color.WHITE, 0, radius));
   }
 
+  private static Typeface regular, bold, heading;
+
+  public static Typeface reportFont(Context c, boolean heavy, boolean title) {
+    try {
+      if (title) {
+        if (heading == null) heading = Typeface.createFromAsset(c.getAssets(), "fonts/RobotoCondensed-Variable.ttf");
+        return heading;
+      }
+      if (heavy) {
+        if (bold == null) bold = Typeface.createFromAsset(c.getAssets(), "fonts/Lato-Bold.ttf");
+        return bold;
+      }
+      if (regular == null) regular = Typeface.createFromAsset(c.getAssets(), "fonts/Lato-Regular.ttf");
+      return regular;
+    } catch (RuntimeException missingAsset) {
+      return heavy ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT;
+    }
+  }
+
+  public static TextView reportText(Context c, String label, int size, int color, boolean heavy) {
+    TextView view = text(c, label, size, heavy);
+    view.setTypeface(reportFont(c, heavy, false));
+    view.setTextColor(color);
+    return view;
+  }
+
   public static TextView text(Context c, String value, float size, boolean medium) {
     TextView v = new TextView(c);
     v.setText(value);

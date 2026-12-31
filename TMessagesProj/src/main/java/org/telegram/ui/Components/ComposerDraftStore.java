@@ -62,6 +62,10 @@ public final class ComposerDraftStore {
     if (!tmp.renameTo(f)) throw new IOException("Cannot save draft");
   }
 
+  public synchronized long modifiedAt(String id) {
+    return new File(dir(id), "record").lastModified();
+  }
+
   public synchronized ArrayList<String> list(long owner) {
     ArrayList<String> ids = new ArrayList<>();
     File[] dirs = root.listFiles();

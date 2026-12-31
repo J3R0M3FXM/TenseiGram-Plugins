@@ -18,6 +18,7 @@ import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stories;
 import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ComposerDialog;
 import org.telegram.ui.Stories.recorder.DraftsController;
 import org.telegram.ui.Stories.recorder.StoryEntry;
 
@@ -255,7 +256,7 @@ public final class TenseiStoryScheduler {
       Runnable closed) {
     TenseiStoryPromptFlow flow = new TenseiStoryPromptFlow(closed);
     AlertDialog prompt =
-        new AlertDialog.Builder(activity)
+        new ComposerDialog(activity)
             .setTitle("Story Publication")
             .setMessage(
                 "Post now or choose a publication date and time on this phone. Android may delay"
@@ -265,7 +266,7 @@ public final class TenseiStoryScheduler {
                 (d, w) -> {
                   if (!single || !supports(entry)) {
                     flow.show(
-                        new AlertDialog.Builder(activity)
+                        new ComposerDialog(activity)
                             .setTitle("Story Cannot Be Scheduled")
                             .setMessage(
                                 "Choose one plain photo or video, up to 60 seconds. Remove"
@@ -324,7 +325,7 @@ public final class TenseiStoryScheduler {
                         long when = c.getTimeInMillis();
                         if (!TenseiStoryQueuePolicy.validTime(when, System.currentTimeMillis())) {
                           flow.show(
-                              new AlertDialog.Builder(activity)
+                              new ComposerDialog(activity)
                                   .setTitle("Choose a Future Time")
                                   .setMessage(
                                       "Choose a time between one minute and seven days from now.")
@@ -360,7 +361,7 @@ public final class TenseiStoryScheduler {
                               " An X draft will be prepared; open X to review and tap Post"
                                   + " yourself.";
                         flow.show(
-                            new AlertDialog.Builder(activity)
+                            new ComposerDialog(activity)
                                 .setTitle("Confirm Scheduled Story")
                                 .setMessage(
                                     "Publish to "
@@ -410,7 +411,7 @@ public final class TenseiStoryScheduler {
   private static void alert(Activity a, String text) {
     if (!a.isFinishing()) {
       AlertDialog dialog =
-          new AlertDialog.Builder(a)
+          new ComposerDialog(a)
               .setTitle("Story Scheduler")
               .setMessage(text)
               .setPositiveButton("OK", null)
@@ -846,6 +847,7 @@ public final class TenseiStoryScheduler {
           recoverQueue();
           ArrayList<Integer> ids = new ArrayList<>();
           ArrayList<CharSequence> labels = new ArrayList<>();
+          ArrayList<Long> times = new ArrayList<>();
           File[] dirs = root().listFiles(File::isDirectory);
           if (dirs != null)
             for (File dir : dirs) {
@@ -855,12 +857,15 @@ public final class TenseiStoryScheduler {
                 long owner = Long.parseLong(p.getProperty("owner"));
                 // Show only the selected account's private queue.
                 if (owner != selectedOwner) continue;
-                ids.add(id);
-                labels.add(
-                    DateFormat.getDateTimeInstance()
-                            .format(new Date(Long.parseLong(p.getProperty("when"))))
-                        + "\n"
-                        + p.getProperty("state"));
+                long when = Long.parseLong(p.getProperty("when"));
+                String label = new java.text.SimpleDateFormat("EEE, MMM d, yyyy", Locale.getDefault())
+                    .format(new Date(when)) + "\n" + new java.text.SimpleDateFormat("h:mm a z", Locale.getDefault())
+                    .format(new Date(when)) + "\n" + p.getProperty("state", "Pending");
+                int index = 0;
+                while (index < times.size() && times.get(index) <= when) index++;
+                times.add(index, when);
+                ids.add(index, id);
+                labels.add(index, label);
               } catch (Exception ignore) {
               }
             }
@@ -871,22 +876,19 @@ public final class TenseiStoryScheduler {
                     || selectedOwner
                         != UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId())
                   return;
-                new AlertDialog.Builder(activity)
+                new ComposerDialog(activity)
                     .setTitle("Scheduled Stories")
                     .setMessage(
                         ids.isEmpty()
-                            ? "No scheduled stories for this account. Queue limit: 15 stories and"
-                                + " 512 MiB across all accounts. Force-stopping blocks background"
-                                + " work until the app is opened again."
-                            : "Up to 15 queued stories, 512 MiB total. Telegram account limits"
-                                + " still apply.")
+                            ? "No scheduled stories for this account."
+                            : ids.size() + (ids.size() == 1 ? " story" : " stories") + " · Earliest first")
                     .setNeutralButton(
                         "Publication History", (dialog, which) -> showHistory(activity))
                     .setItems(
                         labels.toArray(new CharSequence[0]),
                         (d, index) -> {
                           int id = ids.get(index);
-                          new AlertDialog.Builder(activity)
+                          new ComposerDialog(activity)
                               .setTitle("Remove Scheduled Story?")
                               .setMessage(
                                   "This removes the private queue copy. If uploading already"

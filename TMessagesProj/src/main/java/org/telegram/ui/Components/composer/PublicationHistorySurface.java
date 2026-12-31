@@ -37,8 +37,11 @@ public final class PublicationHistorySurface extends LinearLayout {
     setPadding(dp(c, 12), dp(c, 8), dp(c, 12), 0);
     summary = text(c, "Loading publication history…", 14, false);
     summary.setPadding(dp(c, 4), 0, dp(c, 4), dp(c, 4));
+    summary.setTypeface(reportFont(c, false, true));
+    summary.setTextSize(23);
     addView(summary, new LayoutParams(-1, -2));
     zoneLabel = text(c, "Times shown in " + zone.getID(), 12, false);
+    zoneLabel.setTypeface(reportFont(c, false, false));
     zoneLabel.setPadding(dp(c, 4), 0, dp(c, 4), dp(c, 12));
     addView(zoneLabel, new LayoutParams(-1, -2));
     filters = new LinearLayout(c);
@@ -47,6 +50,7 @@ public final class PublicationHistorySurface extends LinearLayout {
     for (int i = 0; i < names.length; i++) {
       final int selected = i;
       TextView b = action(c, names[i], null, p, false);
+      b.setTypeface(reportFont(c, true, false));
       b.setTextSize(13);
       b.setPadding(dp(c, 4), dp(c, 8), dp(c, 4), dp(c, 8));
       LayoutParams lp =
@@ -88,8 +92,8 @@ public final class PublicationHistorySurface extends LinearLayout {
 
   public void setColors(Colors p) {
     colors = p;
-    setBackgroundColor(p.background);
-    summary.setTextColor(p.muted);
+    setBackgroundColor(p.surface);
+    summary.setTextColor(p.text);
     zoneLabel.setTextColor(p.muted);
     render();
   }
@@ -168,26 +172,31 @@ public final class PublicationHistorySurface extends LinearLayout {
     Context c = getContext();
     LinearLayout card = new LinearLayout(c);
     card.setOrientation(VERTICAL);
-    card.setPadding(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 8));
-    card.setBackground(shape(c, colors.surface, colors.line, 16));
-    LayoutParams lp = new LayoutParams(-1, -2);
-    lp.bottomMargin = dp(c, 10);
-    cards.addView(card, lp);
+    android.view.View rule = new android.view.View(c);
+    rule.setBackgroundColor(colors.line);
+    cards.addView(rule, -1, dp(c, 1));
+    card.setPadding(dp(c, 8), dp(c, 14), dp(c, 8), dp(c, 4));
+    cards.addView(card, -1, -2);
     String status = statusTitle(item.status);
     boolean dark = Color.red(colors.background) < 100;
     int tone =
         status.equals("Published")
             ? (dark ? 0xff69d6a5 : 0xff19845c)
             : review(item) ? (dark ? 0xffffbd72 : 0xffb96516) : colors.blue;
-    TextView badge = text(c, status, 13, true);
-    badge.setTextColor(tone);
-    badge.setPadding(dp(c, 10), dp(c, 5), dp(c, 10), dp(c, 5));
-    badge.setBackground(shape(c, wash(tone, 22), 0, 8));
-    card.addView(badge, new LayoutParams(-2, -2));
-    TextView day = text(c, date(item.scheduled, "EEEE, MMM d, yyyy"), 16, true);
-    day.setTextColor(colors.text);
-    day.setPadding(0, dp(c, 12), 0, dp(c, 8));
-    card.addView(day, new LayoutParams(-1, -2));
+    LinearLayout heading = new LinearLayout(c);
+    heading.setGravity(Gravity.CENTER_VERTICAL);
+    heading.setPadding(0, 0, 0, dp(c, 6));
+    android.view.View marker = new android.view.View(c);
+    marker.setBackground(shape(c, tone, 0, 2));
+    LayoutParams dot = new LayoutParams(dp(c, 10), dp(c, 10));
+    dot.rightMargin = dp(c, 9);
+    heading.addView(marker, dot);
+    TextView day = reportText(c, date(item.scheduled, "EEE, MMM d, yyyy"), 15, colors.text, true);
+    heading.addView(day, new LayoutParams(0, -2, 1));
+    TextView badge = reportText(c, status, 13, tone, true);
+    badge.setMaxWidth(dp(c, 112));
+    heading.addView(badge);
+    card.addView(heading, -1, -2);
     row(card, "Scheduled For", date(item.scheduled, "HH:mm:ss"));
     row(card, "Posted At", date(item.posted, "MMM d · HH:mm:ss"));
     if (item.posted > 0 && item.scheduled > 0) {
@@ -202,7 +211,7 @@ public final class PublicationHistorySurface extends LinearLayout {
                       + " sec "
                       + (seconds > 0 ? "late" : "early")
                   : Math.abs(seconds) + " sec " + (seconds > 0 ? "late" : "early");
-      TextView timing = text(c, difference, 13, true);
+      TextView timing = reportText(c, difference, 13, colors.blue, true);
       timing.setTextColor(seconds > 60 ? (dark ? 0xffffbd72 : 0xffb96516) : colors.blue);
       timing.setPadding(0, dp(c, 4), 0, dp(c, 4));
       card.addView(timing, new LayoutParams(-1, -2));
@@ -214,23 +223,14 @@ public final class PublicationHistorySurface extends LinearLayout {
       row(card, "Story ID", item.storyId > 0 ? Integer.toString(item.storyId) : "Unavailable");
       String detail = item.detail.isEmpty() && review(item) ? item.status : item.detail;
       if (!detail.isEmpty()) {
-        TextView note = text(c, detail, 13, false);
+        TextView note = reportText(c, detail, 13, colors.muted, false);
         note.setTextColor(colors.muted);
         note.setPadding(0, dp(c, 8), 0, dp(c, 6));
         card.addView(note, new LayoutParams(-1, -2));
       }
-      TextView explanation =
-          text(
-              c,
-              "Posted At is Telegram’s publication time. Confirmed At is when OneGram received"
-                  + " confirmation.",
-              12,
-              false);
-      explanation.setTextColor(colors.muted);
-      explanation.setPadding(0, dp(c, 8), 0, dp(c, 6));
-      card.addView(explanation, new LayoutParams(-1, -2));
     }
     TextView details = action(c, open ? "Hide Details" : "View Details", null, colors, false);
+    details.setTypeface(reportFont(c, true, false));
     details.setGravity(Gravity.CENTER_VERTICAL);
     details.setPadding(0, dp(c, 8), 0, dp(c, 8));
     details.setTextSize(14);
@@ -246,12 +246,16 @@ public final class PublicationHistorySurface extends LinearLayout {
   }
 
   private void row(LinearLayout card, String title, String value) {
-    TextView label = text(getContext(), title, 12, true);
-    label.setTextColor(colors.muted);
-    label.setPadding(0, dp(getContext(), 5), 0, 0);
-    card.addView(label, new LayoutParams(-1, -2));
-    TextView data = text(getContext(), value, 15, false);
-    data.setTextColor(colors.text);
-    card.addView(data, new LayoutParams(-1, -2));
+    Context c = getContext();
+    LinearLayout metric = new LinearLayout(c);
+    metric.setGravity(Gravity.CENTER_VERTICAL);
+    metric.setMinimumHeight(dp(c, 34));
+    TextView label = reportText(c, title, 14, colors.muted, false);
+    TextView data = reportText(c, value, 14, colors.text, true);
+    data.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+    data.setPadding(dp(c, 8), dp(c, 4), 0, dp(c, 4));
+    metric.addView(label, new LayoutParams(0, -2, 2));
+    metric.addView(data, new LayoutParams(0, -2, 3));
+    card.addView(metric, -1, -2);
   }
 }

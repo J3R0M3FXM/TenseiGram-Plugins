@@ -69,6 +69,7 @@ public final class ComposerScheduleView extends LinearLayout {
     if (parent.getChildCount() > 0) p.leftMargin = dp(c, 8);
     parent.addView(column, p);
     TextView label = text(c, title, 12, true);
+    label.setTypeface(reportFont(c, true, false));
     label.setTextColor(colors.muted);
     column.addView(label);
     Spinner spinner = new Spinner(c, Spinner.MODE_DROPDOWN);
@@ -94,6 +95,7 @@ public final class ComposerScheduleView extends LinearLayout {
             TextView value = text(c, values[i], title.equals("Date") ? 13 : 18, true);
             value.setSingleLine();
             value.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            value.setTypeface(reportFont(c, true, false));
             value.setTextColor(colors.text);
             value.setGravity(Gravity.CENTER);
             value.setPadding(dp(c, 4), 0, dp(c, 4), 0);
