@@ -8,6 +8,7 @@ import android.widget.*;
 import java.io.*;
 import java.util.*;
 import org.telegram.messenger.*;
+import org.telegram.messenger.MediaController;
 import org.telegram.tgnet.*;
 import org.telegram.ui.ActionBar.*;
 import org.telegram.ui.Components.ComposerDraftStore;
