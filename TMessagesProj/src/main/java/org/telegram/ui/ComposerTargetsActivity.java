@@ -12,6 +12,7 @@ import org.telegram.ui.ActionBar.*;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.composer.ContactListSurface;
+import org.telegram.ui.Components.composer.RecipientGroup;
 import org.telegram.ui.Components.composer.MessagingUi;
 
 /** Account-bound contact/group/channel multi-selection, also used by New Chat. */
@@ -106,6 +107,24 @@ public class ComposerTargetsActivity extends BaseFragment
               }
             });
     search = surface.search;
+    if (!newChat && kind == 0 && selectionTitle == null) {
+      LinearLayout bulk = new LinearLayout(c);
+      int gap = AndroidUtilities.dp(8);
+      bulk.setPadding(2 * gap, 0, 2 * gap, gap);
+      for (boolean all : new boolean[]{true, false}) {
+        TextView button = MessagingUi.action(c, all ? "Select All" : "Deselect All", null, palette(), false);
+        button.setTextSize(14);
+        button.setOnClickListener(v -> {
+          if (!owns()) return;
+          RecipientGroup.selectChats(selected, visibleIds, search.getText().toString().trim().length() > 0, all);
+          refresh();
+        });
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
+        if (!all) params.leftMargin = gap;
+        bulk.addView(button, params);
+      }
+      surface.addView(bulk, surface.indexOfChild(surface.list), new LinearLayout.LayoutParams(-1, -2));
+    }
     adapter =
         new BaseAdapter() {
           public int getCount() {

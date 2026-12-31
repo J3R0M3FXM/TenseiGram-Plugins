@@ -36,6 +36,7 @@ public final class ComposerSurface extends FrameLayout {
   private final LinearLayout content, dock, editor, settings, toolbar, mediaCopy;
   private final FrameLayout mediaFrame;
   private final TextView crossLabel;
+  public final TextView recipientGroups;
   private final ImageView mediaIcon, storyIcon, xIcon;
   private Colors colors;
   private final View caption;
@@ -118,9 +119,15 @@ public final class ComposerSurface extends FrameLayout {
     linkParams.topMargin = dp(c, 8);
     content.addView(links, linkParams);
     crossLabel = text(c, "Cross-Post To", 13, true);
-    LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-1, dp(c, 32));
-    labelParams.topMargin = dp(c, 4);
-    content.addView(crossLabel, labelParams);
+    LinearLayout header = new LinearLayout(c);
+    header.setGravity(Gravity.CENTER_VERTICAL);
+    header.addView(crossLabel, new LinearLayout.LayoutParams(0, -2, 1));
+    recipientGroups = text(c, "Recipient Groups", 14, true);
+    recipientGroups.setGravity(Gravity.CENTER);
+    recipientGroups.setMinHeight(dp(c, 48));
+    recipientGroups.setPadding(dp(c, 8), 0, dp(c, 8), 0);
+    header.addView(recipientGroups);
+    content.addView(header, new LinearLayout.LayoutParams(-1, -2));
     LinearLayout targetRow = new LinearLayout(c);
     targetRow.setBaselineAligned(false);
     content.addView(targetRow, new LinearLayout.LayoutParams(-1, -2));
@@ -243,6 +250,8 @@ public final class ComposerSurface extends FrameLayout {
     dock.setBackgroundColor(p.surface);
     links.setColors(p);
     crossLabel.setTextColor(p.muted);
+    recipientGroups.setTextColor(p.blue);
+    recipientGroups.setBackground(ripple(getContext(), Color.TRANSPARENT, 0, 10, p.blue));
     mediaTitle.setTextColor(p.text);
     mediaSubtitle.setTextColor(p.muted);
     mediaIcon.setImageDrawable(new Glyph(c, "media", p.blue, 28));

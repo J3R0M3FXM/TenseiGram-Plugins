@@ -16,6 +16,7 @@ import org.telegram.ui.Components.EditTextCaption;
 import org.telegram.ui.Components.URLSpanReplacement;
 import org.telegram.ui.Components.composer.ComposerScheduleView;
 import org.telegram.ui.Components.composer.ComposerSurface;
+import org.telegram.ui.Components.composer.RecipientGroup;
 import org.telegram.ui.Components.composer.ComposerVideo;
 import org.telegram.ui.Components.composer.ComposerTextTools;
 import org.telegram.ui.Components.composer.MessagingUi;
@@ -215,6 +216,7 @@ public class PostComposerActivity extends BaseFragment {
               }
             });
     surface.links.bindOwner(owner);
+    surface.recipientGroups.setOnClickListener(v -> recipientGroups());
     myStory = surface.myStory;
     xPost = surface.xPost;
     audience = surface.audience;
@@ -230,6 +232,125 @@ public class PostComposerActivity extends BaseFragment {
     updateLabels();
     if (draftId != null) load(draftId);
     return surface;
+  }
+
+  private boolean canManageRecipients() {
+    return owns() && !busy && !submitted && getContext() != null;
+  }
+
+  private SharedPreferences recipientStore() {
+    return getContext().getSharedPreferences("composer_recipients_v1_" + owner, Context.MODE_PRIVATE);
+  }
+
+  private void recipientNotice(String text) {
+    Toast.makeText(getContext(), text, Toast.LENGTH_SHORT).show();
+  }
+
+  private void recipientGroups() {
+    if (!canManageRecipients()) return;
+    ArrayList<String> names = new ArrayList<>(recipientStore().getAll().keySet());
+    Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+    ArrayList<String> items = new ArrayList<>();
+    items.add("Save Current Selection");
+    items.addAll(names);
+    showDialog(new AlertDialog.Builder(getContext())
+        .setTitle("Recipient Groups")
+        .setItems(items.toArray(new String[0]), (dialog, which) -> {
+          if (!canManageRecipients()) return;
+          if (which == 0) nameRecipients(null);
+          else manageRecipients(names.get(which - 1));
+        }).setNegativeButton("Close", null).create());
+  }
+
+  private void nameRecipients(String previous) {
+    if (!canManageRecipients()) return;
+    String data = previous == null ? RecipientGroup.encode(targets) : recipientStore().getString(previous, "");
+    if (data.equals(";;") || data.isEmpty()) {
+      recipientNotice("Select chats, groups or channels first");
+      return;
+    }
+    EditText field = new EditText(getContext());
+    field.setSingleLine(true);
+    field.setHint("Group name");
+    field.setHintTextColor(palette().muted);
+    field.setTextColor(palette().text);
+    field.setFilters(new InputFilter[] {new InputFilter.LengthFilter(48)});
+    if (previous != null) {
+      field.setText(previous);
+      field.selectAll();
+    }
+    LinearLayout box = new LinearLayout(getContext());
+    int pad = AndroidUtilities.dp(20);
+    box.setPadding(pad, 0, pad, 0);
+    box.addView(field, new LinearLayout.LayoutParams(-1, -2));
+    showDialog(new AlertDialog.Builder(getContext())
+        .setTitle(previous == null ? "Save Recipient Group" : "Rename Recipient Group")
+        .setView(box).setNegativeButton("Cancel", null)
+        .setPositiveButton("Save", (dialog, which) -> {
+          if (!canManageRecipients()) return;
+          String name = field.getText().toString().trim();
+          if (name.isEmpty()) {
+            recipientNotice("Enter a group name");
+            return;
+          }
+          SharedPreferences prefs = recipientStore();
+          for (String existing : prefs.getAll().keySet()) {
+            if (!existing.equals(previous) && name.equalsIgnoreCase(existing)) {
+              recipientNotice("That group name is already in use");
+              return;
+            }
+          }
+          SharedPreferences.Editor edit = prefs.edit();
+          if (previous != null) edit.remove(previous);
+          edit.putString(name, data).apply();
+          recipientNotice("Saved " + name);
+        }).create());
+  }
+
+  private void manageRecipients(String name) {
+    RecipientGroup group = new RecipientGroup(recipientStore().getString(name, ";;"));
+    showDialog(new AlertDialog.Builder(getContext()).setTitle(name)
+        .setMessage(group.counts())
+        .setItems(new String[]{"Add to Selection", "Replace Selection", "Update from Selection", "Rename", "Delete"},
+            (dialog, which) -> {
+              if (!canManageRecipients()) return;
+              if (which <= 1) {
+                try {
+                  int skipped = group.apply(targets, which == 1, (kind, id) -> {
+                    if (kind == 0) {
+                      TLRPC.User user = getMessagesController().getUser(id);
+                      return user != null && !user.deleted;
+                    }
+                    return ComposerTargetsActivity.accepts(kind, id, getMessagesController().getChat(-id));
+                  });
+                  updateLabels();
+                  recipientNotice(skipped == 0 ? "Applied " + name : "Skipped " + skipped + " unavailable recipients");
+                } catch (IllegalArgumentException unavailable) {
+                  recipientNotice(unavailable.getMessage());
+                }
+                return;
+              }
+              if (which == 3) {
+                nameRecipients(name);
+                return;
+              }
+              boolean delete = which == 4;
+              String data = RecipientGroup.encode(targets);
+              if (!delete && data.equals(";;")) {
+                recipientNotice("Select recipients before updating this group");
+                return;
+              }
+              showDialog(new AlertDialog.Builder(getContext()).setTitle(name)
+                  .setMessage(delete ? "Delete this saved group? Your current selection will stay unchanged."
+                      : "Replace saved recipients with " + new RecipientGroup(data).counts() + "?")
+                  .setNegativeButton("Cancel", null)
+                  .setPositiveButton(delete ? "Delete" : "Update", (confirm, index) -> {
+                    if (!canManageRecipients()) return;
+                    if (delete) recipientStore().edit().remove(name).apply();
+                    else recipientStore().edit().putString(name, data).apply();
+                    recipientNotice(delete ? "Group deleted" : "Group updated");
+                  }).create());
+            }).setNegativeButton("Cancel", null).create());
   }
 
   private void updateLabels() {
