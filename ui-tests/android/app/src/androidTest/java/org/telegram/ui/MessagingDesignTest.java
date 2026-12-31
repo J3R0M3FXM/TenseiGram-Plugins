@@ -74,6 +74,17 @@ public class MessagingDesignTest {
           assertEquals(1, links.getJSONObject(1).getInt("row"));
           assertEquals(2, links.getJSONObject(2).getInt("row"));
           assertEquals("https://t.me/primenetworkphbot?start=order0", links.getJSONObject(0).getString("url"));
+          input.put(new org.json.JSONObject().put("text", "FOLLOW US").put("url", "https://x.com/PrimeCorePH"));
+          input.put(new org.json.JSONObject().put("text", "ORDER NOW")
+              .put("url", "https://t.me/primenetworkphbot?startapp=shop"));
+          a.composer.links.restore(input.toString());
+          org.json.JSONArray menu = a.composer.links.collect(true);
+          assertEquals("ORDER NOW", menu.getJSONObject(0).getString("text"));
+          assertEquals(5, menu.length());
+          int[] expectedRows = {1, 2, 2, 3, 3};
+          for (int i = 0; i < menu.length(); i++) {
+            assertEquals(expectedRows[i], menu.getJSONObject(i).getInt("row"));
+          }
           input.getJSONObject(0).put("url", "tg://settings");
           a.composer.links.restore(input.toString());
           try {
