@@ -78,6 +78,15 @@ public final class ComposerLinks extends LinearLayout {
     }
   }
 
+  private boolean soloFirst() {
+    if (rows.isEmpty()) return false;
+    try {
+      return ComposerPresets.ORDER_NOW.equals(rows.get(0).key());
+    } catch (IOException ignored) {
+      return false;
+    }
+  }
+
   private void choose() {
     HashSet<String> used = new HashSet<>();
     for (Row row : rows) {
@@ -90,7 +99,7 @@ public final class ComposerLinks extends LinearLayout {
     TreeSet<String> saved = saved();
     ArrayList<String> options = ComposerPresets.available(saved, used);
     ArrayList<String> selected = new ArrayList<>();
-    int remaining = ComposerPresets.LIMIT - rows.size();
+    boolean solo = soloFirst();
     AlertDialog.Builder picker = new AlertDialog.Builder(getContext())
         .setTitle("Saved buttons")
         .setNegativeButton("Cancel", null);
@@ -100,10 +109,13 @@ public final class ComposerLinks extends LinearLayout {
       picker.setMultiChoiceItems(options.toArray(new String[0]), null, (dialog, index, checked) -> {
         String key = options.get(index);
         if (!checked) selected.remove(key);
-        else if (selected.size() < remaining) selected.add(key);
+        else if (rows.size() + selected.size() < ComposerPresets.limit(
+            solo || selected.contains(ComposerPresets.ORDER_NOW) || ComposerPresets.ORDER_NOW.equals(key))) {
+          selected.add(key);
+        }
         else {
           ((AlertDialog) dialog).getListView().setItemChecked(index, false);
-          notice("Up to 12 buttons per post");
+          notice("Up to six rows. ORDER NOW uses its own row.");
         }
       }).setPositiveButton("Add", (dialog, which) -> {
         for (String key : selected) {
@@ -142,11 +154,11 @@ public final class ComposerLinks extends LinearLayout {
   private void refresh() {
     for (int i = 0; i < rows.size(); i++) {
       Row row = rows.get(i);
-      row.label.setHint("Button " + (i + 1) + " · Row " + ComposerPresets.row(i));
+      row.label.setHint("Button " + (i + 1) + " · Row " + ComposerPresets.row(i, soloFirst()));
       row.remove.setContentDescription("Remove button " + (i + 1));
     }
     hint.setVisibility(rows.isEmpty() ? GONE : VISIBLE);
-    actions.setVisibility(rows.size() >= ComposerPresets.LIMIT ? GONE : VISIBLE);
+    actions.setVisibility(rows.size() >= ComposerPresets.limit(soloFirst()) ? GONE : VISIBLE);
     add.setText("+ Custom button");
   }
 
@@ -209,8 +221,9 @@ public final class ComposerLinks extends LinearLayout {
     row.url.setText(url);
     LayoutParams params = new LayoutParams(-1, -2);
     params.bottomMargin = dp(getContext(), 6);
-    addView(row, rows.size(), params);
-    rows.add(row);
+    int index = ComposerPresets.ORDER_NOW.equals(label + "\n" + url) ? 0 : rows.size();
+    addView(row, index, params);
+    rows.add(index, row);
     refresh();
   }
 
@@ -226,6 +239,9 @@ public final class ComposerLinks extends LinearLayout {
   }
 
   public JSONArray collect(boolean sending) throws IOException {
+    boolean solo = soloFirst();
+    if (sending && rows.size() > ComposerPresets.limit(solo))
+      throw new IOException("ORDER NOW uses its own row. Remove one button to fit six rows.");
     JSONArray result = new JSONArray();
     for (Row row : rows) {
       String label = row.label.getText().toString().trim();
@@ -234,7 +250,7 @@ public final class ComposerLinks extends LinearLayout {
         url = ComposerPresets.validate(label, url);
       }
       try {
-        result.put(new JSONObject().put("text", label).put("url", url).put("row", ComposerPresets.row(result.length())));
+        result.put(new JSONObject().put("text", label).put("url", url).put("row", ComposerPresets.row(result.length(), solo)));
       } catch (JSONException e) {
         throw new IOException("Cannot save inline button", e);
       }

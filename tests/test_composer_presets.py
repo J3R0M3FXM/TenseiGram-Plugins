@@ -43,9 +43,15 @@ public class PresetTest {
       catch (IOException expected) {}
     }
     assert LIMIT == 12;
+    assert ORDER_NOW.equals(DEFAULTS.get(0));
+    assert limit(true) == 11 && limit(false) == 12;
+    int[] solo = new int[7];
+    for (int i = 0; i < 5; i++) solo[row(i, true)]++;
+    assert Arrays.equals(solo, new int[]{0,1,2,2,0,0,0});
+    assert row(10, true) == 6;
     for (int count = 1; count <= LIMIT; count++) {
       int[] widths = new int[7];
-      for (int i = 0; i < count; i++) widths[row(i)]++;
+      for (int i = 0; i < count; i++) widths[row(i, false)]++;
       for (int j = 1; j <= (count+1)/2; j++)
         assert widths[j] == (2*j > count ? 1 : 2);
     }

@@ -86,5 +86,6 @@ it on this device with the same Telegram account. **Saved buttons → Manage**
 removes custom presets without changing previously saved drafts.
 
 Each draft keeps its own editable copies. Telegram receives up to six rows of
-two buttons each. A single button occupies its own row. Use **Post Now** for
+two buttons each. ORDER NOW always takes the full first row when selected.
+The remaining five rows fit ten buttons in selection order. Use **Post Now** for
 posts with buttons to chats, groups or channels.

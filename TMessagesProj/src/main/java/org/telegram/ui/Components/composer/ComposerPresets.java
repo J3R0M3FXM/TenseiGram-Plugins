@@ -36,7 +36,13 @@ final class ComposerPresets {
     return result;
   }
 
-  static int row(int index) {
-    return index / 2 + 1;
+  static final String ORDER_NOW = DEFAULTS.get(0);
+
+  static int limit(boolean solo) {
+    return solo ? LIMIT - 1 : LIMIT;
+  }
+
+  static int row(int index, boolean solo) {
+    return (index + (solo ? 1 : 0)) / 2 + 1;
   }
 }
